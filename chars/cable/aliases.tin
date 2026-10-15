@@ -79,13 +79,14 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias getdupe {get %1;(duplicate item %1;drop %1;get %1 2};
 #alias {tomeup} {read tome;read tome 2;read tome 3;read tome 4;read tome 5;read tome 6;read tome 7;read tome 8};
 #alias dobrain {#ac {dealt the killing blow to Brain} {get all;get barrier;d;}};
+#NOP -- Section Z start. The old version defined three temporary triggers, one of them an unanchored You demoralize that would have hidden;
+#NOP -- 3kdb's own, because tt++ runs only one trigger per line. It sets a flag instead and react.tin does the reactions. szoff clears it.;
 #alias sz {
-	touch angel rune;
-	#ac {You demoralize} {consider bol 2;[gc;(energy well;touch raven rune;touch owl rune;drop corpse};
-	#ac {Check what?} {[bb};
-	#ac {The %w will not let you pass!} {#path walk backwards};
-	#NOP #ac {dealt the killing blow to Brain} {get all;get barrier;d;say hi;#delay 60 {say hostage}} {1}
+    touch angel rune;
+    #var cable_sz 1;
+    #showme {<179>sz <129>Section Z reactions ON<088>};
 };
+#alias szoff {#var cable_sz 0;#showme {<179>sz <119>Section Z reactions OFF<088>}};
 #alias owl {#var weap %*;unwield #weap;touch dragon rune;wield rod;touch owl rune;#delay {600} {unwield rod;wield $weap}};
 #alias ex {l at %1 %2;search %1 %2};
 #alias rr {ring bell;mapgo hell};

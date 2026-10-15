@@ -29,3 +29,4 @@
 #NOP -- The maintained power list (saved), tp toggles, boostup, and the every-fight opener list;
 #read chars/cable/maintain.tin;
 #read chars/cable/combat.tin;
+#read chars/cable/react.tin;

@@ -18,6 +18,7 @@
     #var xcable_maintain $cable_maintain;
     #var xcable_opener $cable_opener;
     #var xcable_boost_auto $cable_boost_auto;
+    #var xcable_installed $cable_installed;
     #class cable_state close;
     #class cable_state write chars/cable/private/maintain.tin;
 };
@@ -30,6 +31,11 @@
     #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
     #var cable_boost_auto $xcable_boost_auto;
     #if {"$cable_boost_auto" == "$xcable_boost_auto"} {#var cable_boost_auto 0};
+    #var cable_installed $xcable_installed;
+    #if {"$cable_installed" == "$xcable_installed"} {#list cable_installed clear};
+    #NOP -- No melee damage line seen yet this session, the panel shows none until one arrives.;
+    #var cable_dmg_seen 0;
+    #var cable_blanks_done 0;
 };
 
 #NOP -- Every known psicorps power key starts off, then the list switches its keys on (or off).;
@@ -218,8 +224,218 @@
     };
 };
 
+#NOP ======================================================================;
+#NOP -- Power classes, from the 3kdb power data (cable_pcat, one row per power name):;
+#NOP --   M maintain (kept up)   O one time per fight   R repeats during a fight   H healing on demand;
+#NOP --   X manual attack   U utility, not automated;
+#NOP -- cable_installed is your gs listing (lower case power names). It is saved with the rest, seeded from a listing in your;
+#NOP -- logs, and gsrefresh rebuilds it from the game. tp mine shows it by class, tp all and tp keys mark installed powers.;
+#NOP ======================================================================;
+#list cable_pcat clear;
+#list cable_pcat add {{{name} {lesser body adjustment} {key} {lba} {cat} {H}}};
+#list cable_pcat add {{{name} {convert} {key} {} {cat} {H}}};
+#list cable_pcat add {{{name} {body fuel} {key} {} {cat} {H}}};
+#list cable_pcat add {{{name} {expanded vision} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {psychic impression} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {undead sense} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {bolt} {key} {Bo} {cat} {M}}};
+#list cable_pcat add {{{name} {pyrokinesis} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {kinetic punch} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {valor} {key} {Vr} {cat} {M}}};
+#list cable_pcat add {{{name} {brightsight} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {talons} {key} {Tl} {cat} {M}}};
+#list cable_pcat add {{{name} {verve} {key} {Vv} {cat} {M}}};
+#list cable_pcat add {{{name} {burst} {key} {Burst} {cat} {R}}};
+#list cable_pcat add {{{name} {call weaponry} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {float} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {daze} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {telempathic projection} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {combat precognition} {key} {Cp} {cat} {M}}};
+#list cable_pcat add {{{name} {object reading} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {astral construct 1} {key} {Ac1} {cat} {U}}};
+#list cable_pcat add {{{name} {firefall} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {lesser metaphysical weapon} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {biocurrent} {key} {bc} {cat} {M}}};
+#list cable_pcat add {{{name} {control light} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {lesser concussion} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {biofeedback} {key} {Bf} {cat} {M}}};
+#list cable_pcat add {{{name} {empathic transfer} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {iron jaw} {key} {Ij} {cat} {M}}};
+#list cable_pcat add {{{name} {vigor} {key} {Vg} {cat} {M}}};
+#list cable_pcat add {{{name} {chain} {key} {chain} {cat} {H}}};
+#list cable_pcat add {{{name} {dissipating touch} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {demoralize} {key} {dm} {cat} {O}}};
+#list cable_pcat add {{{name} {lesser mindlink} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {combat prescience} {key} {CP} {cat} {M}}};
+#list cable_pcat add {{{name} {recall pain} {key} {rpain} {cat} {R}}};
+#list cable_pcat add {{{name} {see invisibility} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {astral construct 2} {key} {Ac2} {cat} {M}}};
+#list cable_pcat add {{{name} {burning ray} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {ectoplasmic cocoon} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {psycholuminescence} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {concussion} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {invisibility} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {sever the tie} {key} {sever} {cat} {R}}};
+#list cable_pcat add {{{name} {animal affinity} {key} {AA} {cat} {M}}};
+#list cable_pcat add {{{name} {bear claw} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {body adjustment} {key} {ba} {cat} {H}}};
+#list cable_pcat add {{{name} {painful touch} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {blur} {key} {Bl} {cat} {M}}};
+#list cable_pcat add {{{name} {levitate} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {lesser fate link} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {mindlink} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {psychic disjunction} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {insightful reaction} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {ubiquitous vision} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {astral construct 3} {key} {Ac3} {cat} {M}}};
+#list cable_pcat add {{{name} {dismiss ectoplasm} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {ectoplasmic wall} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {whitefire} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {greater concussion} {key} {gc} {cat} {R}}};
+#list cable_pcat add {{{name} {improved valor} {key} {IV} {cat} {M}}};
+#list cable_pcat add {{{name} {inertial barrier} {key} {Ib} {cat} {M}}};
+#list cable_pcat add {{{name} {conductive grasp} {key} {Cg} {cat} {M}}};
+#list cable_pcat add {{{name} {displacement} {key} {Di} {cat} {M}}};
+#list cable_pcat add {{{name} {improved biofeedback} {key} {IB} {cat} {M}}};
+#list cable_pcat add {{{name} {psychofeedback} {key} {pf} {cat} {X}}};
+#list cable_pcat add {{{name} {astral steed} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {fly} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {hustle} {key} {hustle} {cat} {U}}};
+#list cable_pcat add {{{name} {forget} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {mind shatter} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {recall agony} {key} {ragony} {cat} {R}}};
+#list cable_pcat add {{{name} {astral construct 4} {key} {Ac4} {cat} {M}}};
+#list cable_pcat add {{{name} {contingency} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {metaphysical weapon} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {brilliant blast} {key} {} {cat} {O}}};
+#list cable_pcat add {{{name} {matter rearrangement} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {dissolving touch} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {energy barrier} {key} {Eb} {cat} {M}}};
+#list cable_pcat add {{{name} {improved verve} {key} {Iv} {cat} {M}}};
+#list cable_pcat add {{{name} {steel jaw} {key} {Sj} {cat} {M}}};
+#list cable_pcat add {{{name} {baleful teleport} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {sending} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {greater body adjustment} {key} {gba} {cat} {H}}};
+#list cable_pcat add {{{name} {metaconcert} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {suggestion} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {precognition} {key} {PR} {cat} {M}}};
+#list cable_pcat add {{{name} {shield of prudence} {key} {SP} {cat} {M}}};
+#list cable_pcat add {{{name} {astral construct 5} {key} {Ac5} {cat} {M}}};
+#list cable_pcat add {{{name} {ectoplasmic armor} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {flaming shroud} {key} {} {cat} {O}}};
+#list cable_pcat add {{{name} {greater biocurrent} {key} {BC} {cat} {M}}};
+#list cable_pcat add {{{name} {psychic vampire} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {adapt body} {key} {ab} {cat} {M}}};
+#list cable_pcat add {{{name} {greater verve} {key} {Gv} {cat} {M}}};
+#list cable_pcat add {{{name} {phase shift} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {sanctuary} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {greater mindlink} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {mind switch} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {clarity of mind} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {recall torment} {key} {} {cat} {R}}};
+#list cable_pcat add {{{name} {astral construct 6} {key} {Ac6} {cat} {M}}};
+#list cable_pcat add {{{name} {mind over matter} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {ablating} {key} {Ab} {cat} {M}}};
+#list cable_pcat add {{{name} {greater valor} {key} {GV} {cat} {M}}};
+#list cable_pcat add {{{name} {true concussion} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {dragon breath} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {improved vigor} {key} {Vg} {cat} {M}}};
+#list cable_pcat add {{{name} {share pain} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {time regression} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {fate link} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {soul crush} {key} {} {cat} {X}}};
+#list cable_pcat add {{{name} {sphere of influence} {key} {} {cat} {U}}};
+#list cable_pcat indexate name;
+
+#NOP -- Normalise a power name for use as a table key (no spaces). Result in cable_nk.;
+#alias {_cable_nk} {
+    #var cable_nk {%0};
+    #replace cable_nk { } {_};
+};
+
+#alias {_cable_seed_installed} {
+    #list cable_installed clear;
+    #foreach {psychic impression;call weaponry;telempathic projection;brightsight;expanded vision;float;burst;demoralize;object reading;lesser mindlink;combat precognition;control light;chain;empathic transfer;animal affinity;ectoplasmic cocoon;combat prescience;levitate;psycholuminescence;invisibility;see invisibility;psychofeedback;hustle;improved biofeedback;inertial barrier;displacement;greater concussion;astral steed;greater body adjustment;brilliant blast;matter rearrangement;suggestion;energy barrier;metaphysical weapon;sending;shield of prudence;adapt body;precognition;greater verve;flaming shroud;ectoplasmic armor;astral construct 6;greater valor;soul crush;improved vigor;recall torment} nm {#list cable_installed add {$nm}};
+};
+
+#alias {_cable_pcat_build} {
+    #unvar cable_keycat;
+    #foreach $cable_pcat[%*] pc {
+        #if {"$pc[key]" != ""} {#var cable_keycat[$pc[key]] $pc[cat]};
+    };
+};
+
+#NOP -- cable_inst_name[name_with_underscores] and cable_inst_key[KEY] say what you have installed.;
+#alias {_cable_gs_apply} {
+    #unvar cable_inst_key;
+    #unvar cable_inst_name;
+    #foreach $cable_installed[%*] inm {
+        _cable_nk {$inm};
+        #var cable_inst_name[$cable_nk] 1;
+    };
+    #foreach $cable_pcat[%*] pc {
+        _cable_nk {$pc[name]};
+        #if {"$cable_inst_name[$cable_nk]" == "1" && "$pc[key]" != ""} {#var cable_inst_key[$pc[key]] 1};
+    };
+};
+
+#NOP -- gsrefresh reads the game's gs listing with 3kdb's own parser (add_powers makes its gs trigger collect the names) and saves it.;
+#NOP -- It sends the game command gs, which only reads your implants.;
+#alias {gsrefresh} {
+    #showme {<179>gsrefresh <088>reading your gs listing...};
+    #var add_powers 1;
+    #list gs_powers clear;
+    #send {gs};
+    #delay {cable_gs} {_cable_gs_done} {4};
+};
+
+#alias {_cable_gs_done} {
+    #var add_powers 0;
+    #if {&gs_powers[] == 0} {
+        #showme {<179>gsrefresh <119>no powers came back, nothing changed.};
+    } {
+        #list cable_installed clear;
+        #foreach $gs_powers[%*] gnm {
+            #format cable_gl {%l} {$gnm};
+            #list cable_installed add {$cable_gl};
+        };
+        _cable_gs_apply;
+        _cable_save;
+        #showme {<179>gsrefresh <129>&cable_installed[] installed powers saved.};
+    };
+};
+
+#NOP -- tp mine: your installed powers grouped by class.;
+#alias {tpmine} {
+    #showme {<179>Your installed powers<088> (from gs, gsrefresh updates it):};
+    #foreach {M;O;R;H;X;U} cc {
+        #var cable_ml {};
+        #var cable_mn 0;
+        #foreach $cable_pcat[%*] pc {
+            _cable_nk {$pc[name]};
+            #if {"$pc[cat]" == "$cc" && "$cable_inst_name[$cable_nk]" == "1"} {
+                #math cable_mn {$cable_mn + 1};
+                #if {"$pc[key]" != ""} {#cat cable_ml {$pc[name]($pc[key]), }} {#cat cable_ml {$pc[name], }};
+            };
+        };
+        #switch {"$cc"} {
+            #case {"M"} {#var cable_mt {Maintain, kept up}};
+            #case {"O"} {#var cable_mt {One time per fight}};
+            #case {"R"} {#var cable_mt {Repeats during a fight}};
+            #case {"H"} {#var cable_mt {Healing on demand}};
+            #case {"X"} {#var cable_mt {Manual attacks}};
+            #default {#var cable_mt {Utility, not automated}};
+        };
+        #showme {<bef>$cable_mt ($cable_mn)<088>};
+        #showme {   $cable_ml};
+    };
+};
+
+#NOP -- strategy name to the power it uses, for the installed mark in tp all.;
+#var cable_snm {{rpain} {recall pain} {ragony} {recall agony} {rtorment} {recall torment} {convert} {convert} {bfuel} {body fuel} {fshroud} {flaming shroud} {bblast} {brilliant blast} {body_adj} {greater body adjustment}};
+
 #NOP -- _cable_tp_state sets cable_tp_st (text) for the row in cable_tp_e: ON when it is in the list (and the strategy is on for;
-#NOP -- a pair), plus "up" when the power is on your powers board right now.;
+#NOP -- a pair), plus "up" when the power is on your powers board right now. cable_tp_gs is gs when you have the power installed.;
 #alias {_cable_tp_state} {
     #var cable_tp_on 0;
     #var cable_k $cable_tp_e[key];
@@ -234,12 +450,19 @@
             #var cable_tp_on $cable_strat_on;
         };
     };
+    #var cable_tp_gs {<138>--<088>};
+    #if {"$cable_k" != ""} {
+        #if {"$cable_inst_key[$cable_k]" == "1"} {#var cable_tp_gs {<129>gs<088>}};
+    } {
+        _cable_nk {$cable_snm[$cable_tp_e[strategy]]};
+        #if {"$cable_inst_name[$cable_nk]" == "1"} {#var cable_tp_gs {<129>gs<088>}};
+    };
     #if {$cable_tp_on} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
     #if {"$cable_k" != "" && &my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
 };
 
 #alias {tpall} {
-    #showme {<179>Every tp toggle<088> (ON = in your maintained list or strategy on, up = on your powers board now):};
+    #showme {<179>Every tp toggle<088> (gs = you have it installed, ON = in your list or strategy on, up = on your board now):};
     #list cable_tp_map indexate name;
     #loop 1 &cable_tp_map[] ti {
         #var cable_tp_e $cable_tp_map[+$ti];
@@ -247,22 +470,24 @@
         #format cable_l1 {%-11s} {tp.$cable_tp_e[name]};
         #format cable_l2 {%-9s} {$cable_tp_e[kind]};
         #format cable_l3 {%-6s} {$cable_tp_e[key]};
-        #showme {  $cable_l1 $cable_l2 $cable_l3 $cable_tp_st $cable_tp_e[desc]};
+        #showme {  $cable_l1 $cable_l2 $cable_l3 $cable_tp_gs $cable_tp_st $cable_tp_e[desc]};
     };
-    #showme {<179>tp keys<088> lists every power key too, <179>addp<088> and <179>remp<088> take a tp name or a key.};
+    #showme {<179>tp keys<088> lists every power key, <179>tp mine<088> your installed powers by class, <179>addp<088> and <179>remp<088> take a tp name or a key.};
 };
 
 #alias {tpkeys} {
-    #showme {<179>Every power key<088> (use tp.<KEY>, addp <KEY>, remp <KEY>; ON = in your maintained list, up = on your board now):};
+    #showme {<179>Every power key<088> (class: M maintain, O one time, R repeat, H heal, X manual, U utility. gs = installed):};
     #loop 1 &psi_powers[] pi {
         #var cable_pw $psi_powers[$pi];
         #var cable_k $cable_pw[key];
         #if {"$cable_k" != ""} {
             #if {"$cable_maintain[$cable_k]" == "1"} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
             #if {&my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
+            _cable_nk {$cable_pw[power]};
+            #if {"$cable_inst_name[$cable_nk]" == "1"} {#var cable_tp_gs {<129>gs<088>}} {#var cable_tp_gs {<138>--<088>}};
             #format cable_l1 {%-7s} {$cable_k};
-            #format cable_l2 {%-30s} {$cable_pw[power]};
-            #showme {  $cable_l1 $cable_l2 tier $cable_pw[tier]  $cable_tp_st};
+            #format cable_l2 {%-26s} {$cable_pw[power]};
+            #showme {  $cable_l1 $cable_l2 T$cable_pw[tier] $cable_keycat[$cable_k] $cable_tp_gs $cable_tp_st};
         };
     };
 };
@@ -272,60 +497,126 @@
     #switch {"%1"} {
         #case {"all"} {tpall};
         #case {"keys"} {tpkeys};
+        #case {"mine"} {tpmine};
         #default {
             #showme {<179>Maintained powers (saved list, tp.<name> or addp, remp, keepp):};
             showp;
             #showme {<179>Strategies on (strategy <name> toggles, strategy-list shows all, strategies shows on and off):};
             #foreach $strategyActive[%*] tpitem {#showme {     $tpitem[name]}};
-            #showme {<179>tp all<088> lists every toggle, <179>tp keys<088> lists every power key.};
+            #showme {<179>tp all<088> lists every toggle, <179>tp keys<088> every power key, <179>tp mine<088> your installed powers by class.};
         };
     };
 };
 
 #NOP ======================================================================;
-#NOP -- Data panel (right side of the screen, General tab): a Powers item below the bot cycler.;
-#NOP --   maintained powers, green = up on your board now, red = wanted but down;
-#NOP --   Fight line: dm, bb and fs when their strategy is on, green = done this fight, yellow = still waiting;
+#NOP -- Data panel (right side of the screen, General tab): a Powers item below the bot cycler, one power per line.;
+#NOP --   Powers: every maintained power you have loaded, with its name, then UP (green) or WAIT (red, waiting to cast);
+#NOP --   Once per fight: dm, bb and fs when their strategy is on, DONE (green) or WAIT (red);
+#NOP --   Repeats and healing: the repeating and healing powers you have switched on, in blue;
 #NOP -- It is a normal caption item, so caption lists it, caption- powers hides it and caption+ powers brings it back.;
 #NOP -- Registered here, on the first beat after login, because draw.tin builds caption_toggle later than the character files.;
 #NOP ======================================================================;
+#NOP -- _cable_key_name <KEY> sets cable_kn to the power name for a key.;
+#alias {_cable_key_name} {
+    #var cable_kn {};
+    #if {"%1" == "Vg"} {
+        #var cable_kn $vigor_power;
+    } {
+        #foreach $cable_pcat[%*] pc {
+            #if {"$cable_kn" == "" && "$pc[key]" == "%1"} {#var cable_kn $pc[name]};
+        };
+    };
+};
+
+#NOP -- _cable_row <label> <name> <state> <word if up> <word if waiting> appends one coloured line to the panel text.;
+#NOP -- state 1 = green, 0 = red, 2 = blue.;
+#alias {_cable_row} {
+    #var cable_rn {%2};
+    #format cable_rn {%.20s} {$cable_rn};
+    #format cable_r1 {%-5s} {%1};
+    #format cable_r2 {%-21s} {$cable_rn};
+    #switch {"%3"} {
+        #case {"1"} {#cat cable_pw_new {\n <afa>${cable_r1}${cable_r2}%4<088>}};
+        #case {"2"} {#cat cable_pw_new {\n <bef>${cable_r1}${cable_r2}%4<088>}};
+        #default {#cat cable_pw_new {\n <faa>${cable_r1}${cable_r2}%5<088>}};
+    };
+};
+
+#NOP -- _cable_of <label> <name> <flag> adds one once per fight line, DONE when the flag is 1.;
+#alias {_cable_of} {
+    #if {$cable_of_n == 0} {
+        #cat cable_pw_new {\n <bef>Once per fight<088>};
+        #var cable_of_n 1;
+    };
+    #if {"%3" == "1"} {
+        _cable_row {%1} {%2} 1 {DONE} {WAIT};
+        #cat cable_pw_sig {%1=1 };
+    } {
+        _cable_row {%1} {%2} 0 {DONE} {WAIT};
+        #cat cable_pw_sig {%1=0 };
+    };
+};
+
 #alias {_caption_data_powers} {
     #if {"$caption_toggle[powers][order]" == ""} {
         #var caption_toggle[powers][active] 1;
         #var caption_toggle[powers][order] 7;
     };
-    #var cable_pw_new {<bef>Powers<088> <ddd>green up, red down<088>};
+    #var cable_pw_new {<bef>Powers<088> <ddd>green up, red waiting<088>};
     #var cable_pw_sig {};
     #var cable_pw_n 0;
-    #foreach *cable_maintain[] pk {
-        #NOP -- Fight actions and healing never show on the powers board, so they are not listed here.;
-        #if {"$cable_maintain[$pk]" == "1" && "$pk" != "dm" && "$pk" != "gc" && "$pk" != "Burst" && "$pk" != "sever" && "$pk" != "chain" && "$pk" != "lba" && "$pk" != "ba" && "$pk" != "gba"} {
+    #unvar cable_shown;
+    #foreach $cable_pcat[%*] pc {
+        #var pk $pc[key];
+        #if {"$pk" != "" && "$cable_maintain[$pk]" == "1" && "$cable_keycat[$pk]" == "M" && "$cable_shown[$pk]" != "1"} {
+            #var cable_shown[$pk] 1;
             #math cable_pw_n {$cable_pw_n + 1};
-            #if {$cable_pw_n % 8 == 1} {#cat cable_pw_new {\n }};
+            _cable_key_name {$pk};
             #if {&my[powers][$pk] > 0} {
-                #cat cable_pw_new {<afa>$pk<088> };
+                _cable_row {$pk} {$cable_kn} 1 {UP} {WAIT};
                 #cat cable_pw_sig {$pk=1 };
             } {
-                #cat cable_pw_new {<faa>$pk<088> };
+                _cable_row {$pk} {$cable_kn} 0 {UP} {WAIT};
                 #cat cable_pw_sig {$pk=0 };
             };
         };
     };
-    #if {$cable_pw_n == 0} {#cat cable_pw_new {\n <ddd>none yet, use keepp or tp.<name><088>}};
-    #var cable_pw_f {};
+    #if {$cable_pw_n == 0} {#cat cable_pw_new {\n <ddd>none loaded, use keepp or tp.<name><088>}};
+    #NOP -- Adapt body: what is on you now and the last melee damage type seen. none until a damage line arrives after login.;
+    #if {"$cable_dmg_seen" == "1"} {#var cable_ad $_adapt_body} {#var cable_ad none};
+    #if {&my[powers][ab] > 0} {#var cable_ac $current_adapt_body} {#var cable_ac off};
+    #if {"$cable_ad" == "none"} {
+        #cat cable_pw_new {\n <ddd>Adapt now:$cable_ac dmg:none<088>};
+    } {
+        #if {"$cable_ac" == "$cable_ad"} {
+            #cat cable_pw_new {\n <afa>Adapt now:$cable_ac dmg:$cable_ad<088>};
+        } {
+            #cat cable_pw_new {\n <faa>Adapt now:$cable_ac dmg:$cable_ad<088>};
+        };
+    };
+    #cat cable_pw_sig {ad=$cable_ac/$cable_ad };
+    #var cable_of_n 0;
     _cable_strategy_on {demoralize};
-    #if {$cable_strat_on && "$cable_maintain[dm]" == "1"} {
-        #if {"$mob[demoralize]" == "1"} {#cat cable_pw_f {<afa>dm<088> };#cat cable_pw_sig {dm=1 }} {#cat cable_pw_f {<fea>dm<088> };#cat cable_pw_sig {dm=0 }};
-    };
+    #if {$cable_strat_on && "$cable_maintain[dm]" == "1"} {_cable_of {dm} {demoralize} {$mob[demoralize]}};
     _cable_strategy_on {bblast};
-    #if {$cable_strat_on} {
-        #if {"$mob[brilliant_blast]" == "1"} {#cat cable_pw_f {<afa>bb<088> };#cat cable_pw_sig {bb=1 }} {#cat cable_pw_f {<fea>bb<088> };#cat cable_pw_sig {bb=0 }};
-    };
+    #if {$cable_strat_on} {_cable_of {bb} {brilliant blast} {$mob[brilliant_blast]}};
     _cable_strategy_on {fshroud};
-    #if {$cable_strat_on} {
-        #if {"$mob[flaming_shroud]" == "1"} {#cat cable_pw_f {<afa>fs<088> };#cat cable_pw_sig {fs=1 }} {#cat cable_pw_f {<fea>fs<088> };#cat cable_pw_sig {fs=0 }};
+    #if {$cable_strat_on} {_cable_of {fs} {flaming shroud} {$mob[flaming_shroud]}};
+    #var cable_rh_n 0;
+    #unvar cable_shown;
+    #foreach $cable_pcat[%*] pc {
+        #var pk $pc[key];
+        #if {"$pk" != "" && "$cable_maintain[$pk]" == "1" && ("$cable_keycat[$pk]" == "R" || "$cable_keycat[$pk]" == "H") && "$cable_shown[$pk]" != "1"} {
+            #var cable_shown[$pk] 1;
+            #if {$cable_rh_n == 0} {
+                #cat cable_pw_new {\n <bef>Repeats and healing<088>};
+                #var cable_rh_n 1;
+            };
+            _cable_key_name {$pk};
+            _cable_row {$pk} {$cable_kn} 2 {ON} {ON};
+            #cat cable_pw_sig {$pk=r };
+        };
     };
-    #if {"$cable_pw_f" != ""} {#cat cable_pw_new {\n <bef>Fight<088> <ddd>green done, yellow waiting<088>\n $cable_pw_f}};
     #NOP -- Redraw only when something changed. The signature is plain text, the display string has colour codes and line breaks.;
     #if {"$cable_pw_sig" != "$cable_pw_prev_sig"} {
         #var cable_pw_prev_sig {$cable_pw_sig};
@@ -420,8 +711,14 @@
     _cable_save;
 };
 
+#NOP -- You have Improved Vigor (gs) and not Vigor. 3kdb's gs_powers used to set this, and it no longer runs at power up.;
+#var vigor_power {improved vigor};
+
 #class {cable_maintain_code} {close}
 
 #NOP -- After the class closes so the saved variables do not belong to the code class and survive a reload.;
 _cable_load;
+#if {&cable_installed[] == 0} {_cable_seed_installed};
+_cable_pcat_build;
+_cable_gs_apply;
 _cable_sync;

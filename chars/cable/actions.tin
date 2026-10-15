@@ -2,149 +2,16 @@
 #class {player_actions} {open}
 
 #NOP --- Player specific actions;
-
-#NOP -- Default game prompt (pset custom_hp 0, active_brief 1), no 3kdb hpbar needed;
-#NOP -- Feeds the same vars as common/guilds/psicorps/hpbar.tin (my[hp], my[sp], my[gp1], my[gp2], powers_string);
-#action {^HP: %d/%d  SP: %d/%d  PE: %d/%d/%d  ST: %d/%d} {
-    #if $gags[hpbar] {
-        #line gag;
-    };
-    #VAR {my[hp][current]} {%1};
-    #VAR {my[hp][max]} {%2};
-    #math my[hp][percent] {1.00 * $my[hp][current] / $my[hp][max]};
-
-    #VAR {my[sp][current]} {%3};
-    #VAR {my[sp][max]} {%4};
-    #math my[sp][percent] {1.00 * $my[sp][current] / $my[sp][max]};
-
-    #VAR {my[gp1][current]} {%5};
-    #VAR {my[gp1][max]} {%6};
-    #math my[gp1][percent] {1.00 * $my[gp1][current] / $my[gp1][max]};
-
-    #VAR {my[gp2][current]} {%8};
-    #VAR {my[gp2][max]} {%9};
-    #math my[gp2][percent] {1.00 * $my[gp2][current] / $my[gp2][max]};
-
-    #line oneshot #action {^[[ %* ]]$} {
-        #unaction {{You must wait %d round%w before you can use this power again.|You may only use one power per round.}};
-        #if $gags[hpbar] {
-            #line gag;
-        };
-        #var powers {%%1};
-        _hpbar_handle_powers {$powers};
-    };
-} {2};
-
-#NOP ======================================================================;
-#NOP -- Personal triggers ported from the old ~/3k/.tt project (psicorps + eternal).;
-#NOP -- Nothing here is meant for upstream. Generic psicorps work lives in common/.;
-#NOP ======================================================================;
-
-#NOP -- Bot area reactions. $area is set by each bot file;
-#NOP -- Chain after demoralize: eternal and rune touches, then drop the corpse;
-#NOP -- Pattern ends in %* so it does not replace 3kdb's own ^You demoralize, which sets mob[demoralize].;
-#action {^You demoralize%*} {
-    #if {"$area" == "Celestial Zodiacs"} {
-        consume orb;drop corpse;consider lost soul;touch gremlin rune;touch raven rune;touch orrery rune;touch owl rune;(shred;
-    };
-} {4};
-
-#action {^Check what?} {
-    #if {"$area" == "Celestial Zodiacs" || "$area" == "Section Z"} {[bb};
-} {4};
-
-#action {^You attack Guardian of Ptah (psychic).} {(energy well} {4};
-
-#NOP -- Spawned mobs (mob lines start with -M-_ because of the aset room markers);
-#action {-M-_A Swole Capacitor} {look at capacitor};
-#action {-M-_A Jacked Transistor} {l at transistor};
-#action {-M-_A Yoked Resistor} {l at resistor};
-#action {-M-_The Beta Tester (bound and gagged)} {untie beta tester};
-#action {-M-_A Colossal Inductor} {adapt body electric};
-
-#NOP -- Dark Priest;
-#action {former priest, causing him to rise from the dead.} {dm priest;[gc priest};
-#action {^You demoralize Dark Priest.} {[gc};
-#action {killing blow to Dark Priest.} {kill priest} {1};
-
-#NOP -- Section Z and misc quest text. The Erah, dungeon entrance and jeep lines are left to 3kdb's own area and map code.;
-#action {Developer unlocks and opens the large steel door.} {say hostage};
-#action {^The %w will not let you pass!} {#path walk backwards};
-#action {As Banu teleports into his chamber} {kill banu};
-#action {One of bloody spurs} {bond};
-#action {a bright white capsule: Ok.%*} {pt Found white Capsule!};
-#action {dealt the killing blow to Cerberus.} {portal};
-#action {^%w gives you a low-five!%*} {#5 unwrap};
-#action {^%1 peers quizzically at %*.} {#format smob {%l} {%1};[pi $smob room};
-#action {Use 'invoke' to select your defense.} {list defense};
-#action {Use 'invoke' to select your attack.} {list attack};
-
-#NOP -- Zosimus (cow quest): the triggers stay loaded;
-#action {Zosimus says: That's it,} {transmoot};
-#action {Zosimus says: There, it is done,} {push hand into cows rump};
-
-#NOP -- Gargoyle cgame countdowns;
-#action {Gargoyle <cgame>: One more minute left to finish voting.} {
-    #delay {51} {#show Day Vote:{--> 5 <--}};
-    #delay {53} {#show Day Vote:{--> 4 <--}};
-    #delay {55} {#show Day Vote:{--> 3 <--}};
-    #delay {57} {#show Day Vote:{--> 2 <--}};
-    #delay {59} {#show Day Vote:{--> 1 <--}};
-};
-#action {Gargoyle <cgame>: One more minute left for role players to enter night actions.} {
-    #delay {51} {#show Night action:{--> 5 <--}};
-    #delay {53} {#show Night action:{--> 4 <--}};
-    #delay {55} {#show Night action:{--> 3 <--}};
-    #delay {57} {#show Night action:{--> 2 <--}};
-    #delay {59} {#show Night action:{--> 1 <--}};
-};
-
-#NOP -- Services and item handling;
-#action {^%1 tells you: reforge %2 from %3 } {
-    say reforge %2 on ground with loads from %3 to defense;
-    say reforge %2 on ground with lots from %3 to defense;
-    say reforge %2 on ground with some from %3 to defense;
-    say reforge %2 on ground with little from %3 to defense;
-};
-#action {^Jim says: It will cost you %d coins to refuel} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill};
-#action {^The guacamole coating Cable finally oozes off.$} {wear all};
-#action {The daemon hisses: Dost thou choose to graft with me Cable?} {say yes};
-#action {%w gnaws at your leg viciously!!!} {#format sendtarget {%l} {%1};unwrap;get corpse;[send corpse to $sendtarget;wrap all};
-#var autoforge 0;
-#action {You adjust your reforger's kit slightly, ready to do more business.} {
-    #if {$autoforge == 1} {eaforge};
-};
-
-#NOP -- Psimetal weapons: examine, remember the name, keep it when the classification is over 50;
-#action {^You fold space and pull a psimetal %1 from the realms.} {exa %1;#var cweap %1;pl %1};
-#action {This weapon's classifications: %1 (%2)} {
-    #if {&{cweap}} {#if {%1 > 50} {keep $cweap} {drop $cweap}};
-};
+#NOP -- Almost everything that used to be a trigger here is in react.tin now, see the notes at the top of that file.;
+#NOP -- tt++ runs only one trigger per line, so a personal trigger hides 3kdb's or is hidden by it.;
 
 #NOP -- Gags;
 #gag {Linkdead Room};
 #gag {Real Life,};
 
-#NOP -- Blood plate armour. bp toggles it, aliases are in aliases.tin;
-#var bpheal 0;
-#var bpsat 0;
-#var selfheal 1;
-#action {Your armour has reached its maximum saturation level.%*} {
-    #var bpsat 1;
-    #if {$bpheal == 1} {
-        #if {$selfheal == 1} {panic off;triage off;#var selfheal 0};
-    };
-};
-#action {near-death} {
-    #if {$bpsat == 1} {#var bpsat 0} {unwrap};
-    #if {$bpheal == 1} {
-        #if {$selfheal == 0} {pan;#var selfheal 1};
-    };
-};
-
 #NOP -- The maintained power list is my[implants], saved across sessions because my is exported with the rest of the state.;
 #NOP -- 3kdb rebuilds that list from gs every time the implants power up and empties it at shutdown. These two triggers;
-#NOP -- use the same pattern and priority as 3kdb's, so they replace them: the list you set with addp, remp, keepp and;
+#NOP -- use the same pattern and priority as 3kdb's, so they replace them on purpose: the list you set with addp, remp, keepp and;
 #NOP -- tp.<name> is kept. gs_powers still works by hand if you ever want to start over from everything installed.;
 #action {^Implant: Fully Operational.$} {#if {"$cable_boost_auto" == "1" && !$incombat} {#delay {boostup_auto} {boostup} {6}}} {2};
 #action {^Implant: Shutdown complete.} {#var my[powers] {}} {2};

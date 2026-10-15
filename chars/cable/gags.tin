@@ -32,9 +32,9 @@
         #gag {Your cloak causes your form to};
         #gag {The ring surges to life and absorbs part of the blow.};
         #gag {^Your great speed};
-        #action { deftly slips away from your attack!$} {#line gag} {4};
-        #action {^You dive out of the way in time to avoid the attack.$} {#line gag} {4};
-        #action {phases into the ethereal realm and your attack passes right through!$} {#line gag} {4};
+        #gag { deftly slips away from your attack!$};
+        #gag {^You dive out of the way in time to avoid the attack.$};
+        #gag {phases into the ethereal realm and your attack passes right through!$};
         #gag {^Your situational};
         #gag {defenses!};
         #gag {^You tickled};
@@ -68,9 +68,8 @@
     };
 };
 
-#NOP -- Blank lines are always gagged. 3kdb's blanks group matches ^$ and can be toggled, this one is the default.;
-#NOP -- The pattern differs on purpose, the same text as 3kdb's ^$ would replace its action. In tt++ a * is literal, %s is spaces.;
-#action {^%s$} {#line gag} {3};
+#NOP -- Blank lines: 3kdb's blanks group does it. A trigger of mine on blank lines would never run, 3kdb's own ^$ trigger comes first.;
+#NOP -- combat.tin sets gags[blanks] once per login so it is on by default, gag- blanks turns it off.;
 
 #NOP -- Always-on gags from the old gag.tin, chat_monitors.tin and friends that 3kdb does not cover.;
 #NOP -- Spam from specific mobs and items (cube, Rimalkin, Impediment, Shadow, Bulwark and others) plus a few general lines.;

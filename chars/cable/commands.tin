@@ -21,9 +21,6 @@
 #alias {i2} {insert hand into centre hole};
 #alias {i3} {insert hand into right hole};
 #alias {goto} {houseedit gotoroom %0};
-#alias {swt} {
-	switchto
-	};
 #alias {kac} {#var corpses[inventory] 0;#send !keep all corpse};
 #alias {/calc} {
 	#math {math} {%1};
@@ -74,16 +71,7 @@
     #ticker {dostun} {[gc} {31};
 };
 #alias {soff} {#unticker {dostun}};
-#action {is stunned by the force of the blow.} {#var restun 1};
-#action {shakes off the blow.} {
-    #if {$restun >= 3} {
-        #var restun 1;
-    } {
-        [gc;
-        #math restun {$restun + 1};
-    };
-};
-#action {You need a target for this ability.} {soff};
+#NOP -- The stun triggers (stunned, shakes off the blow, need a target) are in react.tin.;
 
 #NOP -- Eternal quicken on a timer. quick starts it, qoff stops it. The old qoff used #undelay on a ticker, which never stopped it.;
 #alias {quick} {
@@ -101,9 +89,7 @@
     #delay {ea_pending} {#var ea_pending 0} {8};
     #send {[ea %0};
 };
-#action {%w on the ground in front of you.} {
-    #if {$ea_pending} {get %1;l at %1};
-} {4};
+#NOP -- The trigger that picks the item up is in react.tin.;
 
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
 #NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;

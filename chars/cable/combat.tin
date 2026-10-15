@@ -33,11 +33,9 @@
 #NOP -- In the first rounds of a fight, before the normal buff upkeep, this casts in your old order: demoralize, brilliant;
 #NOP -- blast, flaming shroud. Each one needs its strategy on (tp.dm, tp.bb, tp.fs), and dm also needs the dm power in the;
 #NOP -- maintained list (tp.dm sets both). A flag per fight stops repeats: mob[demoralize] and mob[flaming_shroud] are set by;
-#NOP -- the game messages and reset at the end of a fight by 3kdb, mob[brilliant_blast] is ours.;
+#NOP -- the game messages and reset at the end of a fight by 3kdb, mob[brilliant_blast] is ours and is set in react.tin.;
 #NOP -- Only one command goes out per round, so a cast here uses the round and the rest of the heartbeat waits for the next.;
 #NOP ======================================================================;
-#var mob[brilliant_blast] 0;
-#action {^You agitate the molecules in the air into a blast of brilliant light%*} {#var mob[brilliant_blast] 1} {4};
 
 #alias {_cable_fire} {
     _use_power %0;
@@ -74,6 +72,11 @@
 #alias {_cable_beat} {
     _cable_sync;
     _caption_data_powers;
+    #NOP -- Blank lines are gagged by default. Once per login, so gag- blanks still turns it off for the rest of the session.;
+    #if {!$cable_blanks_done} {
+        #var cable_blanks_done 1;
+        #var gags[blanks] 1;
+    };
     #if {$incombat} {
         #NOP -- First round of a fight with the opener strategy on: copy the list into the queue, once.;
         #if {!$cable_opener_fired && $mip[round] > 0} {
