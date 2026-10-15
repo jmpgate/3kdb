@@ -522,10 +522,15 @@
     #var cable_up 0;
     #if {"$my[powers][%1]" == "1"} {#var cable_up 1};
     #NOP -- 3kdb marks a power active as soon as it casts it and only drops it when a changed bar line arrives, so also require the key on the last bar.;
-    #if {"$my[powers][%1][active]" == "1" && "$powers_keys" == ""} {#var cable_up 1};
     #if {"$my[powers][%1][active]" == "1"} {
-        #foreach $powers_keys[%*] cable_bk {
-            #if {"$cable_bk" == "%1"} {#var cable_up 1};
+        #if {&powers == 0} {
+            #var cable_up 1;
+        } {
+            #var cable_bl {$powers};
+            #list cable_bl explode { };
+            #foreach $cable_bl[%*] cable_bk {
+                #if {"$cable_bk" == "%1"} {#var cable_up 1};
+            };
         };
     };
 };
