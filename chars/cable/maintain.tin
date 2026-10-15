@@ -381,23 +381,36 @@
 
 #NOP -- gsrefresh reads the game's gs listing with 3kdb's own parser (add_powers makes its gs trigger collect the names) and saves it.;
 #NOP -- It sends the game command gs, which only reads your implants.;
+#NOP -- Real triggers, not the line event: triggers see the text without colour codes. Only active while gsrefresh is collecting.;
+#NOP -- 3kdb own gs trigger is off then (add_powers is 0), so these do not compete with it.;
+#action {^- T%d: %2} {#if {"$cable_gsc" == "1"} {#cat cable_gsraw { %2}}} {1};
+#action {^-     %1} {#if {"$cable_gsc" == "1"} {#cat cable_gsraw { %1}}} {1};
+
 #alias {gsrefresh} {
     #showme {<179>gsrefresh <088>reading your gs listing...};
-    #var add_powers 1;
-    #list gs_powers clear;
+    #NOP -- 3kdb parser drops some wrapped tiers, so react.tin collects the gs lines itself while cable_gsc is 1.;
+    #var cable_gsraw {};
+    #var cable_gsc 1;
     #send {gs};
     #delay {cable_gs} {_cable_gs_done} {4};
 };
 
 #alias {_cable_gs_done} {
-    #var add_powers 0;
-    #if {&gs_powers[] == 0} {
-        #showme {<179>gsrefresh <119>no powers came back, nothing changed.};
+    #var cable_gsc 0;
+    #list cable_gsl clear;
+    #replace cable_gsraw {-} {};
+    #replace cable_gsraw {,} {;};
+    #foreach {$cable_gsraw} gnm {
+        #format gnm {%p} {$gnm};
+        #if {"$gnm" != ""} {#list cable_gsl add {$gnm}};
+    };
+    #if {&cable_gsl[] < 20} {
+        #showme {<179>gsrefresh <119>only &cable_gsl[] powers came back, nothing changed.};
     } {
         #var cable_oldkeys {};
         #foreach *cable_inst_key[] ok {#cat cable_oldkeys {$ok };};
         #list cable_installed clear;
-        #foreach $gs_powers[%*] gnm {
+        #foreach $cable_gsl[%*] gnm {
             #format cable_gl {%l} {$gnm};
             #list cable_installed add {$cable_gl};
         };
@@ -406,12 +419,12 @@
         #var cable_gone {};
         #var cable_new {};
         #foreach *cable_maintain[] mk {
-            #if {&cable_installed[] >= 5 && "$cable_inst_key[$mk]" != "1" && "$cable_keycat[$mk]" != ""} {#unvar cable_maintain[$mk];#cat cable_gone {$mk };};
+            #if {&cable_inst_key[] >= 25 && "$cable_inst_key[$mk]" != "1" && "$cable_keycat[$mk]" != ""} {#unvar cable_maintain[$mk];#cat cable_gone {$mk };};
         };
         #if {"$cable_oldkeys" != ""} {
             #foreach *cable_inst_key[] nk {
                 #regexp {" $cable_oldkeys "} {" $nk "} {#NOP} {
-                    #if {"$cable_keycat[$nk]" == "M" && "$cable_maintain[$nk]" == ""} {#var cable_maintain[$nk] 1;#cat cable_new {$nk };};
+                    #if {"$cable_keycat[$nk]" == "M" && "$nk" != "ab" && "$cable_maintain[$nk]" == ""} {#var cable_maintain[$nk] 1;#cat cable_new {$nk };};
                 };
             };
         };
@@ -555,7 +568,7 @@
 #alias {_cable_key_name} {
     #var cable_kn {};
     #if {"%1" == "Vg"} {
-        #var cable_kn $vigor_power;
+        #var cable_kn {improved vigor};
     } {
         #foreach $cable_pcat[%*] pc {
             #if {"$cable_kn" == "" && "$pc[key]" == "%1"} {#var cable_kn $pc[name]};
@@ -606,8 +619,10 @@
     #list cable_bl explode { };
     #foreach $cable_bl[%*] cable_bt {
         #replace cable_bt {:} {};
-        #if {"$cable_bt" != "" && "$cable_bt" != "ab" && "$cable_shown[$cable_bt]" != "1" && "$cable_bt" != "[[" && "$cable_bt" != "]]"} {
-            #regexp {$cable_bt} {^%d} {#NOP} {
+        #if {"$cable_bt" != "" && "$cable_bt" != "ab" && "$cable_shown[$cable_bt]" != "1"} {
+            #var cable_isnum 0;
+            #regexp {$cable_bt} {^[0-9]} {#var cable_isnum 1};
+            #if {$cable_isnum == 0} {
                 #var cable_shown[$cable_bt] 1;
                 #math cable_pw_n {$cable_pw_n + 1};
                 _cable_key_name {$cable_bt};
@@ -764,8 +779,8 @@
     _cable_save;
 };
 
-#NOP -- You have Improved Vigor (gs) and not Vigor. 3kdb's gs_powers used to set this, and it no longer runs at power up.;
-#var vigor_power {improved vigor};
+#NOP -- Improved Vigor is cast with the command vigor and shows as Vg on the bar, so the cast name is plain vigor.;
+#var vigor_power {vigor};
 
 #class {cable_maintain_code} {close}
 
