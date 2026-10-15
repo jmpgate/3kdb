@@ -42,23 +42,6 @@
     };
 };
 
-#NOP -- addp and remp are replaced so they edit the saved list. The 3kdb ones wrote my[implants], which the sync would undo.;
-#alias {addp} {
-    #var cable_maintain[%1] 1;
-    _cable_save;
-    _cable_sync;
-};
-
-#alias {remp} {
-    #if {"%1" == "offense"} {
-        #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
-    } {
-        #unvar cable_maintain[%1];
-    };
-    _cable_save;
-    _cable_sync;
-};
-
 #NOP -- keepp makes the powers that are on right now (your powers board) the maintained list.;
 #alias {keepp} {
     #foreach *my[powers][] kpkey {#var cable_maintain[$kpkey] 1};
@@ -114,76 +97,189 @@
     _cable_strategy_set {%2} $cable_tp_state;
 };
 
-#NOP -- tp.<name>: the old toggles. Three kinds, which is how the psicorps heartbeat is built:;
-#NOP --   power only    the power is in the list and the heartbeat keeps it up (most of them);
-#NOP --   power+strategy  the heartbeat needs both: dm+demoralize, blur, burst, sever;
-#NOP --   strategy only   no power flag: rpain, ragony, rtorm, convert, bfuel, bodyadj, fs;
-#NOP -- Any power key also works as tp.<KEY>, for example tp.GV or tp.Ac6.;
+#NOP ======================================================================;
+#NOP -- The tp table: one row per toggle name. kind power = a power in the maintained list, pair = power and strategy together,;
+#NOP -- strategy = a strategy only. tp.<name>, tp all, addp and remp all read this table. Any other power key still works as;
+#NOP -- tp.<KEY>, addp <KEY>, remp <KEY>, and tp keys lists them all.;
+#NOP ======================================================================;
+#list cable_tp_map clear;
+#list cable_tp_map add {{{name} {gverve} {kind} {power} {key} {Gv} {strategy} {} {desc} {greater verve}}};
+#list cable_tp_map add {{{name} {iverve} {kind} {power} {key} {Iv} {strategy} {} {desc} {improved verve}}};
+#list cable_tp_map add {{{name} {verve} {kind} {power} {key} {Vv} {strategy} {} {desc} {verve}}};
+#list cable_tp_map add {{{name} {gvalor} {kind} {power} {key} {GV} {strategy} {} {desc} {greater valor}}};
+#list cable_tp_map add {{{name} {ivalor} {kind} {power} {key} {IV} {strategy} {} {desc} {improved valor}}};
+#list cable_tp_map add {{{name} {precog} {kind} {power} {key} {PR} {strategy} {} {desc} {precognition}}};
+#list cable_tp_map add {{{name} {cpreg} {kind} {power} {key} {Cp} {strategy} {} {desc} {combat precognition}}};
+#list cable_tp_map add {{{name} {cpres} {kind} {power} {key} {CP} {strategy} {} {desc} {combat prescience}}};
+#list cable_tp_map add {{{name} {ablat} {kind} {power} {key} {Ab} {strategy} {} {desc} {ablating}}};
+#list cable_tp_map add {{{name} {ibarr} {kind} {power} {key} {Ib} {strategy} {} {desc} {inertial barrier}}};
+#list cable_tp_map add {{{name} {ebarr} {kind} {power} {key} {Eb} {strategy} {} {desc} {energy barrier}}};
+#list cable_tp_map add {{{name} {vigor} {kind} {power} {key} {Vg} {strategy} {} {desc} {vigor (improved vigor if vigor_power says so)}}};
+#list cable_tp_map add {{{name} {ibfback} {kind} {power} {key} {IB} {strategy} {} {desc} {improved biofeedback}}};
+#list cable_tp_map add {{{name} {bfback} {kind} {power} {key} {Bf} {strategy} {} {desc} {biofeedback}}};
+#list cable_tp_map add {{{name} {cgras} {kind} {power} {key} {Cg} {strategy} {} {desc} {conductive grasp}}};
+#list cable_tp_map add {{{name} {anima} {kind} {power} {key} {AA} {strategy} {} {desc} {animal affinity (which animal: the bear, cat, owl, fox, bull, eagle strategies)}}};
+#list cable_tp_map add {{{name} {sjaw} {kind} {power} {key} {Sj} {strategy} {} {desc} {steel jaw}}};
+#list cable_tp_map add {{{name} {ijaw} {kind} {power} {key} {Ij} {strategy} {} {desc} {iron jaw}}};
+#list cable_tp_map add {{{name} {talon} {kind} {power} {key} {Tl} {strategy} {} {desc} {talons}}};
+#list cable_tp_map add {{{name} {sprud} {kind} {power} {key} {SP} {strategy} {} {desc} {shield of prudence}}};
+#list cable_tp_map add {{{name} {bolt} {kind} {power} {key} {Bo} {strategy} {} {desc} {bolt}}};
+#list cable_tp_map add {{{name} {disp} {kind} {power} {key} {Di} {strategy} {} {desc} {displacement}}};
+#list cable_tp_map add {{{name} {bio} {kind} {power} {key} {bc} {strategy} {} {desc} {biocurrent}}};
+#list cable_tp_map add {{{name} {gbio} {kind} {power} {key} {BC} {strategy} {} {desc} {greater biocurrent}}};
+#list cable_tp_map add {{{name} {acon4} {kind} {power} {key} {Ac4} {strategy} {} {desc} {astral construct 4}}};
+#list cable_tp_map add {{{name} {acon6} {kind} {power} {key} {Ac6} {strategy} {} {desc} {astral construct 6}}};
+#list cable_tp_map add {{{name} {adapt} {kind} {power} {key} {ab} {strategy} {} {desc} {adapt body}}};
+#list cable_tp_map add {{{name} {gc} {kind} {power} {key} {gc} {strategy} {} {desc} {greater concussion, every 15 rounds}}};
+#list cable_tp_map add {{{name} {lba} {kind} {power} {key} {lba} {strategy} {} {desc} {lesser body adjustment (needed for body_adj healing)}}};
+#list cable_tp_map add {{{name} {ba} {kind} {power} {key} {ba} {strategy} {} {desc} {body adjustment}}};
+#list cable_tp_map add {{{name} {gba} {kind} {power} {key} {gba} {strategy} {} {desc} {greater body adjustment}}};
+#list cable_tp_map add {{{name} {chain} {kind} {power} {key} {chain} {strategy} {} {desc} {chain (with a body adjustment)}}};
+#list cable_tp_map add {{{name} {dm} {kind} {pair} {key} {dm} {strategy} {demoralize} {desc} {demoralize once per fight, first round (power and strategy)}}};
+#list cable_tp_map add {{{name} {blur} {kind} {pair} {key} {Bl} {strategy} {blur} {desc} {blur (power and strategy)}}};
+#list cable_tp_map add {{{name} {burst} {kind} {pair} {key} {Burst} {strategy} {burst} {desc} {burst (power and strategy)}}};
+#list cable_tp_map add {{{name} {sever} {kind} {pair} {key} {sever} {strategy} {sever} {desc} {sever the tie (power and strategy)}}};
+#list cable_tp_map add {{{name} {rpain} {kind} {strategy} {key} {} {strategy} {rpain} {desc} {recall pain}}};
+#list cable_tp_map add {{{name} {ragony} {kind} {strategy} {key} {} {strategy} {ragony} {desc} {recall agony}}};
+#list cable_tp_map add {{{name} {rtorm} {kind} {strategy} {key} {} {strategy} {rtorment} {desc} {recall torment}}};
+#list cable_tp_map add {{{name} {convert} {kind} {strategy} {key} {} {strategy} {convert} {desc} {convert spell points to psi}}};
+#list cable_tp_map add {{{name} {bfuel} {kind} {strategy} {key} {} {strategy} {bfuel} {desc} {body fuel (hit points to psi)}}};
+#list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};
+#list cable_tp_map add {{{name} {fs} {kind} {strategy} {key} {} {strategy} {fshroud} {desc} {flaming shroud once per fight}}};
+#list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per fight, after demoralize}}};
+#list cable_tp_map indexate name;
+
+#NOP -- _cable_tp_lookup <name> finds the row for a tp name. Sets cable_tp_found and the table cable_tp_e (name kind key strategy desc).;
+#alias {_cable_tp_lookup} {
+    #var cable_tp_found 0;
+    #list cable_tp_map indexate name;
+    #list cable_tp_map find {%1} cable_tpm;
+    #if {$cable_tpm} {
+        #var cable_tp_e $cable_tp_map[+$cable_tpm];
+        #var cable_tp_found 1;
+    };
+};
+
+#NOP -- addp and remp are replaced so they edit the saved list. The 3kdb ones wrote my[implants], which the sync would undo.;
+#NOP -- They take a tp name (addp gvalor, remp dm) or a power key (addp GV), the way the old command took a key.;
+#alias {addp} {
+    _cable_tp_lookup {%1};
+    #if {$cable_tp_found} {
+        #var cable_k $cable_tp_e[key];
+        #switch {"$cable_tp_e[kind]"} {
+            #case {"power"} {#var cable_maintain[$cable_k] 1};
+            #case {"pair"} {#var cable_maintain[$cable_k] 1;_cable_strategy_set {$cable_tp_e[strategy]} 1};
+            #case {"strategy"} {_cable_strategy_set {$cable_tp_e[strategy]} 1};
+        };
+    } {
+        #var cable_maintain[%1] 1;
+    };
+    _cable_save;
+    _cable_sync;
+};
+
+#alias {remp} {
+    _cable_tp_lookup {%1};
+    #if {$cable_tp_found} {
+        #var cable_k $cable_tp_e[key];
+        #switch {"$cable_tp_e[kind]"} {
+            #case {"power"} {#unvar cable_maintain[$cable_k]};
+            #case {"pair"} {#unvar cable_maintain[$cable_k];_cable_strategy_set {$cable_tp_e[strategy]} 0};
+            #case {"strategy"} {_cable_strategy_set {$cable_tp_e[strategy]} 0};
+        };
+    } {
+        #if {"%1" == "offense"} {
+            #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
+        } {
+            #unvar cable_maintain[%1];
+        };
+    };
+    _cable_save;
+    _cable_sync;
+};
+
+#NOP -- tp.<name>: the old toggles, driven by the table above.;
 #alias {tp.%1} {
-    #switch {"%1"} {
-        #case {"gverve"} {_cable_tp_flip Gv};
-        #case {"iverve"} {_cable_tp_flip Iv};
-        #case {"verve"} {_cable_tp_flip Vv};
-        #case {"gvalor"} {_cable_tp_flip GV};
-        #case {"ivalor"} {_cable_tp_flip IV};
-        #case {"precog"} {_cable_tp_flip PR};
-        #case {"cpreg"} {_cable_tp_flip Cp};
-        #case {"cpres"} {_cable_tp_flip CP};
-        #case {"ablat"} {_cable_tp_flip Ab};
-        #case {"ibarr"} {_cable_tp_flip Ib};
-        #case {"ebarr"} {_cable_tp_flip Eb};
-        #case {"vigor"} {_cable_tp_flip Vg};
-        #case {"ibfback"} {_cable_tp_flip IB};
-        #case {"bfback"} {_cable_tp_flip Bf};
-        #case {"cgras"} {_cable_tp_flip Cg};
-        #case {"anima"} {_cable_tp_flip AA};
-        #case {"sjaw"} {_cable_tp_flip Sj};
-        #case {"ijaw"} {_cable_tp_flip Ij};
-        #case {"talon"} {_cable_tp_flip Tl};
-        #case {"sprud"} {_cable_tp_flip SP};
-        #case {"bolt"} {_cable_tp_flip Bo};
-        #case {"disp"} {_cable_tp_flip Di};
-        #case {"bio"} {_cable_tp_flip bc};
-        #case {"gbio"} {_cable_tp_flip BC};
-        #case {"acon4"} {_cable_tp_flip Ac4};
-        #case {"acon6"} {_cable_tp_flip Ac6};
-        #case {"adapt"} {_cable_tp_flip ab};
-        #case {"gc"} {_cable_tp_flip gc};
-        #case {"lba"} {_cable_tp_flip lba};
-        #case {"ba"} {_cable_tp_flip ba};
-        #case {"gba"} {_cable_tp_flip gba};
-        #case {"chain"} {_cable_tp_flip chain};
-        #case {"dm"} {_cable_tp_pair dm demoralize};
-        #case {"blur"} {_cable_tp_pair Bl blur};
-        #case {"burst"} {_cable_tp_pair Burst burst};
-        #case {"sever"} {_cable_tp_pair sever sever};
-        #case {"rpain"} {_cable_tp_strategy rpain};
-        #case {"ragony"} {_cable_tp_strategy ragony};
-        #case {"rtorm"} {_cable_tp_strategy rtorment};
-        #case {"convert"} {_cable_tp_strategy convert};
-        #case {"bfuel"} {_cable_tp_strategy bfuel};
-        #case {"bodyadj"} {_cable_tp_strategy body_adj};
-        #case {"fs"} {_cable_tp_strategy fshroud};
-        #case {"bb"} {#showme {<179>bb <119>brilliant blast is not automated in the new psicorps module yet.}};
-        #case {"pp"} {#showme {<179>pp <119>psychofeedback is not automated in the new psicorps module yet.}};
-        #default {
-            #list psi_powers indexate key;
-            #list psi_powers find {%1} cable_tpi;
-            #if {$cable_tpi} {
-                _cable_tp_flip {%1};
-            } {
-                #showme {<179>tp.%1 <119>is not a toggle or a power key. Type tp for the list, strategy-list for strategies.};
-            };
+    _cable_tp_lookup {%1};
+    #if {$cable_tp_found} {
+        #switch {"$cable_tp_e[kind]"} {
+            #case {"power"} {_cable_tp_flip {$cable_tp_e[key]}};
+            #case {"pair"} {_cable_tp_pair {$cable_tp_e[key]} {$cable_tp_e[strategy]}};
+            #case {"strategy"} {_cable_tp_strategy {$cable_tp_e[strategy]}};
+        };
+    } {
+        #list psi_powers indexate key;
+        #list psi_powers find {%1} cable_tpi;
+        #if {$cable_tpi} {
+            _cable_tp_flip {%1};
+        } {
+            #showme {<179>tp.%1 <119>is not a toggle or a power key. tp all lists the toggles, tp keys lists every power key.};
         };
     };
 };
 
-#NOP -- tp with no name shows what is maintained and which strategies are on.;
+#NOP -- _cable_tp_state sets cable_tp_st (text) for the row in cable_tp_e: ON when it is in the list (and the strategy is on for;
+#NOP -- a pair), plus "up" when the power is on your powers board right now.;
+#alias {_cable_tp_state} {
+    #var cable_tp_on 0;
+    #var cable_k $cable_tp_e[key];
+    #switch {"$cable_tp_e[kind]"} {
+        #case {"power"} {#if {"$cable_maintain[$cable_k]" == "1"} {#var cable_tp_on 1}};
+        #case {"pair"} {
+            _cable_strategy_on {$cable_tp_e[strategy]};
+            #if {"$cable_maintain[$cable_k]" == "1" && $cable_strat_on} {#var cable_tp_on 1};
+        };
+        #case {"strategy"} {
+            _cable_strategy_on {$cable_tp_e[strategy]};
+            #var cable_tp_on $cable_strat_on;
+        };
+    };
+    #if {$cable_tp_on} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
+    #if {"$cable_k" != "" && &my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
+};
+
+#alias {tpall} {
+    #showme {<179>Every tp toggle<088> (ON = in your maintained list or strategy on, up = on your powers board now):};
+    #list cable_tp_map indexate name;
+    #loop 1 &cable_tp_map[] ti {
+        #var cable_tp_e $cable_tp_map[+$ti];
+        _cable_tp_state;
+        #format cable_l1 {%-11s} {tp.$cable_tp_e[name]};
+        #format cable_l2 {%-9s} {$cable_tp_e[kind]};
+        #format cable_l3 {%-6s} {$cable_tp_e[key]};
+        #showme {  $cable_l1 $cable_l2 $cable_l3 $cable_tp_st $cable_tp_e[desc]};
+    };
+    #showme {<179>tp keys<088> lists every power key too, <179>addp<088> and <179>remp<088> take a tp name or a key.};
+};
+
+#alias {tpkeys} {
+    #showme {<179>Every power key<088> (use tp.<KEY>, addp <KEY>, remp <KEY>; ON = in your maintained list, up = on your board now):};
+    #loop 1 &psi_powers[] pi {
+        #var cable_pw $psi_powers[$pi];
+        #var cable_k $cable_pw[key];
+        #if {"$cable_k" != ""} {
+            #if {"$cable_maintain[$cable_k]" == "1"} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
+            #if {&my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
+            #format cable_l1 {%-7s} {$cable_k};
+            #format cable_l2 {%-30s} {$cable_pw[power]};
+            #showme {  $cable_l1 $cable_l2 tier $cable_pw[tier]  $cable_tp_st};
+        };
+    };
+};
+
+#NOP -- tp with no name shows what is maintained and which strategies are on. tp all and tp keys list everything.;
 #alias {tp} {
-    #showme {<179>Maintained powers (saved list, tp.<name> or addp, remp, keepp):};
-    showp;
-    #showme {<179>Strategies on (strategy <name> toggles, strategy-list shows all, strategies shows on and off):};
-    #foreach $strategyActive[%*] tpitem {#showme {     $tpitem[name]}};
+    #switch {"%1"} {
+        #case {"all"} {tpall};
+        #case {"keys"} {tpkeys};
+        #default {
+            #showme {<179>Maintained powers (saved list, tp.<name> or addp, remp, keepp):};
+            showp;
+            #showme {<179>Strategies on (strategy <name> toggles, strategy-list shows all, strategies shows on and off):};
+            #foreach $strategyActive[%*] tpitem {#showme {     $tpitem[name]}};
+            #showme {<179>tp all<088> lists every toggle, <179>tp keys<088> lists every power key.};
+        };
+    };
 };
 
 #NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round),;

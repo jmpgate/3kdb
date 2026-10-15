@@ -21,6 +21,49 @@
         #list strategyList add {{{guild} {all} {name} {opener} {active} {0} {description} {Cable: send your opener list, one command per round, in every fight}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {bblast} cable_bbi;
+    #if {!$cable_bbi} {
+        #list strategyList add {{{guild} {psicorps} {name} {bblast} {active} {0} {description} {Psicorps: Brilliant Blast once per fight, after demoralize}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP ======================================================================;
+#NOP -- Once per fight powers, the old second section of update_status: powers the powers board cannot show as on or off.;
+#NOP -- In the first rounds of a fight, before the normal buff upkeep, this casts in your old order: demoralize, brilliant;
+#NOP -- blast, flaming shroud. Each one needs its strategy on (tp.dm, tp.bb, tp.fs), and dm also needs the dm power in the;
+#NOP -- maintained list (tp.dm sets both). A flag per fight stops repeats: mob[demoralize] and mob[flaming_shroud] are set by;
+#NOP -- the game messages and reset at the end of a fight by 3kdb, mob[brilliant_blast] is ours.;
+#NOP -- Only one command goes out per round, so a cast here uses the round and the rest of the heartbeat waits for the next.;
+#NOP ======================================================================;
+#var mob[brilliant_blast] 0;
+#action {^You agitate the molecules in the air into a blast of brilliant light%*} {#var mob[brilliant_blast] 1} {4};
+
+#alias {_cable_fire} {
+    _use_power %0;
+    #if {$hbp} {#var action_round $mip[round]};
+};
+
+#alias {_cable_start_powers} {
+    #if {$mip[round] > 0 && $mip[round] <= 6 && $action_round < $mip[round] && !$my[dead]} {
+        _cable_strategy_on {demoralize};
+        #var cable_dm_on $cable_strat_on;
+        _cable_strategy_on {bblast};
+        #var cable_bb_on $cable_strat_on;
+        _cable_strategy_on {fshroud};
+        #var cable_fs_on $cable_strat_on;
+        #if {$cable_dm_on && "$cable_maintain[dm]" == "1" && !$mob[demoralize]} {
+            _cable_fire demoralize;
+        } {
+            #if {$cable_bb_on && !$mob[brilliant_blast] && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize])} {
+                _cable_fire brilliant blast;
+            } {
+                #if {$cable_fs_on && !$mob[flaming_shroud]} {
+                    _cable_fire flaming shroud;
+                };
+            };
+        };
+    };
 };
 
 #NOP -- Has this fight already queued the opener? Cleared whenever you are out of combat.;
@@ -40,6 +83,8 @@
                 #loop 1 &cable_opener[] ocn {#list cable_cmdq add {$cable_opener[$ocn]}};
             };
         };
+        #NOP -- The once per fight powers go first in the opening rounds;
+        _cable_start_powers;
         #NOP -- One command a round. Setting action_round stops the heartbeat casting a power in the same round.;
         #if {&cable_cmdq[] > 0 && $mip[round] > 0 && $action_round < $mip[round]} {
             #var cable_cmd_cur {$cable_cmdq[1]};
@@ -49,6 +94,7 @@
         };
     } {
         #var cable_opener_fired 0;
+        #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
     };
 };
