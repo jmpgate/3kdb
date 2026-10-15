@@ -338,7 +338,9 @@
 		#foreach $psi_powers[%*] power {
 			#if {"$tmp_last_power_used" == "$power[power]"} {
 				#if {$power[combat]} {
-					#if {$mip[round] > 0 && !$hbp} {
+					#NOP -- One power per game round, not per 2 second beat. action_round is set to the current round at the end of each beat,;
+					#NOP -- so a second beat inside the same round (lag, clock drift) waits and the next power in line goes next round.;
+					#if {$mip[round] > 0 && !$hbp && $action_round < $mip[round]} {
 						#NOP -- Only use the power if we have at least 10 rounds of maintenance cost;
 						#var psi_maint 1;
 						#var stam_maint 1;
