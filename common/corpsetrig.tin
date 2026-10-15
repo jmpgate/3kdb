@@ -60,6 +60,7 @@
         .reps_combat_mark;
         #line oneshot #action {^%* dealt the killing blow to %*.} {
             #var deathReport[mob_killer] %%1;
+            #replace deathReport[mob_killer] {=K=} {};
             _killerCheckIgnore;
         };
         #delay .3 {
