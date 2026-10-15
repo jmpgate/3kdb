@@ -88,8 +88,8 @@
         #if {$ea_pending} {get &1;l at &1};
     };
 
-    #NOP -- Call weaponry makes a random weapon. Parse the type from the message, get it, look at it, then keep it when the classification is over 50;
-    #regexp {$cable_ln} {^You fold space and pull a psimetal %* from the realms.} {#var cweap &1;get &1;look at &1};
+    #NOP -- Call weaponry makes a random weapon. Parse the type from the message, look at it (it lands in your inventory), then keep it when the classification is over 50;
+    #regexp {$cable_ln} {^You fold space and pull a psimetal %* from the realms.} {#var cweap &1;look at &1};
     #regexp {$cable_ln} {This weapon's classifications: %d %*} {
         #if {&{cweap}} {#if {&1 > 50} {keep $cweap} {drop $cweap}};
     };
