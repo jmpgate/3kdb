@@ -565,6 +565,20 @@
     };
 };
 
+#NOP -- _cable_ap_watch warns once when the adrenaline pump (Ap) leaves the game bar after it was on it. The pump is refilled in the guild.;
+#alias {_cable_ap_watch} {
+    #if {"$cable_ap_was" == ""} {#var cable_ap_was 0};
+    _cable_up {Ap};
+    #if {$cable_up == 1} {
+        #var cable_ap_was 1;
+    } {
+        #if {$cable_ap_was == 1} {
+            #var cable_ap_was 0;
+            #showme {<faa>!!! ADRENALINE PUMP LEFT THE BAR, refill it in the guild (refill_apump or by hand) !!!<088>};
+        };
+    };
+};
+
 #NOP -- _cable_key_name <KEY> sets cable_kn to the power name for a key.;
 #alias {_cable_key_name} {
     #var cable_kn {};

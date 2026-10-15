@@ -72,6 +72,7 @@
 #alias {_cable_beat} {
     _cable_sync;
     _caption_data_powers;
+    _cable_ap_watch;
     #NOP -- Blank lines are gagged by default. Once per login, so gag- blanks still turns it off for the rest of the session.;
     #if {!$cable_blanks_done} {
         #var cable_blanks_done 1;
