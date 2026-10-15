@@ -10,14 +10,27 @@
         #var cable_cg 0;
         cbrief off;
         aset melee;
+        _cable_cg_gags;
         #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
     } {
         #var cable_cg 1;
         cbrief on full;
         aset melee hide;
+        _cable_cg_gags;
         #showme {<179>cg <129>on<088> (game brief mode on)};
     };
 };
+
+#NOP -- Lines the game brief mode does not hide (shield of prudence flash). They follow cg, on with it and gone with cg off.;
+#alias {_cable_cg_gags} {
+    #class {gags_cable_cg} {kill};
+    #if {$cable_cg == 1} {
+        #class {gags_cable_cg} {open};
+        #gag {^Your shield flashes brightly, absorbing the assault.$};
+        #class {gags_cable_cg} {close};
+    };
+};
+_cable_cg_gags;
 
 #NOP -- Blank lines: 3kdb's blanks group does it. A trigger of mine on blank lines would never run, 3kdb's own ^$ trigger comes first.;
 #NOP -- combat.tin sets gags[blanks] once per login so it is on by default, gag- blanks turns it off.;
@@ -83,7 +96,6 @@
 #gag {shoos away a pesky fly.};
 #gag {rusty looking};
 #gag {You need a target};
-#gag {^Your shield flashes brightly, absorbing the assault.$};
 #class {gags_cable_always} {close};
 
 #class {player_gags} {close}
