@@ -171,4 +171,17 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #NOP -- Disables the quit alias on purpose so a typo cannot drop the character. Use ld instead.;
 #alias {quit} {#NOP};
 
+#NOP -- Personal speedruns for go and mapgo. 3kdb only knows names registered in common/map/speedruns.tin;
+#NOP -- (your old go used room notes from the old map). Room numbers checked against common/map/3k_shared.map.;
+#alias {_cable_speedrun} {
+    #list speedruns_name find {%1} tmpIndex;
+    #if {!$tmpIndex} {.add_speedrun {%1} {area} {%2} {%3}};
+};
+_cable_speedrun {mahjongg} {1900} {Mahjong (old spelling, same as mahjong)};
+_cable_speedrun {auro} {6490} {Neutral Dragon Realms};
+_cable_speedrun {bern} {5814} {Westersea: crowded smithy};
+_cable_speedrun {dragon_realms} {6279} {Entrance to the Dragon Realms};
+_cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
+_cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
+
 #class {player_aliases} {close}
