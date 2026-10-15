@@ -41,6 +41,8 @@
         };
     };
 
+    #regexp {%1} {Your pump has run out of adrenaline and shuts down.} {#showme {<faa>!!! ADRENALINE PUMP IS EMPTY, refill it in the guild (refill_apump or by hand) !!!<088>}};
+
     #NOP -- Bot area reactions. area is set by each bot file. The chain after demoralize is the old Celestial Zodiacs one;
     #regexp {%1} {^You demoralize} {
         #if {"$area" == "Celestial Zodiacs"} {
