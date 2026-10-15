@@ -13,6 +13,7 @@
 
 #var autoforge 0;
 #var cable_sz 0;
+#var cable_autolook 1;
 #var bpheal 0;
 #var bpsat 0;
 #var selfheal 1;
@@ -23,6 +24,22 @@
     #NOP -- psicorps state that the panel and the start of fight powers read;
     #regexp {%1} {^%* melee attacks do %* damage.} {#var cable_dmg_seen 1};
     #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1};
+
+    #NOP -- A fight starts with kill, which does not show the mob melee damage type. Look at the mob once per fight so adapt body;
+    #NOP -- gets its type from the His melee attacks do X damage line. The bot target is used when set, else the last word of the name;
+    #regexp {%1} {^You attack %*.$} {
+        #if {$cable_autolook == 1} {
+            #if {&mob[target] > 0 && "$mob[target]" != ""} {
+                look at $mob[target];
+            } {
+                #var cable_tw {&1};
+                #list cable_tw explode { };
+                #var cable_tn {$cable_tw[-1]};
+                #format cable_tn {%l} {$cable_tn};
+                look at $cable_tn;
+            };
+        };
+    };
 
     #NOP -- Bot area reactions. area is set by each bot file. The chain after demoralize is the old Celestial Zodiacs one;
     #regexp {%1} {^You demoralize} {

@@ -191,3 +191,6 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 #read chars/cable/routes.tin;
 #NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
 #read chars/cable/commands.tin;
+
+#NOP -- autolook toggles the look at the mob when a fight starts (see react.tin);
+#alias {autolook} {#if {$cable_autolook == 1} {#var cable_autolook 0;#showme {<179>autolook <119>off<088>}} {#var cable_autolook 1;#showme {<179>autolook <129>on<088>}}};
