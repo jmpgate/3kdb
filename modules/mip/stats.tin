@@ -633,7 +633,11 @@
 
 #ALIAS {.mipProcessGlinePsicorps} {
 	#IF {%1 == 1} {
-		#REGEX {$mip[gline][1]} {\[\[ %* \]\]} {_hpbar_handle_powers {&1}};
+		#NOP -- The game now sends the bar without the double brackets, so accept both forms. Without this my[powers] never updated;
+		#REGEX {$mip[gline][1]} {\[\[ %* \]\]} {_hpbar_handle_powers {&1}} {
+			#format mip_gline_powers {%p} {$mip[gline][1]};
+			_hpbar_handle_powers {$mip_gline_powers};
+		};
 	}; #ELSEIF {%1 == 2} {
 		#NOP;
 	}; #ELSE {
