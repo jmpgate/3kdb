@@ -34,4 +34,14 @@
     #echo {5: $player5};
 };
 
+#NOP -- The character list. Also printed by ld, because zapping a session does not raise SESSION DEACTIVATED.;
+#alias {charmenu} {
+    #echo {Connect to:};
+    #echo {1: $player1};
+    #echo {2: $player2};
+    #echo {3: $player3};
+    #echo {4: $player4};
+    #echo {5: $player5};
+};
+
 #alias {um} {#unmacro {%d}};

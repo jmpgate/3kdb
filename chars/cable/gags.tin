@@ -50,8 +50,8 @@
 #list gagList add {{{name} {cable_psi} {active} {0} {action} {_gag_cable_psi} {description} {Cable: Psicorps combat spam + in-game brief (cg)}}};
 #list gagList indexate name;
 
-#NOP -- cg = quiet combat. cable_psi is the personal list above; combat_generic is 3kdb's group for crits,;
-#NOP -- penetration, professions and melee lines; combat_guild and combat_items cover guild and item spam.;
+#NOP -- cg = quiet combat. cable_psi is the personal list above and combat_generic is the 3kdb group for crits penetration professions and melee lines.;
+#NOP -- combat_guild and combat_items cover guild and item spam.;
 #alias {cg} {
     #if $gags[cable_psi] {
         gag- cable_psi;

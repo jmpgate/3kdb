@@ -125,4 +125,14 @@
 };
 #alias {unrose} {#unticker {rose};#showme {<179>rose <119>OFF!}};
 
+#NOP -- ld: save and drop this session, tt++ keeps running. 3kdb's ld zaps after 1 second and prints nothing, so the screen sat on;
+#NOP -- the last frame. This one also prints the character list in the global session 2.5 seconds later, where it survives the zap.;
+#NOP -- Wait for the list before pressing a number: a key pressed inside that first second can leave tt++ with a stray zap.;
+#alias {ld} {
+    _variable_export;
+    _cable_save;
+    #gts {#delay {charmenu} {charmenu} {2.5}};
+    #delay 1 {#zap};
+};
+
 #class {player_commands} {close}
