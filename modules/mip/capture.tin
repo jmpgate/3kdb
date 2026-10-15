@@ -97,16 +97,16 @@ Built by Balthus - heavily tweaked by Byron with a few donations from Inix
 		#CASE {"BAB"} {.mipProcessBABgag {%2}}; #NOP 2 Way Communications;
 		#CASE {"BAC"} {#NOP;}; #NOP Special Textstring - not aware of any "important" text;
 
-#nop		#CASE {"AAB"} {#NOP Image};
-#nop		#CASE {"AAD"} {#NOP Music};
-#nop		#CASE {"AAG"} {#NOP AVI movie};
-#nop		#CASE {"AAH"} {#NOP Download Media};
+		#CASE {"AAB"} {#NOP Image}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
+		#CASE {"AAD"} {#NOP Music}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
+		#CASE {"AAG"} {#NOP AVI movie}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
+		#CASE {"AAH"} {#NOP Download Media}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
 #nop		#CASE {"BAA"} {#NOP Special Textstring;#showme {%2} {-2}};
-#nop		#CASE {"BAF"} {#NOP Send Edit};
+		#CASE {"BAF"} {#NOP Send Edit}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
 #nop		#CASE {"CAP"} {#NOP Window Caption Text;#FORMAT {temp} {%h} {%2};#showme {$temp} {-2}};
-#nop		#CASE {"CCF"} {#NOP Send File Line};
-#nop		#CASE {"CDF"} {#NOP Send File Begin};
-#nop		#CASE {"CEF"} {#NOP Send File End};
+		#CASE {"CCF"} {#NOP Send File Line}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
+		#CASE {"CDF"} {#NOP Send File Begin}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
+		#CASE {"CEF"} {#NOP Send File End}; #NOP Quiet, the old mip.tin ignored it and 3kdb printed UNHANDLED MIP for it;
 
 		#DEFAULT {#showme <148>UNHANDLED MIP: %0<088>;} #NOP Every other non-handled flag;
 	}
