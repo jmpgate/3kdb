@@ -1,0 +1,4 @@
+#NOP -- The game wraps some lines in marker text set by aset (kill_pref and kill_suff give =K=, room_short gives =S=). Hide them on screen as the old ansi.tin did.;
+#NOP -- Triggers still see the markers, corpsetrig strips =K= from the killer itself.;
+#sub {=K=} {};
+#sub {=S=} {};
