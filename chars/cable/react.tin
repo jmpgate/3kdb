@@ -6,7 +6,7 @@
 #NOP -- Why not #action: tt++ runs only ONE trigger per line, the first by priority number and then alphabetically by pattern,;
 #NOP -- so a personal trigger either hides a 3kdb one (a bot or a kill handler stops working on that line) or is hidden by it.;
 #NOP -- The event sees every line and never competes with triggers, so these run next to 3kdb's own handling.;
-#NOP -- Syntax: #regexp {$cable_ln} {pattern} {commands}. In the pattern * is written as percent star and each one is captured as &1 &2.;
+#NOP -- Syntax: #regexp {%1} {pattern} {commands}. In the pattern * is written as percent star and each one is captured as &1 &2.;
 #NOP -- Do not use numbered percent codes in a pattern, they are the event's own arguments. Avoid brackets and question marks.;
 #NOP -- Do not put a semicolon inside a #NOP comment, it ends the comment and the rest is sent to the game as a command.;
 #NOP ======================================================================;
@@ -17,15 +17,15 @@
 #var bpsat 0;
 #var selfheal 1;
 
+#NOP -- One RECEIVED LINE event. Its first argument (percent one) is the plain text without colour codes, and tt++ escapes braces and;
+#NOP -- semicolons in it, so lines with an unmatched brace cannot cause GET BRACED ARGUMENT errors. Do not use percent zero, it is raw.;
 #event {RECEIVED LINE} {
-    #NOP -- The event gets the raw line with colour codes, so strip them first or anchored patterns never match real game text;
-    #line strip {#var cable_ln {%0}};
     #NOP -- psicorps state that the panel and the start of fight powers read;
-    #regexp {$cable_ln} {^%* melee attacks do %* damage.} {#var cable_dmg_seen 1};
-    #regexp {$cable_ln} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1};
+    #regexp {%1} {^%* melee attacks do %* damage.} {#var cable_dmg_seen 1};
+    #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1};
 
     #NOP -- Bot area reactions. area is set by each bot file. The chain after demoralize is the old Celestial Zodiacs one;
-    #regexp {$cable_ln} {^You demoralize} {
+    #regexp {%1} {^You demoralize} {
         #if {"$area" == "Celestial Zodiacs"} {
             consume orb;drop corpse;consider lost soul;touch gremlin rune;touch raven rune;touch orrery rune;touch owl rune;(shred;
         };
@@ -33,34 +33,34 @@
             consider bol 2;[gc;(energy well;touch raven rune;touch owl rune;drop corpse;
         };
     };
-    #regexp {$cable_ln} {^Check what} {
+    #regexp {%1} {^Check what} {
         #if {"$area" == "Celestial Zodiacs" || "$area" == "Section Z" || $cable_sz == 1} {[bb};
     };
-    #regexp {$cable_ln} {^You attack Guardian of Ptah} {(energy well};
+    #regexp {%1} {^You attack Guardian of Ptah} {(energy well};
 
     #NOP -- Section Z and misc quest text;
-    #regexp {$cable_ln} {As Banu teleports into his chamber} {kill banu};
-    #regexp {$cable_ln} {One of bloody spurs} {bond};
-    #regexp {$cable_ln} {a bright white capsule: Ok.} {pt Found white Capsule!};
-    #regexp {$cable_ln} {dealt the killing blow to Cerberus} {portal};
-    #regexp {$cable_ln} {^%* gives you a low-five!} {#5 unwrap};
-    #regexp {$cable_ln} {^%* peers quizzically at %*.} {#format smob {%l} {&1};[pi $smob room};
-    #regexp {$cable_ln} {Use 'invoke' to select your defense.} {list defense};
-    #regexp {$cable_ln} {Use 'invoke' to select your attack.} {list attack};
+    #regexp {%1} {As Banu teleports into his chamber} {kill banu};
+    #regexp {%1} {One of bloody spurs} {bond};
+    #regexp {%1} {a bright white capsule: Ok.} {pt Found white Capsule!};
+    #regexp {%1} {dealt the killing blow to Cerberus} {portal};
+    #regexp {%1} {^%* gives you a low-five!} {#5 unwrap};
+    #regexp {%1} {^%* peers quizzically at %*.} {#format smob {%l} {&1};[pi $smob room};
+    #regexp {%1} {Use 'invoke' to select your defense.} {list defense};
+    #regexp {%1} {Use 'invoke' to select your attack.} {list attack};
 
     #NOP -- Zosimus, the cow quest;
-    #regexp {$cable_ln} {Zosimus says: That's it,} {transmoot};
-    #regexp {$cable_ln} {Zosimus says: There, it is done,} {push hand into cows rump};
+    #regexp {%1} {Zosimus says: That's it,} {transmoot};
+    #regexp {%1} {Zosimus says: There, it is done,} {push hand into cows rump};
 
     #NOP -- Gargoyle cgame countdowns;
-    #regexp {$cable_ln} {Gargoyle <cgame>: One more minute left to finish voting.} {
+    #regexp {%1} {Gargoyle <cgame>: One more minute left to finish voting.} {
         #delay {51} {#show Day Vote:{--> 5 <--}};
         #delay {53} {#show Day Vote:{--> 4 <--}};
         #delay {55} {#show Day Vote:{--> 3 <--}};
         #delay {57} {#show Day Vote:{--> 2 <--}};
         #delay {59} {#show Day Vote:{--> 1 <--}};
     };
-    #regexp {$cable_ln} {Gargoyle <cgame>: One more minute left for role players to enter night actions.} {
+    #regexp {%1} {Gargoyle <cgame>: One more minute left for role players to enter night actions.} {
         #delay {51} {#show Night action:{--> 5 <--}};
         #delay {53} {#show Night action:{--> 4 <--}};
         #delay {55} {#show Night action:{--> 3 <--}};
@@ -69,39 +69,39 @@
     };
 
     #NOP -- Services and item handling;
-    #regexp {$cable_ln} {^%* tells you: reforge %* from %* } {
+    #regexp {%1} {^%* tells you: reforge %* from %* } {
         say reforge &2 on ground with loads from &3 to defense;
         say reforge &2 on ground with lots from &3 to defense;
         say reforge &2 on ground with some from &3 to defense;
         say reforge &2 on ground with little from &3 to defense;
     };
-    #regexp {$cable_ln} {^Jim says: It will cost you %* coins to refuel} {#6 e;ne;e;withdraw &1;w;sw;#6 w;refill};
-    #regexp {$cable_ln} {^The guacamole coating Cable finally oozes off.} {wear all};
-    #regexp {$cable_ln} {The daemon hisses: Dost thou choose to graft with me Cable} {say yes};
-    #regexp {$cable_ln} {^%* gnaws at your leg viciously!!!} {#format sendtarget {%l} {&1};unwrap;get corpse;[send corpse to $sendtarget;wrap all};
-    #regexp {$cable_ln} {You adjust your reforger's kit slightly, ready to do more business.} {
+    #regexp {%1} {^Jim says: It will cost you %* coins to refuel} {#6 e;ne;e;withdraw &1;w;sw;#6 w;refill};
+    #regexp {%1} {^The guacamole coating Cable finally oozes off.} {wear all};
+    #regexp {%1} {The daemon hisses: Dost thou choose to graft with me Cable} {say yes};
+    #regexp {%1} {^%* gnaws at your leg viciously!!!} {#format sendtarget {%l} {&1};unwrap;get corpse;[send corpse to $sendtarget;wrap all};
+    #regexp {%1} {You adjust your reforger's kit slightly, ready to do more business.} {
         #if {$autoforge == 1} {eaforge};
     };
 
     #NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet. Pick it up and look at it, only for 8 seconds after [ea;
-    #regexp {$cable_ln} {^%* on the ground in front of you.} {
+    #regexp {%1} {^%* on the ground in front of you.} {
         #if {$ea_pending} {get &1;l at &1};
     };
 
     #NOP -- Call weaponry makes a random weapon. Parse the type from the message, look at it (it lands in your inventory), then keep it when the classification is over 50;
-    #regexp {$cable_ln} {^You fold space and pull a psimetal %* from the realms.} {#var cweap &1;look at &1};
-    #regexp {$cable_ln} {This weapon's classifications: %d %*} {
+    #regexp {%1} {^You fold space and pull a psimetal %* from the realms.} {#var cweap &1;look at &1};
+    #regexp {%1} {This weapon's classifications: %d %*} {
         #if {&{cweap}} {#if {&1 > 50} {keep $cweap} {drop $cweap}};
     };
 
     #NOP -- Blood plate armour. bp toggles it, aliases are in aliases.tin;
-    #regexp {$cable_ln} {Your armour has reached its maximum saturation level.} {
+    #regexp {%1} {Your armour has reached its maximum saturation level.} {
         #var bpsat 1;
         #if {$bpheal == 1} {
             #if {$selfheal == 1} {panic off;triage off;#var selfheal 0};
         };
     };
-    #regexp {$cable_ln} {near-death} {
+    #regexp {%1} {near-death} {
         #if {$bpsat == 1} {#var bpsat 0} {unwrap};
         #if {$bpheal == 1} {
             #if {$selfheal == 0} {pan;#var selfheal 1};
@@ -109,8 +109,8 @@
     };
 
     #NOP -- Stun loop with greater concussion, see stun and soff in commands.tin;
-    #regexp {$cable_ln} {is stunned by the force of the blow.} {#var restun 1};
-    #regexp {$cable_ln} {shakes off the blow.} {
+    #regexp {%1} {is stunned by the force of the blow.} {#var restun 1};
+    #regexp {%1} {shakes off the blow.} {
         #if {$restun >= 3} {
             #var restun 1;
         } {
@@ -118,7 +118,7 @@
             #math restun {$restun + 1};
         };
     };
-    #regexp {$cable_ln} {You need a target for this ability.} {soff};
+    #regexp {%1} {You need a target for this ability.} {soff};
 };
 
 #class {cable_react} {close}
