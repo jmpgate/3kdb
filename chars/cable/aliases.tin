@@ -1,6 +1,174 @@
 #class {player_aliases} {kill}
 #class {player_aliases} {open}
 
-#NOP -- Player specific aliases;
+#NOP -- Player specific aliases for cable (psicorps, with eternal commands);
+#NOP -- Ported from the old ~/3k/.tt project. Routes and one-off quests are personal on purpose.;
+#NOP -- Secrets (the think codes t1-t8) live in private.tin, which git ignores.;
+
+#NOP -- Travel and quest routes;
+#alias .b1 {scaler 125;go erah;s;s;e;e;clear debris;enter;enter;scaler 150;s;s;e;e;[pd field;dispel;d;sw;se;e;#3 {[su elf}};
+#alias .b2 {d;sw;sw;e;smash boulder;d;sw;sw;w;w;w;k elf;};
+#alias .b3 {d;#3 {[su elf};s;w;w;getphy};
+#alias .huri {mapgo serinth;go raric2;enter city;#5 s;sw;sw;s;e;up;search boards;up;unlock door;open door;w;look at huri};
+#alias .pool {go pool;dive pool;d;kill demon};
+#alias .p2 {n;[ec hound;[ec hound 2;n;[ec hound;[ec hound 2;w;[ec hound;[ec hound 2;n;[ec hound;[ec hound 2;w;[ec hound;[ec hound 2;n;kill orus;adapt body edged};
+#alias .p3 {nw;[su dagon;n;w;[su;[su;ne};
+#alias .pod {exit;w;w;w;w;d;d;w;enter};
+#alias .barra {e;s;e;e;s;e;e;n;n;e;e;e;s;w;s;w;s;s;w;n;w;w;s;w;w;n;w;s;s;e;e;e;e;e;e;e;n;n;e;e;s;s;portal;s;e;e;e;s;w;s;w;n;w;s;s;e;s;w;portal;e;e;s;w;w;s;e;e;s;w;w;s;e};
+#alias barra. {
+w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;s;w;w;w;w;w;w;w;n;n;e;s;e;e;n;e;e;s;e;n;n;e;n;e;n;w;w;w;s;s;w;w;n;w;w;n;w};
+#alias .paul {enter tv;e;e;e;e;e;e;e;e;e;e;n;enter;open case};
+#alias .dg {go ud;ww;d;go dragon_realms;search;vortex;kill guardian};
+#alias .hell {go 9liv;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
+#alias .dr {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d;e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex;kill dragon;[gc};
+#alias .jars {go aoe ;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
+#alias ss. {s;e;n;e;u;s;s;e;vortex;home;mm};
+#alias .ss {chaos;enter;e;e;s;e;e;look at hole;n;n;e;e;e;e;n;n;n;enter};
+#alias .bat {e;e;n;n;w;w;n;n;n;w;w;n;w;};
+#alias bat. {e;e;s;s;s;e;e;s;e;e;s;s;w;w;enter;e;u;u;e;e;e;e;board shuttle};
+#alias .queen {adapt body edged;out;push open;s;e;ne;n;n;n;topple stack;enter duct;e;n;nw;ne;n;lift grate;d;drop into hole};
+#alias .amy {smash grate;squeeze through grate;pry crack;crack;l at amy};
+#alias .cup {go home;chaos;enter;w;w;w;w;n;wrist puck};
+#alias {.car} {n;nw;n;ne;n;nw;n;ne;n;w;w;w;w;w;w;w;w;w;w;s;sw;sw;sw;sw;w;w;w;w;w;w;nw;n;enter carriage;say home};
+#alias {.port} {enter;enter;e;s;e;climb;climb;climb};
+#alias .zosi {e;(pick pocket guyahi;go zosi;zosi amulet};
+#alias .zell {scaler 130;n;scaler 150;n;w;n;nw;n;e;e;e;s;s;#3 {[su golem};search shelves;get gloves;keep gloves};
+#alias .ud {go pol;
+		#delay .5 go bdoor;
+		#delay 1 {go ud;ww;d};
+		#delay 1.5 {go dragon_realms;search;vortex}
+		};
+#alias .h1 {go bdoor};
+#alias .h2 {go ud;ww;d};
+#alias .h3 {go dragon_realms;search;vortex};
+#alias .h {go auro;[f;e;[f off};
+#alias .jar {go aoe;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
+#alias .ant {go road;#16 e;#4 n;# e;n;n;e;d};
+#alias .ant12 {in;n;n;w;n;w;w;s;w;n;n;n;e;e;n;e;s;e;d};
+#alias .ant21 {u;w;n;w;s;w;w;#3 s;e;n;e;e;s;e;#4 s};
+#alias .ant23 {d;s;s;s;s;s;e;s;w;s;s;w;s;s;w;w;w;d};
+#alias .ant32 {u;e;e;e;n;n;e;n;n;e;n;w;#5 n;u};
+#alias .ant34 {d;#5 e;#5 n;d};
+#alias .ant43 {u;#5 s;#5 w;u};
+#alias .ant45 {d;s;s;#5 e;n;e;n;e;#4 n;e;e;ne;n;n;ne;n;nw;n;n;#5 ne;#7 s;#10 se;#14 e;#10 ne;#8 n;#10 nw;#14 w;#10 sw;e;#9 ne;#14 e;sw;#3 w;d};
+#alias .ant54 {u;#3 e;ne;#14 w;#9 sw;w;#10 ne;#14 e;#10 se;#8 s;#10 sw;#14 w;#10 nw;#7 n;#5 sw;s;s;se;s;sw;s;s;sw;w;w;#4 s;w;s;w;s;#5 w;n;n;u};
+#alias .ant56 {d;#4 se;s;s;se;s;se;se;e;se;se;e;se;#7 e;se;#7 e;se;se;e;se;#3 e;se;sw;#20 w;#4 sw;d};
+#alias .ant65 {u;#4 ne;#20 e;ne;nw;#3 w;nw;w;nw;nw;#7 w;nw;#7 w;nw;w;nw;nw;w;nw;nw;n;nw;n;n;#4 nw;u};
+#alias .ant67 {d;nw;ne;nw;ne;n;n;nw;ne;n;n;#9 se;e;se;e;d};
+#alias .ant76 {u;w;nw;w;#9 nw;s;s;sw;se;s;s;sw;se;sw;se;u};
+#alias .ant79 {d;ne;ne;n;n;nw;nw;n;nw;#3 n;se;#3 n;w;sw;n;n;nw;n;ne;e;ne;e;e;#4 ne;#5 e;ne;#6 e;se;se;e;e;ne;e;se;s;s;sw;sw;s;se;se;s;sw;s;se;s;s;sw;sw;#3 w;sw;sw;w;w;nw;n;#4 nw;w;n;nw;ne;nw;n;nw;nw;n;ne;nw;d;d};
+#alias .ant97 {u;u;se;sw;s;se;se;s;se;sw;se;s;e;4se;s;se;e;e;ne;ne;#3 e;ne;ne;n;n;nw;n;ne;n;nw;nw;n;ne;ne;n;n;nw;w;sw;w;w;nw;nw;#6 w;sw;#5 w;#4 sw;w;w;sw;w;sw;s;se;s;s;ne;e;#3 s;nw;#3 s;se;s;se;se;s;s;sw;sw;u};
+
+#NOP -- Quest and item helpers;
+#alias tsum {grab %1;l at %1 on ground;[ast;[gb;[fs};
+#alias {goforge}
+ {
+     .stop;
+     go bern;
+     #12 {buy knife;rk;dispose knife};
+     go home
+ };
+#alias fuzz {#2 {pull lever;get capacitor;open lid;#11 insert lint;close lid;load capacitor;pull lever;push green button;look at display};pull lever;get capacitor;open lid;insert lint;close lid;load capacitor;pull lever;push green button;push red button;#3 se;#9 e;#4 ne;nw;nw;nw;w;w;sw;sw;k witch};
+#alias dofuzz {pull lever;ga;open lid;#11 insert lint;close lid;load capacitor;pull lever;push green button;
+			pull lever;ga;open lid;#11 insert lint;close lid;load capacitor;pull lever;push green button;
+			pull lever;ga;open lid;insert lint;close lid;load capacitor;pull lever;push green button;push red button};
+#alias zosi {insert %1 into cows mouth};
+#alias chall {challenge grundar;challenge sholan;challenge crae;challenge aranow;challenge heorki;challenge noeque;challenge yoeln;challenge ghoti;challenge delundar;adapt body electric;kill ghoti;ww;ww;ww};
+#alias getphy {[su elf;[su elf;[su elf;search shelves;[l;reach for jar;[l off;get phy;read runes};
+#alias guy {(pick pocket guyahi;go zosi;zosi amulet};
+#alias getdupe {get %1;(duplicate item %1;drop %1;get %1 2};
+#alias {tomeup} {read tome;read tome 2;read tome 3;read tome 4;read tome 5;read tome 6;read tome 7;read tome 8};
+#alias set40 {press start;pause game;play;#delay 2 {enter $sectionz[40];pause game;play;unpause game}};
+#alias dobrain {#ac {dealt the killing blow to Brain} {get all;get barrier;d;}};
+#alias sz {
+	touch angel rune;
+	#ac {You demoralize} {consider bol 2;[gc;(energy well;touch raven rune;touch owl rune;drop corpse};
+	#ac {Check what?} {[bb};
+	#ac {The %w will not let you pass!} {#path walk backwards};
+	#NOP #ac {dealt the killing blow to Brain} {get all;get barrier;d;say hi;#delay 60 {say hostage}} {1}
+};
+#alias owl {#var weap %*;unwield #weap;touch dragon rune;wield rod;touch owl rune;#delay {600} {unwield rod;wield $weap}};
+#alias ex {l at %1 %2;search %1 %2};
+#alias rr {ring bell;mapgo hell};
+#alias mm {mapgo home};
+#alias eaforge {#4 {[ea armor;get armor};drop forge;#4 {reforge armor with little from blunt to defense;dispose armor};get forge;keep forge};
+
+#NOP -- Psicorps shortcuts;
+#alias {k} {kill %1 %2;exa %1 %2};
+#alias zz {[sp %1;lesser mindlink %1};
+#alias bul {unwrap;ic;bulwark};
+#alias mw {[mw rod;[mw shard;[mw shard 2;[mw shard 3};
+#alias sp {#var sp %1;[share pain $sp;alias spain [share pain $sp};
+#alias tt {alias [sc soul crush %1 %2};
+#alias ac {nickname acd %1;astral construct 6 %1};
+#alias ast {astral construct 6 acd};
+#alias aa {reflex remove gp2 >33%;reflex add gp2 >33% [ch [sc,[sc};
+#alias equip {
+	crumble all;
+	[ea armor;
+	[ea shield;
+	[ea helmet;
+	[ea boots;
+	[ea gloves;
+	[ea cloak;
+	#delay 2 {
+		#4 [cw;
+		[ea amulet;
+		wear all;
+		wield sword;
+	}
+};
+#alias {boostup} {
+	pp off;
+	psychofeedback wis for str;
+	#delay {2} {vigor;displacement};
+	#delay {4} {improved biofeedback};
+	#delay {6} {greater verve;improved verve};
+	#delay {8} {energy barrier};
+	#delay {10} {psychofeedback off;precognition;[sh};
+	#delay {12} {psychofeedback wis for con};
+	#delay {14} {greater valor}; 
+	#delay {16} {inertial barrier}; 
+	};
+#alias llq {ec human;ec human 2;ec card;ec card 2;ec card 3;ec card 4;ec card 5};
+#alias ku {
+	kill undead 1;[sc;
+	kill undead 2;[sc;
+	kill undead 3;[sc;
+	kill undead 4;[sc;
+	kill undead 5;[sc;
+	kill undead 6;[sc;
+	kill undead 7;[sc;
+	kill undead 8;[sc;
+	};
+
+#NOP -- Blood plate armour (toggle with bp, state lives in actions.tin);
+#alias pan {triage at 90% do [gba;
+			panic [gba/60%};
+#alias bp {#if {$bpheal} {
+		#var bpheal 0;
+		pan;
+		#var selfheal 1;
+		#show Blood Heal: OFF} {
+		#var bpheal 1;
+		#show Blood Heal: ON}
+		};
+
+#NOP -- Stat boost run: vig <shop item number> buys 6 of that item, then imprints and quaffs each stat;
+#alias {vig %d} {
+    #6 buy %1;
+    imprint strength;quaff flask;
+    imprint dexterity;quaff flask;
+    imprint wisdom;quaff flask;
+    imprint intelligence;quaff flask;
+    imprint constitution;quaff flask;
+    imprint charisma;quaff flask;
+};
+
+#NOP -- Queen room: adapt body, then kill the queen in every direction;
+#alias {gc} {adapt body energy;n;kill queen;nw;kill queen;w;kill queen;sw;kill queen;s;kill queen;se;kill queen;e;kill queen;ne;kill queen;#action {You demoralize} {[gc}};
+
+#NOP -- Disables the quit alias on purpose so a typo cannot drop the character. Use ld instead.;
+#alias {quit} {#NOP};
 
 #class {player_aliases} {close}

@@ -17,4 +17,8 @@
 };
 
 
+#NOP -- Save variables on every disconnect, not just on ld or the 10 minute status ticker;
+#NOP -- (an unplanned linkdead used to lose up to 10 minutes of state);
+#event {SESSION DISCONNECTED} {_variable_export};
+
 #class {player_config} {close}
