@@ -115,8 +115,8 @@
 #list cable_tp_map add {{{name} {gvalor} {kind} {power} {key} {GV} {strategy} {} {desc} {greater valor}}};
 #list cable_tp_map add {{{name} {ivalor} {kind} {power} {key} {IV} {strategy} {} {desc} {improved valor}}};
 #list cable_tp_map add {{{name} {precog} {kind} {power} {key} {PR} {strategy} {} {desc} {precognition}}};
-#list cable_tp_map add {{{name} {cpreg} {kind} {power} {key} {Cp} {strategy} {} {desc} {combat precognition}}};
-#list cable_tp_map add {{{name} {cpres} {kind} {power} {key} {CP} {strategy} {} {desc} {combat prescience}}};
+#list cable_tp_map add {{{name} {cpreg} {kind} {power} {key} {CP} {strategy} {} {desc} {combat precognition}}};
+#list cable_tp_map add {{{name} {cpres} {kind} {power} {key} {Cp} {strategy} {} {desc} {combat prescience}}};
 #list cable_tp_map add {{{name} {ablat} {kind} {power} {key} {Ab} {strategy} {} {desc} {ablating}}};
 #list cable_tp_map add {{{name} {ibarr} {kind} {power} {key} {Ib} {strategy} {} {desc} {inertial barrier}}};
 #list cable_tp_map add {{{name} {ebarr} {kind} {power} {key} {Eb} {strategy} {} {desc} {energy barrier}}};
@@ -195,7 +195,7 @@
         };
     } {
         #if {"%1" == "offense"} {
-            #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
+            #foreach {Bo;Tl;Cp;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
         } {
             #unvar cable_maintain[%1];
         };
@@ -250,7 +250,7 @@
 #list cable_pcat add {{{name} {float} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {daze} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {telempathic projection} {key} {} {cat} {U}}};
-#list cable_pcat add {{{name} {combat precognition} {key} {Cp} {cat} {M}}};
+#list cable_pcat add {{{name} {combat precognition} {key} {CP} {cat} {M}}};
 #list cable_pcat add {{{name} {object reading} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {astral construct 1} {key} {Ac1} {cat} {U}}};
 #list cable_pcat add {{{name} {firefall} {key} {} {cat} {X}}};
@@ -266,7 +266,7 @@
 #list cable_pcat add {{{name} {dissipating touch} {key} {} {cat} {X}}};
 #list cable_pcat add {{{name} {demoralize} {key} {dm} {cat} {O}}};
 #list cable_pcat add {{{name} {lesser mindlink} {key} {} {cat} {U}}};
-#list cable_pcat add {{{name} {combat prescience} {key} {CP} {cat} {M}}};
+#list cable_pcat add {{{name} {combat prescience} {key} {Cp} {cat} {M}}};
 #list cable_pcat add {{{name} {recall pain} {key} {rpain} {cat} {R}}};
 #list cable_pcat add {{{name} {see invisibility} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {astral construct 2} {key} {Ac2} {cat} {M}}};
