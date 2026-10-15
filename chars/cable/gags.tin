@@ -1,70 +1,21 @@
 #class {player_gags} {kill}
 #class {player_gags} {open}
 
-#NOP -- Cable's psicorps combat gags, ported from the old cg toggle (the old cgag class).;
-#NOP -- Registered as a gag group, so it shows up in gags, gag+ cable_psi, gag- cable_psi and is saved across restarts.;
-#NOP -- cg toggles this group, 3kdb's combat groups AND the in-game brief mode. With it on the game hides melee lines, which the damage tracker reads.;
-#alias {_gag_cable_psi} {
-    #if $gags[cable_psi] {
-        #class gags_cable_psi kill;
-        #class gags_cable_psi open;
-        #gag {valor absorbs some};
-        #gag {^Zelligar's Headband warms you with a radiant glow.$};
-        #gag {^With an impressive feint to one side, %* critically hit%*};
-        #gag {is as strong};
-        #gag {biocurrent frys};
-        #gag {You bite};
-        #gag {nervous system shrugs};
-        #gag {Your triage};
-        #gag {You avoid};
-        #gag {displaced image!};
-        #gag {move to avoid};
-        #gag {^Your shield flashes brightly, absorbing the assault.};
-        #gag {^The swirling flames};
-        #gag {^Your shroud did};
-        #gag {^ You see the attack before it's made and move to avoid.};
-        #gag {^Your psiwielded weapons intervene on your behalf.};
-        #gag {You nimbly dodge };
-        #gag {Your shield blocks %* attack!};
-        #gag {The field abates the attack!};
-        #gag {Your hand glows softly, and the attack dissipates!};
-        #gag {The bracers flare, and the attack misses you!};
-        #gag {Your cloak causes your form to};
-        #gag {The ring surges to life and absorbs part of the blow.};
-        #gag {^Your great speed};
-        #gag { deftly slips away from your attack!$};
-        #gag {^You dive out of the way in time to avoid the attack.$};
-        #gag {phases into the ethereal realm and your attack passes right through!$};
-        #gag {^Your situational};
-        #gag {defenses!};
-        #gag {^You tickled};
-        #class gags_cable_psi close;
-        #NOP -- Re-assert the mud side on login, the damage tracker sends cbrief off when it loads;
-        #send {cbrief on full};
-        #send {aset melee hide};
-    } {
-        #class gags_cable_psi kill;
-    };
-};
-
-#list gagList add {{{name} {cable_psi} {active} {0} {action} {_gag_cable_psi} {description} {Cable: Psicorps combat spam + in-game brief (cg)}}};
-#list gagList indexate name;
-
-#NOP -- cg = quiet combat. cable_psi is the personal list above and combat_generic is the 3kdb group for crits penetration professions and melee lines.;
-#NOP -- combat_guild and combat_items cover guild and item spam.;
+#NOP -- Melee combat spam is controlled on the mud side, not with client gags. cg toggles the game's own brief mode:;
+#NOP -- cbrief on full and aset melee hide when it is on, cbrief off and aset melee when it is off. combat.tin sends the on;
+#NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone, and cg no longer touches 3kdb gag groups.;
+#var cable_cg 1;
 #alias {cg} {
-    #if $gags[cable_psi] {
-        gag- cable_psi;
-        gag- combat_generic;
-        gag- combat_guild;
-        gag- combat_items;
-        #send {cbrief off};
-        #send {aset melee};
+    #if {$cable_cg == 1} {
+        #var cable_cg 0;
+        cbrief off;
+        aset melee;
+        #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
     } {
-        gag+ cable_psi;
-        gag+ combat_generic;
-        gag+ combat_guild;
-        gag+ combat_items;
+        #var cable_cg 1;
+        cbrief on full;
+        aset melee hide;
+        #showme {<179>cg <129>on<088> (game brief mode on)};
     };
 };
 
