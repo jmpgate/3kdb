@@ -118,7 +118,8 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 		wield sword;
 	}
 };
-#alias {boostup} {
+#NOP -- The original fixed sequence from the old project. boostup (below) boosts the powers you maintain instead.;
+#alias {boostold} {
 	pp off;
 	psychofeedback wis for str;
 	#delay {2} {vigor;displacement};
@@ -187,29 +188,17 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 #NOP -- tp.<name> toggles, the old way: type tp.gvalor and the power is kept on (or off) until you toggle it again.;
 #NOP -- A maintained power is my[implants][KEY][active], which is what addp and remp set and what the heartbeat keeps up.;
 #NOP -- Once-per-fight and situational actions are strategies. tp.dm needs both: the dm power and the demoralize strategy.;
-#NOP -- Your choices are also stored in my[cable_tp][KEY]. my is saved across restarts, and when the game says;
-#NOP -- "Implant: Fully Operational" 3kdb re-adds every installed power, so the choices are applied again afterwards.;
+#NOP -- The list is saved across restarts, see the Implant triggers in actions.tin.;
 #NOP -- Keys are the in-game power abbreviations from common/guilds/psicorps/data.tin.;
 #alias {_cable_tp_power} {
     #if {$my[implants][%1][active]} {
         #var my[implants][%1][active] 0;
-        #var my[cable_tp][%1] 0;
         #showme {<179>%1 <119>OFF!};
     } {
         #var my[implants][%1][active] 1;
-        #var my[cable_tp][%1] 1;
         #showme {<179>%1 <129>ON!};
     };
 };
-
-#alias {_cable_apply_tp} {
-    #foreach *my[cable_tp][] tpkey {
-        #var my[implants][$tpkey][active] $my[cable_tp][$tpkey];
-    };
-};
-
-#NOP -- The pattern has no ^ and $ on purpose, the same text as 3kdb's own trigger would replace it.;
-#action {Implant: Fully Operational} {#delay {cable_tp} {_cable_apply_tp} {6}} {4};
 
 #alias {_cable_strategy_on} {
     #var cable_strat_on 0;
@@ -275,6 +264,100 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
         #case {"bb"} {#showme {<179>bb <119>brilliant blast is not automated in the new psicorps module yet.}};
         #case {"pp"} {#showme {<179>pp <119>psychofeedback is not automated in the new psicorps module yet.}};
         #default {#showme {<179>tp.%1 <119>unknown. Powers: addp or remp <key>. Strategies: strategy <name>, list with strategy-list.}};
+    };
+};
+
+#NOP -- keepp turns the powers that are on right now (your powers board) into the maintained list.;
+#NOP -- Handy for setting the list once, then trim it with remp or tp.<name>.;
+#alias {keepp} {
+    #foreach *my[powers][] kpkey {
+        #var my[implants][$kpkey][active] 1;
+    };
+    showp;
+};
+
+#NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (one power per round), until they are all up.;
+#NOP -- It is for out of combat. Once a fight starts it stops and the heartbeat keeps the list up. boostall sends them all at once.;
+#NOP -- boostauto toggles running boostup six seconds after the implants power up, when not in combat. The old fixed sequence is boostold.;
+#NOP -- Left out because they are fight actions or need a choice: dm gc rpain ragony Burst sever chain lba ba gba AA Bl.;
+#alias {_cable_boost_name} {
+    #var cable_boost_cmd {};
+    #switch {"%1"} {
+        #case {"dm"} {#NOP};
+        #case {"gc"} {#NOP};
+        #case {"rpain"} {#NOP};
+        #case {"ragony"} {#NOP};
+        #case {"Burst"} {#NOP};
+        #case {"sever"} {#NOP};
+        #case {"chain"} {#NOP};
+        #case {"lba"} {#NOP};
+        #case {"ba"} {#NOP};
+        #case {"gba"} {#NOP};
+        #case {"AA"} {#NOP};
+        #case {"Bl"} {#NOP};
+        #case {"ab"} {#var cable_boost_cmd {adapt body $_adapt_body}};
+        #case {"Vg"} {#var cable_boost_cmd {$vigor_power}};
+        #default {
+            #list psi_powers indexate key;
+            #list psi_powers find {%1} cable_bi;
+            #if {$cable_bi} {#var cable_boost_cmd {$psi_powers[$cable_bi][power]}};
+        };
+    };
+};
+
+#alias {_cable_boost_build} {
+    #list cable_boost_queue clear;
+    #foreach *my[implants][] bkey {
+        #if {$my[implants][$bkey][active] && &my[powers][$bkey] == 0} {
+            _cable_boost_name {$bkey};
+            #if {"$cable_boost_cmd" != ""} {#list cable_boost_queue add {$cable_boost_cmd}};
+        };
+    };
+};
+
+#alias {_cable_boost_next} {
+    #if {$incombat} {
+        #unticker {boostup};
+        #showme {<179>boostup <119>stopped, you are in combat. The heartbeat keeps the maintained list up from here.};
+    } {
+        #if {&cable_boost_queue[] == 0} {
+            #unticker {boostup};
+            #showme {<179>boostup <129>done.};
+        } {
+            #var cable_boost_cur {$cable_boost_queue[1]};
+            #list cable_boost_queue delete 1;
+            #send {$cable_boost_cur};
+        };
+    };
+};
+
+#alias {boostup} {
+    _cable_boost_build;
+    #if {&cable_boost_queue[] == 0} {
+        #showme {<179>boostup <129>everything you maintain is already on.};
+    } {
+        #showme {<179>boostup <129>casting &cable_boost_queue[] powers, one every 2.5 seconds.};
+        #ticker {boostup} {_cable_boost_next} {2.5};
+    };
+};
+
+#alias {boostall} {
+    #if {$incombat} {
+        #showme {<179>boostall <119>is for out of combat. Use boostup, or let the heartbeat do it.};
+    } {
+        _cable_boost_build;
+        #foreach $cable_boost_queue[%*] bcmd {#send {$bcmd}};
+        #list cable_boost_queue clear;
+    };
+};
+
+#alias {boostauto} {
+    #if {"$my[boost_auto]" == "1"} {
+        #var my[boost_auto] 0;
+        #showme {<179>boostauto <119>OFF!};
+    } {
+        #var my[boost_auto] 1;
+        #showme {<179>boostauto <129>ON! boostup runs after the implants power up, when not in combat.};
     };
 };
 
