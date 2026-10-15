@@ -520,7 +520,13 @@
 #NOP -- with [active] 1, and a few actions set it to plain 1 or 0. Counting entries with the size operator is wrong for those.;
 #alias {_cable_up} {
     #var cable_up 0;
-    #if {"$my[powers][%1][active]" == "1" || "$my[powers][%1]" == "1"} {#var cable_up 1};
+    #if {"$my[powers][%1]" == "1"} {#var cable_up 1};
+    #NOP -- 3kdb marks a power active as soon as it casts it and only drops it when a changed bar line arrives, so also require the key on the last bar.;
+    #if {"$my[powers][%1][active]" == "1"} {
+        #foreach $powers_keys[%*] cable_bk {
+            #if {"$cable_bk" == "%1"} {#var cable_up 1};
+        };
+    };
 };
 
 #NOP -- _cable_key_name <KEY> sets cable_kn to the power name for a key.;
@@ -575,7 +581,7 @@
     #unvar cable_shown;
     #foreach $cable_pcat[%*] pc {
         #var pk $pc[key];
-        #if {"$pk" != "" && "$cable_maintain[$pk]" == "1" && "$cable_keycat[$pk]" == "M" && "$cable_shown[$pk]" != "1"} {
+        #if {"$pk" != "" && "$cable_maintain[$pk]" != "" && "$cable_keycat[$pk]" == "M" && "$cable_shown[$pk]" != "1"} {
             #var cable_shown[$pk] 1;
             #math cable_pw_n {$cable_pw_n + 1};
             _cable_key_name {$pk};
