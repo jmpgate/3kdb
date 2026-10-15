@@ -184,15 +184,54 @@ _cable_speedrun {dragon_realms} {6279} {Entrance to the Dragon Realms};
 _cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
 _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 
-#NOP -- Old tp.<name> toggles, mapped onto 3kdb. Maintained powers are my[implants][KEY][active] (what addp and remp set),;
-#NOP -- once-per-fight and situational actions are strategies. tp.dm needs both: the dm implant and the demoralize strategy.;
+#NOP -- tp.<name> toggles, the old way: type tp.gvalor and the power is kept on (or off) until you toggle it again.;
+#NOP -- A maintained power is my[implants][KEY][active], which is what addp and remp set and what the heartbeat keeps up.;
+#NOP -- Once-per-fight and situational actions are strategies. tp.dm needs both: the dm power and the demoralize strategy.;
+#NOP -- Your choices are also stored in my[cable_tp][KEY]. my is saved across restarts, and when the game says;
+#NOP -- "Implant: Fully Operational" 3kdb re-adds every installed power, so the choices are applied again afterwards.;
 #NOP -- Keys are the in-game power abbreviations from common/guilds/psicorps/data.tin.;
 #alias {_cable_tp_power} {
     #if {$my[implants][%1][active]} {
         #var my[implants][%1][active] 0;
+        #var my[cable_tp][%1] 0;
         #showme {<179>%1 <119>OFF!};
     } {
         #var my[implants][%1][active] 1;
+        #var my[cable_tp][%1] 1;
+        #showme {<179>%1 <129>ON!};
+    };
+};
+
+#alias {_cable_apply_tp} {
+    #foreach *my[cable_tp][] tpkey {
+        #var my[implants][$tpkey][active] $my[cable_tp][$tpkey];
+    };
+};
+
+#NOP -- The pattern has no ^ and $ on purpose, the same text as 3kdb's own trigger would replace it.;
+#action {Implant: Fully Operational} {#delay {cable_tp} {_cable_apply_tp} {6}} {4};
+
+#alias {_cable_strategy_on} {
+    #var cable_strat_on 0;
+    #foreach $strategyActive[%*] tpitem {
+        #if {"$tpitem[name]" == "%1"} {#var cable_strat_on 1};
+    };
+};
+
+#NOP -- _cable_strategy_set <name> <1|0> makes sure the strategy is in that state.;
+#alias {_cable_strategy_set} {
+    _cable_strategy_on {%1};
+    #if {$cable_strat_on != %2} {strategy %1};
+};
+
+#NOP -- _cable_tp_strategy <name> toggles one strategy and says which way it went.;
+#alias {_cable_tp_strategy} {
+    _cable_strategy_on {%1};
+    #if {$cable_strat_on} {
+        strategy %1;
+        #showme {<179>%1 <119>OFF!};
+    } {
+        strategy %1;
         #showme {<179>%1 <129>ON!};
     };
 };
@@ -227,34 +266,25 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
         #case {"acon4"} {_cable_tp_power Ac4};
         #case {"acon6"} {_cable_tp_power Ac6};
         #case {"adapt"} {_cable_tp_power ab};
-        #case {"dm"} {_cable_tp_power dm;strategy demoralize};
-        #case {"fs"} {strategy fshroud};
-        #case {"rtorm"} {strategy rtorment};
+        #case {"dm"} {
+            _cable_tp_power dm;
+            _cable_strategy_set demoralize $my[implants][dm][active];
+        };
+        #case {"fs"} {_cable_tp_strategy fshroud};
+        #case {"rtorm"} {_cable_tp_strategy rtorment};
         #case {"bb"} {#showme {<179>bb <119>brilliant blast is not automated in the new psicorps module yet.}};
         #case {"pp"} {#showme {<179>pp <119>psychofeedback is not automated in the new psicorps module yet.}};
         #default {#showme {<179>tp.%1 <119>unknown. Powers: addp or remp <key>. Strategies: strategy <name>, list with strategy-list.}};
     };
 };
 
-#NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
-#NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
-#NOP -- The game takes the gloves off by itself when a ring comes off, so they only need wearing again at the end.;
-#alias {hh} {
-    remove ring of pickling;
-    wear ring of spite;
-    tap stone;
-    remove ring of spite;
-    wear ring of pickling;
-    wear gloves;
+#NOP -- tp with no name shows what is being maintained and which strategies are on.;
+#alias {tp} {
+    #showme {<179>Maintained powers (tp.<name> or addp and remp):};
+    showp;
+    #showme {<179>Strategies on (strategy <name> toggles, strategy-list shows all):};
+    #foreach $strategyActive[%*] tpitem {#showme {     $tpitem[name]}};
 };
-
-#NOP -- rose starts the tick and runs hh once now. It fires every 21 seconds (10 rounds of 2 seconds plus lag room);
-#NOP -- and only while in combat. incombat is the 3kdb flag, set from the mip round counter. unrose stops it.;
-#alias {rose} {
-    #ticker {rose} {#if {$incombat} {hh}} {21};
-    hh;
-};
-#alias {unrose} {#unticker {rose};#showme {<179>rose <119>OFF!}};
 
 #class {player_aliases} {close}
 
