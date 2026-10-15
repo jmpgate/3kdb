@@ -14,6 +14,7 @@
 #var autoforge 0;
 #var cable_sz 0;
 #var cable_autolook 1;
+#var cable_looksuffix { on ground};
 #var bpheal 0;
 #var bpsat 0;
 #var selfheal 1;
@@ -26,19 +27,19 @@
     #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1};
 
     #NOP -- A fight starts with kill, which does not show the mob melee damage type. Look at the mob once per fight so adapt body;
-    #NOP -- gets its type from the His melee attacks do X damage line. The look word is the first word of the name that is not an;
-    #NOP -- article, not the bot target (the target of the Spiral Gun is gun, which matched a gun in the inventory);
+    #NOP -- gets its type from the His melee attacks do X damage line. The bot target is used when set, else the last word of the name.;
+    #NOP -- cable_looksuffix is added so the look finds the mob in the room and not an item in the inventory (gun for the Spiral Gun);
     #regexp {%1} {^You attack %*.$} {
         #if {$cable_autolook == 1} {
-            #var cable_tw {&1};
-            #list cable_tw explode { };
-            #var cable_tn {$cable_tw[1]};
-            #format cable_tn {%l} {$cable_tn};
-            #if {"$cable_tn" == "a" || "$cable_tn" == "an" || "$cable_tn" == "the"} {
-                #var cable_tn {$cable_tw[2]};
+            #if {&mob[target] > 0 && "$mob[target]" != ""} {
+                look at $mob[target]$cable_looksuffix;
+            } {
+                #var cable_tw {&1};
+                #list cable_tw explode { };
+                #var cable_tn {$cable_tw[-1]};
                 #format cable_tn {%l} {$cable_tn};
+                look at $cable_tn$cable_looksuffix;
             };
-            look at $cable_tn;
         };
     };
 
