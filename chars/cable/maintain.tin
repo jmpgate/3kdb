@@ -458,7 +458,7 @@
         #if {"$cable_inst_name[$cable_nk]" == "1"} {#var cable_tp_gs {<129>gs<088>}};
     };
     #if {$cable_tp_on} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
-    #if {"$cable_k" != "" && &my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
+    _cable_up {$cable_k}; #if {"$cable_k" != "" && $cable_up == 1} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
 };
 
 #alias {tpall} {
@@ -482,7 +482,7 @@
         #var cable_k $cable_pw[key];
         #if {"$cable_k" != ""} {
             #if {"$cable_maintain[$cable_k]" == "1"} {#var cable_tp_st {<129>ON <088>}} {#var cable_tp_st {<138>off<088>}};
-            #if {&my[powers][$cable_k] > 0} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
+            _cable_up {$cable_k}; #if {$cable_up == 1} {#var cable_tp_st {${cable_tp_st} <fea>up<088>}};
             _cable_nk {$cable_pw[power]};
             #if {"$cable_inst_name[$cable_nk]" == "1"} {#var cable_tp_gs {<129>gs<088>}} {#var cable_tp_gs {<138>--<088>}};
             #format cable_l1 {%-7s} {$cable_k};
@@ -516,6 +516,13 @@
 #NOP -- It is a normal caption item, so caption lists it, caption- powers hides it and caption+ powers brings it back.;
 #NOP -- Registered here, on the first beat after login, because draw.tin builds caption_toggle later than the character files.;
 #NOP ======================================================================;
+#NOP -- _cable_up <KEY> sets cable_up to 1 when the power is on now. 3kdb keeps an entry per power on the game's power bar,;
+#NOP -- with [active] 1, and a few actions set it to plain 1 or 0. Counting entries with the size operator is wrong for those.;
+#alias {_cable_up} {
+    #var cable_up 0;
+    #if {"$my[powers][%1][active]" == "1" || "$my[powers][%1]" == "1"} {#var cable_up 1};
+};
+
 #NOP -- _cable_key_name <KEY> sets cable_kn to the power name for a key.;
 #alias {_cable_key_name} {
     #var cable_kn {};
@@ -572,7 +579,8 @@
             #var cable_shown[$pk] 1;
             #math cable_pw_n {$cable_pw_n + 1};
             _cable_key_name {$pk};
-            #if {&my[powers][$pk] > 0} {
+            _cable_up {$pk};
+            #if {$cable_up == 1} {
                 _cable_row {$pk} {$cable_kn} 1 {UP} {WAIT};
                 #cat cable_pw_sig {$pk=1 };
             } {
@@ -581,10 +589,22 @@
             };
         };
     };
+    #NOP -- Keys on the game's bar that the table does not know (Ap for example) show as green rows under their key.;
+    #foreach *my[powers][] pk {
+        #if {"$cable_shown[$pk]" != "1" && "$cable_keycat[$pk]" == ""} {
+            _cable_up {$pk};
+            #if {$cable_up == 1} {
+                #var cable_shown[$pk] 1;
+                #math cable_pw_n {$cable_pw_n + 1};
+                _cable_row {$pk} {(not in table)} 1 {UP} {WAIT};
+                #cat cable_pw_sig {$pk=1 };
+            };
+        };
+    };
     #if {$cable_pw_n == 0} {#cat cable_pw_new {\n <ddd>none loaded, use keepp or tp.<name><088>}};
     #NOP -- Adapt body: what is on you now and the last melee damage type seen. none until a damage line arrives after login.;
     #if {"$cable_dmg_seen" == "1"} {#var cable_ad $_adapt_body} {#var cable_ad none};
-    #if {&my[powers][ab] > 0} {#var cable_ac $current_adapt_body} {#var cable_ac off};
+    _cable_up {ab}; #if {$cable_up == 1} {#var cable_ac $current_adapt_body} {#var cable_ac off};
     #if {"$cable_ad" == "none"} {
         #cat cable_pw_new {\n <ddd>Adapt now:$cable_ac dmg:none<088>};
     } {
@@ -657,7 +677,8 @@
 #alias {_cable_boost_build} {
     #list cable_boost_queue clear;
     #foreach *cable_maintain[] bkey {
-        #if {"$cable_maintain[$bkey]" == "1" && &my[powers][$bkey] == 0} {
+        _cable_up {$bkey};
+        #if {"$cable_maintain[$bkey]" == "1" && $cable_up == 0} {
             _cable_boost_name {$bkey};
             #if {"$cable_boost_cmd" != ""} {#list cable_boost_queue add {$cable_boost_cmd}};
         };
