@@ -177,6 +177,16 @@
 #NOP Room exits;
 #SUBSTITUTE {-X-_%1-X-_} {$theme[room][exits]%1<088>};
 
+#NOP -- Exits and long descriptions wrap across lines and substitutions match one line at a time,;
+#NOP -- so the rule above never fires on a wrapped list. Strip the open and close markers separately.;
+#SUBSTITUTE {^-X-_%1} {$theme[room][exits]%1};
+#SUBSTITUTE {%1-X-_$} {%1<088>};
+
+#NOP Room long description (nothing strips -D- otherwise);
+#SUBSTITUTE {^-D-_%1-D-_$} {%1};
+#SUBSTITUTE {^-D-_%1} {%1};
+#SUBSTITUTE {%1-D-_$} {%1};
+
 #NOP Mobs;
 #SUBSTITUTE {^-M-_%1} {$theme[room][mob]%1<088>} {4};
 #SUBSTITUTE {^-M-_%1.$} {$theme[room][mob]%1<088>} {4};
