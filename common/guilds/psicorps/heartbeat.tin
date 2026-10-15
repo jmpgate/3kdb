@@ -42,8 +42,10 @@
 		#if {$my[implants][AA][active]} {
 			#if {"$my[aa]" != "%1"} {
 				#var aa_used 0;
-				actuate animal affinity off;
+				#NOP -- The prompt no longer carries the form, so remember what we cast. Without this my[aa] stays empty and every beat recasts;
+				#if {"$my[powers][AA]" != ""} {actuate animal affinity off};
 				usep {animal affinity %1};
+				#var my[aa] %1;
 				#delay 4 {#var aa_used 1};
 			};
 		};
@@ -94,6 +96,8 @@
 			#undelay aa_toggle;
 		};
 	};
+	#NOP -- AA is not on the bar, so forget the remembered form and let the strategy cast it again;
+	#if {"$my[powers][AA]" == "" && $aa_used} {#var my[aa] {(none)}};
 	#var aa_active 0;
 	checkStrategy {bear} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "bear"} {#NOP} {aa_swap bear}};
 	checkStrategy {cat} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "cat"} {#NOP} {aa_swap cat}};
