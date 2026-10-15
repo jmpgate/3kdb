@@ -105,4 +105,24 @@
     #if {$ea_pending} {get %1;l at %1};
 } {4};
 
+#NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
+#NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
+#NOP -- The game takes the gloves off by itself when a ring comes off, so they only need wearing again at the end.;
+#alias {hh} {
+    remove ring of pickling;
+    wear ring of spite;
+    tap stone;
+    remove ring of spite;
+    wear ring of pickling;
+    wear gloves;
+};
+
+#NOP -- rose starts the tick and runs hh once now. It fires every 21 seconds (10 rounds of 2 seconds plus lag room);
+#NOP -- and only while in combat. incombat is the 3kdb flag, set from the mip round counter. unrose stops it.;
+#alias {rose} {
+    #ticker {rose} {#if {$incombat} {hh}} {21};
+    hh;
+};
+#alias {unrose} {#unticker {rose};#showme {<179>rose <119>OFF!}};
+
 #class {player_commands} {close}
