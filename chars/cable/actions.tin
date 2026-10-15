@@ -13,7 +13,7 @@
 #NOP -- 3kdb rebuilds that list from gs every time the implants power up and empties it at shutdown. These two triggers;
 #NOP -- use the same pattern and priority as 3kdb's, so they replace them on purpose: the list you set with addp, remp, keepp and;
 #NOP -- tp.<name> is kept. gs_powers still works by hand if you ever want to start over from everything installed.;
-#action {^Implant: Fully Operational.$} {#if {"$cable_boost_auto" == "1" && !$incombat} {#delay {boostup_auto} {boostup} {6}}} {2};
+#action {^Implant: Fully Operational.$} {#delay {cable_gs_boot} {gsrefresh} {3};#if {"$cable_boost_auto" == "1" && !$incombat} {#delay {boostup_auto} {boostup} {6}}} {2};
 #action {^Implant: Shutdown complete.} {#var my[powers] {}} {2};
 
 #class {player_actions} {close}

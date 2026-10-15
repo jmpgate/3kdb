@@ -394,14 +394,30 @@
     #if {&gs_powers[] == 0} {
         #showme {<179>gsrefresh <119>no powers came back, nothing changed.};
     } {
+        #var cable_oldkeys {};
+        #foreach *cable_inst_key[] ok {#cat cable_oldkeys {$ok };};
         #list cable_installed clear;
         #foreach $gs_powers[%*] gnm {
             #format cable_gl {%l} {$gnm};
             #list cable_installed add {$cable_gl};
         };
         _cable_gs_apply;
+        #NOP -- Follow the implant room: a power that is no longer installed leaves the maintained list, a newly installed maintain class power joins it.;
+        #var cable_gone {};
+        #var cable_new {};
+        #foreach *cable_maintain[] mk {
+            #if {&cable_installed[] >= 5 && "$cable_inst_key[$mk]" != "1" && "$cable_keycat[$mk]" != ""} {#unvar cable_maintain[$mk];#cat cable_gone {$mk };};
+        };
+        #if {"$cable_oldkeys" != ""} {
+            #foreach *cable_inst_key[] nk {
+                #regexp {" $cable_oldkeys "} {" $nk "} {#NOP} {
+                    #if {"$cable_keycat[$nk]" == "M" && "$cable_maintain[$nk]" == ""} {#var cable_maintain[$nk] 1;#cat cable_new {$nk };};
+                };
+            };
+        };
+        _cable_sync;
         _cable_save;
-        #showme {<179>gsrefresh <129>&cable_installed[] installed powers saved.};
+        #showme {<179>gsrefresh <129>&cable_installed[] installed powers saved. Removed: $cable_gone Added: $cable_new};
     };
 };
 
@@ -585,6 +601,22 @@
     #var cable_pw_sig {};
     #var cable_pw_n 0;
     #unvar cable_shown;
+    #NOP -- Mirror the game bar first, in the bar order, then the loaded powers that are not on it in red.;
+    #var cable_bl {$mip[gline][1]};
+    #list cable_bl explode { };
+    #foreach $cable_bl[%*] cable_bt {
+        #replace cable_bt {:} {};
+        #if {"$cable_bt" != "" && "$cable_bt" != "ab" && "$cable_shown[$cable_bt]" != "1" && "$cable_bt" != "[[" && "$cable_bt" != "]]"} {
+            #regexp {$cable_bt} {^%d} {#NOP} {
+                #var cable_shown[$cable_bt] 1;
+                #math cable_pw_n {$cable_pw_n + 1};
+                _cable_key_name {$cable_bt};
+                #if {"$cable_kn" == ""} {#var cable_kn {(not in table)}};
+                _cable_row {$cable_bt} {$cable_kn} 1 {UP} {WAIT};
+                #cat cable_pw_sig {$cable_bt=1 };
+            };
+        };
+    };
     #foreach $cable_pcat[%*] pc {
         #var pk $pc[key];
         #if {"$pk" != "" && "$cable_maintain[$pk]" != "" && "$cable_keycat[$pk]" == "M" && "$cable_shown[$pk]" != "1"} {
@@ -598,18 +630,6 @@
             } {
                 _cable_row {$pk} {$cable_kn} 0 {UP} {WAIT};
                 #cat cable_pw_sig {$pk=0 };
-            };
-        };
-    };
-    #NOP -- Keys on the game's bar that the table does not know (Ap for example) show as green rows under their key.;
-    #foreach *my[powers][] pk {
-        #if {"$cable_shown[$pk]" != "1" && "$cable_keycat[$pk]" == ""} {
-            _cable_up {$pk};
-            #if {$cable_up == 1} {
-                #var cable_shown[$pk] 1;
-                #math cable_pw_n {$cable_pw_n + 1};
-                _cable_row {$pk} {(not in table)} 1 {UP} {WAIT};
-                #cat cable_pw_sig {$pk=1 };
             };
         };
     };
