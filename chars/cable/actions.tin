@@ -35,13 +35,6 @@
     };
 } {2};
 
-#NOP -- Strip the aset room markers common/themes.tin leaves behind;
-#NOP -- -D- long desc is not substituted anywhere in the normal load path;
-#NOP -- -X- exits wrap across lines, so the one-line theme rule never matches;
-#substitute {^-D-_%1-D-_$} {%1};
-#substitute {^-X-_%1} {%1};
-#substitute {%1-X-_$} {%1};
-
 #NOP ======================================================================;
 #NOP -- Personal triggers ported from the old ~/3k/.tt project (psicorps + eternal).;
 #NOP -- Nothing here is meant for upstream. Generic psicorps work lives in common/.;
