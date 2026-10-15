@@ -248,8 +248,13 @@
 	_check_powers_list %1;
 	#if $found_power {
       #if {!$my[implants][%1][active] && $my[powers][%1][active]} {
-        #if {$_DEBUG_HB} {#echo {<dee>[debug_heartbeat] turning off %1<088>}};
-        %2 off;
+        #NOP -- Turning a power off is a command too: one per game round, and it uses up this beat.;
+        #NOP -- The gate is inside so an unlisted power never falls through to the refresh branch below.;
+        #if {$action_round < $mip[round]} {
+          #if {$_DEBUG_HB} {#echo {<dee>[debug_heartbeat] turning off %1<088>}};
+          %2 off;
+          #var hbp 1;
+        };
       };
       #elseif {$my[powers][%1][time] < 10} {
         #if {$_DEBUG_HB} {#echo {<dee>[debug_heartbeat] refreshing %2<088>}};
@@ -280,9 +285,13 @@
   #if {!$hbp} {
 	_check_powers_list ab;
     #if $found_power {
-      #if {!$my[implants][%1][active] && $my[powers][ab][active]} {
-        #if {$_DEBUG_HB} {#echo {[debug_heartbeat] turning off ab}};
-        adapt body off;
+      #if {!$my[implants][ab][active] && $my[powers][ab][active]} {
+        #NOP -- %1 is empty in this alias, so the old check never looked at the ab implant. One command per round, as above.;
+        #if {$action_round < $mip[round]} {
+          #if {$_DEBUG_HB} {#echo {[debug_heartbeat] turning off ab}};
+          adapt body off;
+          #var hbp 1;
+        };
       };
       #elseif {$my[powers][ab][time] < 10} {
         #if {$_DEBUG_HB} {#echo {[debug_heartbeat] refreshing adapt body}};
