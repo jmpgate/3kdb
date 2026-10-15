@@ -100,7 +100,7 @@
 d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w};
 #alias .a5 {
 d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w};
-#alias .by1 {e;n;n;e;ne;n;nw;w;sw;s;e;e);
+#alias .by1 {e;n;n;e;ne;n;nw;w;sw;s;e;e};
 #alias .druid {adapt body edged;enter;s;w;w;e;n;n;#delay 4 {touch dove rune;s;s;w;w;search ivy;e;n;ignite dynamite;drop dynamite}};
 #alias .journal {s;s;se;e;e;search fields;ne;ne;n;n;ec priest;n;ec priest;e;ec priest;n;ec priest;n;ec priest;n;n;search fountain};
 #alias .breed {chaos;e;e;e;city;out};
