@@ -27,9 +27,7 @@
         #gag {You nimbly dodge };
         #gag {Your shield blocks %* attack!};
         #gag {The field abates the attack!};
-        #gag {Your armour extends a tendril of blood that deflects the incoming attack!};
         #gag {Your hand glows softly, and the attack dissipates!};
-        #gag {Your armour absorbs the blood from your wounds.};
         #gag {The bracers flare, and the attack misses you!};
         #gag {Your cloak causes your form to};
         #gag {The ring surges to life and absorbs part of the blow.};
@@ -71,8 +69,8 @@
 };
 
 #NOP -- Blank lines are always gagged. 3kdb's blanks group matches ^$ and can be toggled, this one is the default.;
-#NOP -- The pattern differs on purpose, the same pattern would replace 3kdb's action.;
-#action {^ *$} {#line gag} {3};
+#NOP -- The pattern differs on purpose, the same text as 3kdb's ^$ would replace its action. In tt++ a * is literal, %s is spaces.;
+#action {^%s$} {#line gag} {3};
 
 #NOP -- Always-on gags from the old gag.tin, chat_monitors.tin and friends that 3kdb does not cover.;
 #NOP -- Spam from specific mobs and items (cube, Rimalkin, Impediment, Shadow, Bulwark and others) plus a few general lines.;
@@ -129,7 +127,6 @@
 #gag {^Stuck in his own trap, Furtive squeals.};
 #gag {^Furtive darts behind his web, protected by the silk.};
 #gag {^Tough as steel, Resilient feels nothing.};
-#gag {^You can't do another action yet.};
 #gag {screams, "Take that hoe!"};
 #gag {cries 'OW!!'};
 #gag {shoos you out the door.};

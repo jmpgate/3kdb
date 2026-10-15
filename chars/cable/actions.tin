@@ -42,7 +42,8 @@
 
 #NOP -- Bot area reactions. $area is set by each bot file;
 #NOP -- Chain after demoralize: eternal and rune touches, then drop the corpse;
-#action {^You demoralize} {
+#NOP -- Pattern ends in %* so it does not replace 3kdb's own ^You demoralize, which sets mob[demoralize].;
+#action {^You demoralize%*} {
     #if {"$area" == "Celestial Zodiacs"} {
         consume orb;drop corpse;consider lost soul;touch gremlin rune;touch raven rune;touch orrery rune;touch owl rune;(shred;
     };
@@ -66,17 +67,14 @@
 #action {^You demoralize Dark Priest.} {[gc};
 #action {killing blow to Dark Priest.} {kill priest} {1};
 
-#NOP -- Section Z and misc quest text;
+#NOP -- Section Z and misc quest text. The Erah, dungeon entrance and jeep lines are left to 3kdb's own area and map code.;
 #action {Developer unlocks and opens the large steel door.} {say hostage};
 #action {^The %w will not let you pass!} {#path walk backwards};
 #action {As Banu teleports into his chamber} {kill banu};
 #action {One of bloody spurs} {bond};
-#action {Your mind is filled with the word '%w'.} {#alias lich %1;e;e;e;lich};
-#action {You have arrived at a dungeon entrance.} {dca};
-#action {a bright white capsule: Ok.} {pt Found white Capsule!};
+#action {a bright white capsule: Ok.%*} {pt Found white Capsule!};
 #action {dealt the killing blow to Cerberus.} {portal};
-#action {The jeep comes to a *SCREECHING* halt as you arrive at the HQ!} {out;enter shuttle};
-#action {^%w gives you a low-five!} {#5 unwrap};
+#action {^%w gives you a low-five!%*} {#5 unwrap};
 #action {^%1 peers quizzically at %*.} {#format smob {%l} {%1};[pi $smob room};
 #action {Use 'invoke' to select your defense.} {list defense};
 #action {Use 'invoke' to select your attack.} {list attack};
@@ -131,7 +129,7 @@
 #var bpheal 0;
 #var bpsat 0;
 #var selfheal 1;
-#action {Your armour has reached its maximum saturation level.} {
+#action {Your armour has reached its maximum saturation level.%*} {
     #var bpsat 1;
     #if {$bpheal == 1} {
         #if {$selfheal == 1} {panic off;triage off;#var selfheal 0};
