@@ -78,7 +78,6 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias guy {(pick pocket guyahi;go zosi;zosi amulet};
 #alias getdupe {get %1;(duplicate item %1;drop %1;get %1 2};
 #alias {tomeup} {read tome;read tome 2;read tome 3;read tome 4;read tome 5;read tome 6;read tome 7;read tome 8};
-#alias set40 {press start;pause game;play;#delay 2 {enter $sectionz[40];pause game;play;unpause game}};
 #alias dobrain {#ac {dealt the killing blow to Brain} {get all;get barrier;d;}};
 #alias sz {
 	touch angel rune;
