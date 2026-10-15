@@ -1,0 +1,63 @@
+#class {player_gags} {kill}
+#class {player_gags} {open}
+
+#NOP -- Cable's psicorps combat gags, ported from the old cg toggle (the old cgag class).;
+#NOP -- Registered as a gag group, so it shows up in gags, gag+ cable_psi, gag- cable_psi and is saved across restarts.;
+#NOP -- cg toggles the group AND the in-game brief mode. With it on the game hides melee lines, which the damage tracker reads.;
+#alias {_gag_cable_psi} {
+    #if $gags[cable_psi] {
+        #class gags_cable_psi kill;
+        #class gags_cable_psi open;
+        #gag {valor absorbs some};
+        #gag {is as strong};
+        #gag {biocurrent frys};
+        #gag {You bite};
+        #gag {nervous system shrugs};
+        #gag {Your triage};
+        #gag {You avoid};
+        #gag {displaced image!};
+        #gag {move to avoid};
+        #gag {^Your shield flashes brightly, absorbing the assault.};
+        #gag {^The swirling flames};
+        #gag {^Your shroud did};
+        #gag {^ You see the attack before it's made and move to avoid.};
+        #gag {^Your psiwielded weapons intervene on your behalf.};
+        #gag {You nimbly dodge };
+        #gag {Your shield blocks %* attack!};
+        #gag {The field abates the attack!};
+        #gag {Your armour extends a tendril of blood that deflects the incoming attack!};
+        #gag {Your hand glows softly, and the attack dissipates!};
+        #gag {Your armour absorbs the blood from your wounds.};
+        #gag {The bracers flare, and the attack misses you!};
+        #gag {Your cloak causes your form to};
+        #gag {The ring surges to life and absorbs part of the blow.};
+        #gag {^Your great speed};
+        #action { deftly slips away from your attack!$} {#line gag} {4};
+        #action {^You dive out of the way in time to avoid the attack.$} {#line gag} {4};
+        #action {phases into the ethereal realm and your attack passes right through!$} {#line gag} {4};
+        #gag {^Your situational};
+        #gag {defenses!};
+        #gag {^You tickled};
+        #class gags_cable_psi close;
+        #NOP -- Re-assert the mud side on login, the damage tracker sends cbrief off when it loads;
+        #send {cbrief on full};
+        #send {aset melee hide};
+    } {
+        #class gags_cable_psi kill;
+    };
+};
+
+#list gagList add {{{name} {cable_psi} {active} {0} {action} {_gag_cable_psi} {description} {Cable: Psicorps combat spam + in-game brief (cg)}}};
+#list gagList indexate name;
+
+#alias {cg} {
+    #if $gags[cable_psi] {
+        gag- cable_psi;
+        #send {cbrief off};
+        #send {aset melee};
+    } {
+        gag+ cable_psi;
+    };
+};
+
+#class {player_gags} {close}

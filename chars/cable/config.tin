@@ -22,3 +22,6 @@
 #event {SESSION DISCONNECTED} {_variable_export};
 
 #class {player_config} {close}
+
+#NOP -- Personal gag group (cg toggle), kept in its own file;
+#read chars/cable/gags.tin;
