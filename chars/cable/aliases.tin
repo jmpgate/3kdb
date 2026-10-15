@@ -184,6 +184,58 @@ _cable_speedrun {dragon_realms} {6279} {Entrance to the Dragon Realms};
 _cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
 _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 
+#NOP -- Old tp.<name> toggles, mapped onto 3kdb. Maintained powers are my[implants][KEY][active] (what addp and remp set),;
+#NOP -- once-per-fight and situational actions are strategies. tp.dm needs both: the dm implant and the demoralize strategy.;
+#NOP -- Keys are the in-game power abbreviations from common/guilds/psicorps/data.tin.;
+#alias {_cable_tp_power} {
+    #if {$my[implants][%1][active]} {
+        #var my[implants][%1][active] 0;
+        #showme {<179>%1 <119>OFF!};
+    } {
+        #var my[implants][%1][active] 1;
+        #showme {<179>%1 <129>ON!};
+    };
+};
+
+#alias {tp.%1} {
+    #switch {"%1"} {
+        #case {"gverve"} {_cable_tp_power Gv};
+        #case {"iverve"} {_cable_tp_power Iv};
+        #case {"verve"} {_cable_tp_power Vv};
+        #case {"gvalor"} {_cable_tp_power GV};
+        #case {"ivalor"} {_cable_tp_power IV};
+        #case {"precog"} {_cable_tp_power PR};
+        #case {"cpreg"} {_cable_tp_power Cp};
+        #case {"cpres"} {_cable_tp_power CP};
+        #case {"ablat"} {_cable_tp_power Ab};
+        #case {"ibarr"} {_cable_tp_power Ib};
+        #case {"ebarr"} {_cable_tp_power Eb};
+        #case {"vigor"} {_cable_tp_power Vg};
+        #case {"ibfback"} {_cable_tp_power IB};
+        #case {"bfback"} {_cable_tp_power Bf};
+        #case {"cgras"} {_cable_tp_power Cg};
+        #case {"anima"} {_cable_tp_power AA};
+        #case {"sjaw"} {_cable_tp_power Sj};
+        #case {"ijaw"} {_cable_tp_power Ij};
+        #case {"talon"} {_cable_tp_power Tl};
+        #case {"sprud"} {_cable_tp_power SP};
+        #case {"bolt"} {_cable_tp_power Bo};
+        #case {"disp"} {_cable_tp_power Di};
+        #case {"bio"} {_cable_tp_power bc};
+        #case {"gbio"} {_cable_tp_power BC};
+        #case {"blur"} {_cable_tp_power Bl};
+        #case {"acon4"} {_cable_tp_power Ac4};
+        #case {"acon6"} {_cable_tp_power Ac6};
+        #case {"adapt"} {_cable_tp_power ab};
+        #case {"dm"} {_cable_tp_power dm;strategy demoralize};
+        #case {"fs"} {strategy fshroud};
+        #case {"rtorm"} {strategy rtorment};
+        #case {"bb"} {#showme {<179>bb <119>brilliant blast is not automated in the new psicorps module yet.}};
+        #case {"pp"} {#showme {<179>pp <119>psychofeedback is not automated in the new psicorps module yet.}};
+        #default {#showme {<179>tp.%1 <119>unknown. Powers: addp or remp <key>. Strategies: strategy <name>, list with strategy-list.}};
+    };
+};
+
 #class {player_aliases} {close}
 
 #NOP -- Walking routes that are not on the map (shops, farms), kept in their own file;
