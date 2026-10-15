@@ -16,11 +16,17 @@
 #list strategyList add {{{guild} {psicorps} {name} {demoralize} {active} {0} {description} {Psicorps: Demoralize}}};
 #list strategyList add {{{guild} {psicorps} {name} {burst} {active} {0} {description} {Psicorps: Burst}}};
 #list strategyList add {{{guild} {psicorps} {name} {sever} {active} {0} {description} {Psicorps: Sever the Tie}}};
+#list strategyList add {{{guild} {psicorps} {name} {fshroud} {active} {0} {description} {Psicorps: Flaming Shroud}}};
 #list strategyList indexate name;
 
 #NOP -- Actions to perform at any time in the fight;
 #alias {_strategy_guild} {
     #if {!$idle_flag && $action_round < $mip[round]} {
+        checkStrategy {fshroud} {
+            #if {!$hbp && $incombat && $mip[round] > 0 && !$mob[flaming_shroud]} {
+                _use_power flaming shroud;
+            };
+        };
         checkStrategy {sever} {
             #if {$my[implants][sever][active] && !$hbp && $my[gp1][percent] > .25} {
                 #send {[sever the tie};

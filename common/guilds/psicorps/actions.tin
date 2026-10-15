@@ -182,4 +182,10 @@
 } {2};
 
 
+#NOP ---- Flaming shroud (strategy: fshroud). The mob flag is reset per fight in common/status.tin;
+#action {^You enshroud %* in sea of flames!} {#var mob[flaming_shroud] 1} {2};
+#action {^You cannot affect %* again.} {#var mob[flaming_shroud] 1} {2};
+#action {^%* shrugs off the flaming shroud!$} {#var mob[flaming_shroud] 1} {2};
+#action {^Your flaming shroud has diminished} {#var mob[flaming_shroud] 0} {2};
+
 #class {guild_actions} {close}
