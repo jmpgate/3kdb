@@ -185,3 +185,6 @@ _cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
 _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 
 #class {player_aliases} {close}
+
+#NOP -- Walking routes that are not on the map (shops, farms), kept in their own file;
+#read chars/cable/routes.tin;

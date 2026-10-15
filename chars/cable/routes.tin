@@ -1,0 +1,108 @@
+#class {player_routes} {kill}
+#class {player_routes} {open}
+
+#NOP -- Walking routes from the old ~/3k/.tt project that are not on the 3kdb map.;
+#NOP -- Kept next to 3kdb's go/speedruns (which use room numbers), not instead of them.;
+#NOP -- .sN walks to shop N, sN. walks back out.;
+
+#NOP -- shop 0: Barker's Bargain Basement! | Location: Chaos, Darkmoore;
+#alias .s0 {enter;#3 e;#2 s;#2 e;n;#10 e;#3 s};
+#alias s0. {#3 n;#10 w;s;#2 w;#2 n;#3 w;vortex};
+#NOP -- shop 1: Busy Store | Location: Fantasy, The City of Westersea;
+#alias .s1 {portal;#12 w;leave;#2 w;#6 nw;#6 w};
+#alias s1. {#9 e;ne;#2 e;ne;#2 e;se;s;se;n};
+#NOP -- shop 2: Cancer's Trading Post | Location: Mud, Pinnacle;
+#alias .s2 {e};
+#alias s2. {w};
+#NOP -- shop 3: Chaos Shop | Location: Mud, Chaos;
+#alias .s3 {enter;#3 e;#2 s;#2 e;#4 n;w};
+#alias s3. {e;#4 s;#2 w;#2 n;#3 w;vortex};
+#NOP -- shop 4: CowVille General Store | Location: Chaos, CowVille;
+#alias .s4 {enter;#3 e;#2 s;ride cow;#8 n;ne;#2 n;e};
+#alias s4. {w;#2 s;sw;#8 s;path;#2 n;#3 w;vortex};
+#NOP -- shop 5: Crydee's Main Trader | Location: Chaos, Crydee;
+#alias .s5 {enter;#4 w;e;s;w;s;#2 e;u;#2 n;#2 d;enter;s;#3 e;n};
+#alias s5. {s;#3 w;n;portal;#2 u;#2 s;u;#2 w;n;e;n;#2 w;#3 e;vortex};
+#NOP -- shop 6: Detroit Merckentile and Trade | Location: Science, Detroit;
+#alias .s6 {enter;u;#3 e;d;e;path;#8 e;#17 n;e;enter;#3 n;#5 e;#4 n;e;#3 n;e};
+#alias s6. {w;#3 s;w;#4 s;#5 w;#4 s;#2 w;#12 s;#13 w;#9 s;u;#4 s;d;out};
+#NOP -- shop 7: Duty-Free Shop | Location: Science, Dune;
+#alias .s7 {enter;#2 u;enter shuttle;exit;#4 w;#2 d;n;enter;d;#2 e;n};
+#alias s7. {s;#2 w;u;exit;s;#2 u;#4 e;board shuttle;exit;#2 d;out};
+#NOP -- shop 8: Epcot Gift Shop | Location: Chaos, Epcot;
+#alias .s8 {enter;#3 e;#5 s;sideways;u;board;exit;d;deposit 100 coins in slot;#8 n;w};
+#alias s8. {e;#8 s;board;exit;#2 d;out2;e;vortex};
+#NOP -- shop 9: Everything Under the Sun | Location: Fantasy, Xaxis;
+#alias .s9 {portal;#12 w;leave;#11 w;sw;rent carpet;#4 e;#2 s;#2 w};
+#alias s9. {#2 e;#2 n;#4 w;hop carpet;#4 e;#2 s;portal};
+#NOP -- shop 10: The Golden Feather | Location: Fantasy, Katin;
+#alias .s10 {portal;#15 e;leave;#14 e;#10 n;ne;#2 e;s};
+#alias s10. {n;#2 w;sw;#5 s;#3 w;portal};
+#NOP -- shop 11: Gug Store | Location: Chaos, Gug City;
+#alias .s11 {enter;#3 e;#2 s;#2 e;n;#8 e;#4 s;kill caretaker;#2 s;dig;#3 n};
+#alias s11. {#2 s;#3 u;#6 n;#8 w;s;#2 w;#2 n;#3 w;vortex};
+#NOP -- shop 12: Haggis's Pawn-O-Rama | Location: Science, Atlanta;
+#alias .s12 {enter;u;#3 e;d;e;path;#3 n;#12 e;road;s;#2 e;n;#4 e;n};
+#alias s12. {s;#4 w;s;#2 w;#2 n;#12 w;#3 s;path;w;u;#3 w;d;out};
+#NOP -- shop 13: Harfain Trading Hall | Location: Fantasy, Harfain;
+#alias .s13 {portal;#12 n;leave;#7 n;#4 nw;ne;u;cave;trace symbol;u;out;e;n;d;#3 e;s;e;s;e};
+#alias s13. {se;#7 w;portal};
+#NOP -- shop 14: Herman's Military Antiques | Location: Chaos, Simpsons;
+#alias .s14 {enter;locate tv;turn knob to channel 2;enter screen;#7 e;se};
+#alias s14. {nw;#7 w;n;enter;stairs;w;enter screen};
+#NOP -- shop 15: The Hitown Dock Exchange | Location: Fantasy, Wayhaven Docks;
+#alias .s15 {portal;#7 w;#8 s;e;n};
+#alias s15. {s;w;#8 n;#7 e;portal};
+#NOP -- shop 16: Flea Market | Location: Science, Luddite;
+#alias .s16 {enter;u;#4 n;d;n;#8 w;#4 n;w;#3 n;#3 w;#3 n;path;#3 n;w};
+#alias s16. {e;#3 s;path;#3 s;#3 e;#3 s;e;#4 s;#8 e;s;u;#4 s;d;out};
+#NOP -- shop 17: Koybi Hishahi's Pawn Shop | Location: Science, Mega-Tokyo;
+#alias .s17 {enter;u;#2 w;enter;leave;#2 s;u;#5 w;n};
+#alias s17. {s;#5 e;#3 n;enter;leave;#2 e;d;out};
+#NOP -- shop 18: Lytton Goods and Sundries Store | Location: Chaos, Chronicles of Thomas Covenant, The;
+#alias .s18 {enter;#4 w;e;s;w;s;read book;#3 e;#7 n;kill sheriff;#2 n;e};
+#alias s18. {w;#9 s;#3 w;s;n;e;n;#2 w;#3 e;vortex};
+#NOP -- shop 19: NetHack Store! | Location: Chaos, NetHack;
+#alias .s19 {enter;#3 e;n;climb staircase;d;#3 e;n;#5 e;s;#5 e;#2 s};
+#alias s19. {#2 n;#5 w;n;#5 w;s;#3 w;#2 u;s;#3 w;vortex};
+#NOP -- shop 20: A Pawn Shop | Location: Fantasy, Mews, The;
+#alias .s20 {portal;#5 e;#4 n;#3 w;s;e;#2 s};
+#alias s20. {#2 n;w;n;#3 e;#4 s;#5 w;portal};
+#NOP -- shop 21: Roland's Shop | Location: Fantasy, Angelo;
+#alias .s21 {portal;#12 w;leave;#2 w;#6 nw;#6 w;nw;w;nw;w;sw;#6 s;#2 e;s};
+#alias s21. {n;#2 w;#6 n;ne;e;se;e;se;#6 e;#6 se;#2 e;enter;#12 e;portal};
+#NOP -- shop 22: Ryogi-Pei Docks | Location: Fantasy, Ryogi-Pei Docks;
+#alias .s22 {portal;#7 w;#8 s;e;buy pass;charter ryogi;#3 e};
+#alias s22. {#3 w;board ferry;w;#8 n;#7 e;portal};
+#NOP -- shop 23: Shattered Spear | Location: Fantasy, Blingdenwood Village;
+#alias .s23 {portal;#15 e;leave;e;#2 ne;#5 e;se;e;#3 se;enter;w;s;sw};
+#alias s23. {ne;n;e;leave;#3 nw;w;nw;#5 w;#2 sw;w;enter;#15 w;portal};
+#NOP -- shop 24: A small shop (Isle of Kimlark) | Location: Fantasy, Isle of Kimlark;
+#alias .s24 {portal;#15 e;leave;#4 e;#2 ne;n;#2 ne;#6 e;se;#4 e;n;embark;fore;bridge;tell captain kimlark;deck;fore;disembark;#3 w;#4 s;u;#2 s;u;n;#3 w;u;w;#4 n};
+#alias s24. {#4 s;e;d;#3 e;s;d;#2 n;d;#4 n;#3 e;embark;aft;bridge;tell captain mainland;deck;aft;disembark;s;#4 w;nw;#3 w;portal};
+#NOP -- shop 25: A small shop (Revelwood) | Location: Chaos, The Land;
+#alias .s25 {enter;#3 e;#2 s;#2 e;#4 n;break arch;say land;w;#2 nw;#3 n;e;nw;n;w;nw;#4 w;#4 n;ford;n;climb vine;#2 u;sw;nw;#2 w;u;#2 ne};
+#alias s25. {portal;#4 s;#2 w;#2 n;#3 w;vortex};
+#NOP -- shop 26: Syderman's Merckentile and Trade | Location: Science, HTC Northern Expansion Terminal;
+#alias .s26 {enter;u;#3 e;d;e;path;#3 w;#15 n;d;n;se};
+#NOP -- shop 27: Tencho Shop | Location: Chaos, Mortal Kombat;
+#alias .s27 {enter;#2 w;#2 n;break cookie;#3 n;gate;#3 n;#2 e;shop};
+#alias s27. {out;#2 w;#3 s;gate;#3 s;exit;#2 s;#2 e;vortex};
+#NOP -- shop 28: Wayhaven's Main Shop | Location: Fantasy, Wayhaven;
+#alias .s28 {portal;#8 e;#3 s;e;#3 s;e};
+#alias s28. {w;#3 n;w;#3 n;#8 w;portal};
+
+#NOP -- Farm and misc destinations;
+#alias .a1 {e;e;s;w;e;e;e;s;w;s;w;n;w;s;e;s;e;s;e;n;e;s;e;e;n;w;s;w;n;n;e;e;n;w;n;w;n;e;e};
+#alias .a2 {d;w;n;e;w;w;s;w;w;n;w;s;w;n;w;e;s;s;w;s;e;e;n;e;e;e;e;e;e;s;w;w;w;w;w;s;w;w;s;e;s;e;n;n;e;e;e;e;s;w;s;w;n;w};
+#alias .a3 {d;w;s;e;w;n;w;s;n;n;n;w;s;s;n;w;w;e;e;n;w;w;e;e;n;w;w;e;e;e;n;w;w;e;e;n;w;w;e;e;e;e;w;w;s;e;e;w;w;s;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;w;e;n;w;w;e;e;n;n;n;w;n;w;n;s;e;n;e;w;s;e;e;e;w;w};
+#alias .a4 {
+d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w};
+#alias .a5 {
+d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w};
+#alias .by1 {e;n;n;e;ne;n;nw;w;sw;s;e;e);
+#alias .druid {adapt body edged;enter;s;w;w;e;n;n;#delay 4 {touch dove rune;s;s;w;w;search ivy;e;n;ignite dynamite;drop dynamite}};
+#alias .journal {s;s;se;e;e;search fields;ne;ne;n;n;ec priest;n;ec priest;e;ec priest;n;ec priest;n;ec priest;n;n;search fountain};
+#alias .breed {chaos;e;e;e;city;out};
+
+#class {player_routes} {close}
