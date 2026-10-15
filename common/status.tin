@@ -162,6 +162,8 @@
     #var xdeadmanTimeoutActions $deadmanTimeoutActions;
     #var xdeadman_armed $deadman_armed;
     #var xmajor_prof $major_prof;
+    #NOP -- Section Z continue codes are only printed by the game once, so keep them across restarts;
+    #var xsectionz $sectionz;
 
     #NOP -- These variables are at a minimum used to draw somewhere;
     #var xsplit $split;
@@ -195,6 +197,7 @@
     #var hpbar $xhpbar;
     #var spiceBeers $xspiceBeers;
     #var major_prof $xmajor_prof;
+    #var sectionz $xsectionz;
     
     #var dungeon $xdungeon;
     #var lastBot $xlastBot;
@@ -244,6 +247,7 @@
     #var toggles[discord_post] $discordPost;
     #if {"$deadmanTimeoutActions" == "$xdeadmanTimeoutActions"} {#list deadmanTimeoutActions clear};
     #if {"$major_prof" == "$xmajor_prof"} {#var major_prof {}};
+    #if {"$sectionz" == "$xsectionz"} {#var sectionz {}};
     #if {"$dungeon" == "$xdungeon"} {#var dungeon {}};
 
     #if {"$guild" == "knight"} {
