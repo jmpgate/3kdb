@@ -1,0 +1,107 @@
+#class {player_commands} {kill}
+#class {player_commands} {open}
+
+#NOP -- Commands from the old ~/3k/.tt project that 3kdb does not have. Existing 3kdb aliases of the same name are not touched.;
+
+#NOP -- Shortcuts and party tells;
+#alias {ga} {get all};
+#alias {gac} {get all from corpse};
+#alias {gl} {glance};
+#alias {rem} {remove};
+#alias {cl} {ctell};
+#alias {pt} {ptell};
+#alias {pth} {ptell -h};
+#alias {efor} {portal eforest};
+#alias {wfor} {portal wforest};
+#alias {pnam} {pname Whiteout};
+#alias {dg} {divvy gold};
+#alias {fol} {follow};
+#alias {i1} {insert hand into left hole};
+#alias {i2} {insert hand into centre hole};
+#alias {i3} {insert hand into right hole};
+#alias {goto} {houseedit gotoroom};
+#alias {swt} {
+	switchto
+	};
+#alias {kac} {#var corpses[inventory] 0;#send !keep all corpse};
+#alias {/calc} {
+	#math {math} {%1};
+	#format {math_format} {%g} {$math};
+	#echo $math_format
+};
+
+#NOP -- Quest routes with special actions;
+#alias {getcloud} {pkta add vaid,
+        go cloud;
+        gaze into mirror;
+        roll cloud;
+        get cloud;
+        claim cloud;
+        go home
+};
+#alias {einstein} {
+	go einsteins_cottage;
+	ne;
+	climb gate;
+        w;
+        search tree;
+        e;
+        e;
+        n;
+        n;
+        enter;
+        unlock holder;
+        turn holder;
+        climb bench;
+        stagedive;
+        s;
+        s;
+        w;
+        unlock door;
+        open door;
+        n
+};
+
+#NOP -- Misc;
+#alias bol {#ac {You demoralize} {drop corpse;tap bol 2;touch raven rune;touch owl rune;stun;(energy well};#ac {Perform tap at} [bb};
+
+#NOP -- Stun loop with greater concussion. stun starts it (cast now, then every 31 seconds), soff stops it.;
+#NOP -- Ported from the old stun bot. 3kdb also has the gc implant (addp gc) which uses it every 15 rounds, this is the manual version.;
+#var restun 1;
+#alias {stun} {
+    [gc;
+    #ticker {dostun} {[gc} {31};
+};
+#alias {soff} {#unticker {dostun}};
+#action {is stunned by the force of the blow.} {#var restun 1};
+#action {shakes off the blow.} {
+    #if {$restun >= 3} {
+        #var restun 1;
+    } {
+        [gc;
+        #math restun {$restun + 1};
+    };
+};
+#action {You need a target for this ability.} {soff};
+
+#NOP -- Eternal quicken on a timer. quick starts it, qoff stops it. The old qoff used #undelay on a ticker, which never stopped it.;
+#alias {quick} {
+    (quicken;
+    #ticker {bequick} {(quicken} {182};
+};
+#alias {qoff} {#unticker {bequick}};
+
+#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet ("... torch on the ground in front of you.").;
+#NOP -- Pick it up and look at it so you can read it. The old trigger fired on that line at any time, so this only reacts for;
+#NOP -- 8 seconds after you type [ea, other players' text cannot trigger a get.;
+#var ea_pending 0;
+#alias {[ea} {
+    #var ea_pending 1;
+    #delay {ea_pending} {#var ea_pending 0} {8};
+    #send {[ea %0};
+};
+#action {%w on the ground in front of you.} {
+    #if {$ea_pending} {get %1;l at %1};
+} {4};
+
+#class {player_commands} {close}

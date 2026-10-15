@@ -260,3 +260,5 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 
 #NOP -- Walking routes that are not on the map (shops, farms), kept in their own file;
 #read chars/cable/routes.tin;
+#NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
+#read chars/cable/commands.tin;
