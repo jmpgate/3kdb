@@ -1,0 +1,10 @@
+#class {player_actions} {kill}
+#class {player_actions} {open}
+
+#NOP --- Player specific actions;
+
+
+#NOP -- From the old ix.tin;
+#action {It encircles Boscar} {touch winch rune};
+
+#class {player_actions} {close}
