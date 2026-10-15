@@ -1,0 +1,279 @@
+#class {cable_maintain_code} {kill}
+#class {cable_maintain_code} {open}
+
+#NOP ======================================================================;
+#NOP -- cable: the list of powers to MAINTAIN, kept as its own saved variable.;
+#NOP --   cable_maintain {KEY} {1}   1 = keep it up, 0 = keep it off, a missing key = off;
+#NOP -- It is written to chars/cable/private/maintain.tin (gitignored) every time it changes, and read again at login.;
+#NOP -- It is not part of my, because _variable_import replaces my after the character files load.;
+#NOP -- Every heartbeat _cable_sync rebuilds my[implants] from this list, so the psicorps heartbeat (which only reads;
+#NOP -- my[implants]) maintains exactly what is listed, and gs_powers or anything else cannot add to it.;
+#NOP -- Keys are the in-game power abbreviations from common/guilds/psicorps/data.tin.;
+#NOP ======================================================================;
+
+#alias {_cable_save} {
+    #system {mkdir -p chars/cable/private};
+    #class cable_state kill;
+    #class cable_state open;
+    #var xcable_maintain $cable_maintain;
+    #var xcable_opener $cable_opener;
+    #var xcable_boost_auto $cable_boost_auto;
+    #class cable_state close;
+    #class cable_state write chars/cable/private/maintain.tin;
+};
+
+#alias {_cable_load} {
+    #read chars/cable/private/maintain.tin;
+    #var cable_maintain $xcable_maintain;
+    #if {"$cable_maintain" == "$xcable_maintain"} {#var cable_maintain {}};
+    #var cable_opener $xcable_opener;
+    #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
+    #var cable_boost_auto $xcable_boost_auto;
+    #if {"$cable_boost_auto" == "$xcable_boost_auto"} {#var cable_boost_auto 0};
+};
+
+#NOP -- Every known psicorps power key starts off, then the list switches its keys on (or off).;
+#alias {_cable_sync} {
+    #foreach $psi_powers[%*] spw {
+        #if {"$spw[key]" != ""} {#var my[implants][$spw[key]][active] 0};
+    };
+    #foreach *cable_maintain[] skey {
+        #var my[implants][$skey][active] $cable_maintain[$skey];
+    };
+};
+
+#NOP -- addp and remp are replaced so they edit the saved list. The 3kdb ones wrote my[implants], which the sync would undo.;
+#alias {addp} {
+    #var cable_maintain[%1] 1;
+    _cable_save;
+    _cable_sync;
+};
+
+#alias {remp} {
+    #if {"%1" == "offense"} {
+        #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
+    } {
+        #unvar cable_maintain[%1];
+    };
+    _cable_save;
+    _cable_sync;
+};
+
+#NOP -- keepp makes the powers that are on right now (your powers board) the maintained list.;
+#alias {keepp} {
+    #foreach *my[powers][] kpkey {#var cable_maintain[$kpkey] 1};
+    _cable_save;
+    _cable_sync;
+    showp;
+};
+
+#NOP -- Strategy helpers. A strategy is an on/off switch in the strategyActive list that the heartbeat code asks about.;
+#alias {_cable_strategy_on} {
+    #var cable_strat_on 0;
+    #foreach $strategyActive[%*] tpitem {
+        #if {"$tpitem[name]" == "%1"} {#var cable_strat_on 1};
+    };
+};
+
+#NOP -- _cable_strategy_set <name> <1|0> makes sure the strategy is in that state.;
+#alias {_cable_strategy_set} {
+    _cable_strategy_on {%1};
+    #if {$cable_strat_on != %2} {strategy %1};
+};
+
+#NOP -- _cable_tp_strategy <name> toggles one strategy and says which way it went.;
+#alias {_cable_tp_strategy} {
+    _cable_strategy_on {%1};
+    #if {$cable_strat_on} {
+        strategy %1;
+        #showme {<179>%1 <119>OFF!};
+    } {
+        strategy %1;
+        #showme {<179>%1 <129>ON!};
+    };
+};
+
+#NOP -- _cable_tp_flip <KEY> flips one power in the saved list, saves it and syncs. cable_tp_state is left 1 or 0.;
+#alias {_cable_tp_flip} {
+    #if {"$cable_maintain[%1]" == "1"} {
+        #var cable_maintain[%1] 0;
+        #var cable_tp_state 0;
+        #showme {<179>%1 <119>OFF!};
+    } {
+        #var cable_maintain[%1] 1;
+        #var cable_tp_state 1;
+        #showme {<179>%1 <129>ON!};
+    };
+    _cable_save;
+    _cable_sync;
+};
+
+#NOP -- _cable_tp_pair <KEY> <strategy> flips the power and puts the strategy in the same state.;
+#alias {_cable_tp_pair} {
+    _cable_tp_flip {%1};
+    _cable_strategy_set {%2} $cable_tp_state;
+};
+
+#NOP -- tp.<name>: the old toggles. Three kinds, which is how the psicorps heartbeat is built:;
+#NOP --   power only    the power is in the list and the heartbeat keeps it up (most of them);
+#NOP --   power+strategy  the heartbeat needs both: dm+demoralize, blur, burst, sever;
+#NOP --   strategy only   no power flag: rpain, ragony, rtorm, convert, bfuel, bodyadj, fs;
+#NOP -- Any power key also works as tp.<KEY>, for example tp.GV or tp.Ac6.;
+#alias {tp.%1} {
+    #switch {"%1"} {
+        #case {"gverve"} {_cable_tp_flip Gv};
+        #case {"iverve"} {_cable_tp_flip Iv};
+        #case {"verve"} {_cable_tp_flip Vv};
+        #case {"gvalor"} {_cable_tp_flip GV};
+        #case {"ivalor"} {_cable_tp_flip IV};
+        #case {"precog"} {_cable_tp_flip PR};
+        #case {"cpreg"} {_cable_tp_flip Cp};
+        #case {"cpres"} {_cable_tp_flip CP};
+        #case {"ablat"} {_cable_tp_flip Ab};
+        #case {"ibarr"} {_cable_tp_flip Ib};
+        #case {"ebarr"} {_cable_tp_flip Eb};
+        #case {"vigor"} {_cable_tp_flip Vg};
+        #case {"ibfback"} {_cable_tp_flip IB};
+        #case {"bfback"} {_cable_tp_flip Bf};
+        #case {"cgras"} {_cable_tp_flip Cg};
+        #case {"anima"} {_cable_tp_flip AA};
+        #case {"sjaw"} {_cable_tp_flip Sj};
+        #case {"ijaw"} {_cable_tp_flip Ij};
+        #case {"talon"} {_cable_tp_flip Tl};
+        #case {"sprud"} {_cable_tp_flip SP};
+        #case {"bolt"} {_cable_tp_flip Bo};
+        #case {"disp"} {_cable_tp_flip Di};
+        #case {"bio"} {_cable_tp_flip bc};
+        #case {"gbio"} {_cable_tp_flip BC};
+        #case {"acon4"} {_cable_tp_flip Ac4};
+        #case {"acon6"} {_cable_tp_flip Ac6};
+        #case {"adapt"} {_cable_tp_flip ab};
+        #case {"gc"} {_cable_tp_flip gc};
+        #case {"lba"} {_cable_tp_flip lba};
+        #case {"ba"} {_cable_tp_flip ba};
+        #case {"gba"} {_cable_tp_flip gba};
+        #case {"chain"} {_cable_tp_flip chain};
+        #case {"dm"} {_cable_tp_pair dm demoralize};
+        #case {"blur"} {_cable_tp_pair Bl blur};
+        #case {"burst"} {_cable_tp_pair Burst burst};
+        #case {"sever"} {_cable_tp_pair sever sever};
+        #case {"rpain"} {_cable_tp_strategy rpain};
+        #case {"ragony"} {_cable_tp_strategy ragony};
+        #case {"rtorm"} {_cable_tp_strategy rtorment};
+        #case {"convert"} {_cable_tp_strategy convert};
+        #case {"bfuel"} {_cable_tp_strategy bfuel};
+        #case {"bodyadj"} {_cable_tp_strategy body_adj};
+        #case {"fs"} {_cable_tp_strategy fshroud};
+        #case {"bb"} {#showme {<179>bb <119>brilliant blast is not automated in the new psicorps module yet.}};
+        #case {"pp"} {#showme {<179>pp <119>psychofeedback is not automated in the new psicorps module yet.}};
+        #default {
+            #list psi_powers indexate key;
+            #list psi_powers find {%1} cable_tpi;
+            #if {$cable_tpi} {
+                _cable_tp_flip {%1};
+            } {
+                #showme {<179>tp.%1 <119>is not a toggle or a power key. Type tp for the list, strategy-list for strategies.};
+            };
+        };
+    };
+};
+
+#NOP -- tp with no name shows what is maintained and which strategies are on.;
+#alias {tp} {
+    #showme {<179>Maintained powers (saved list, tp.<name> or addp, remp, keepp):};
+    showp;
+    #showme {<179>Strategies on (strategy <name> toggles, strategy-list shows all, strategies shows on and off):};
+    #foreach $strategyActive[%*] tpitem {#showme {     $tpitem[name]}};
+};
+
+#NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round),;
+#NOP -- until they are all up. It is for out of combat, in combat the heartbeat does this. boostall sends them all at once.;
+#NOP -- boostauto toggles running boostup six seconds after the implants power up, when not in combat.;
+#NOP -- Left out because they are fight actions or need a choice: dm gc rpain ragony Burst sever chain lba ba gba AA Bl.;
+#alias {_cable_boost_name} {
+    #var cable_boost_cmd {};
+    #switch {"%1"} {
+        #case {"dm"} {#NOP};
+        #case {"gc"} {#NOP};
+        #case {"rpain"} {#NOP};
+        #case {"ragony"} {#NOP};
+        #case {"Burst"} {#NOP};
+        #case {"sever"} {#NOP};
+        #case {"chain"} {#NOP};
+        #case {"lba"} {#NOP};
+        #case {"ba"} {#NOP};
+        #case {"gba"} {#NOP};
+        #case {"AA"} {#NOP};
+        #case {"Bl"} {#NOP};
+        #case {"ab"} {#var cable_boost_cmd {adapt body $_adapt_body}};
+        #case {"Vg"} {#var cable_boost_cmd {$vigor_power}};
+        #default {
+            #list psi_powers indexate key;
+            #list psi_powers find {%1} cable_bi;
+            #if {$cable_bi} {#var cable_boost_cmd {$psi_powers[$cable_bi][power]}};
+        };
+    };
+};
+
+#alias {_cable_boost_build} {
+    #list cable_boost_queue clear;
+    #foreach *cable_maintain[] bkey {
+        #if {"$cable_maintain[$bkey]" == "1" && &my[powers][$bkey] == 0} {
+            _cable_boost_name {$bkey};
+            #if {"$cable_boost_cmd" != ""} {#list cable_boost_queue add {$cable_boost_cmd}};
+        };
+    };
+};
+
+#alias {_cable_boost_next} {
+    #if {$incombat} {
+        #unticker {boostup};
+        #showme {<179>boostup <119>stopped, you are in combat. The heartbeat keeps the maintained list up from here.};
+    } {
+        #if {&cable_boost_queue[] == 0} {
+            #unticker {boostup};
+            #showme {<179>boostup <129>done.};
+        } {
+            #var cable_boost_cur {$cable_boost_queue[1]};
+            #list cable_boost_queue delete 1;
+            #send {$cable_boost_cur};
+        };
+    };
+};
+
+#alias {boostup} {
+    _cable_boost_build;
+    #if {&cable_boost_queue[] == 0} {
+        #showme {<179>boostup <129>everything you maintain is already on.};
+    } {
+        #showme {<179>boostup <129>casting &cable_boost_queue[] powers, one every 2.5 seconds.};
+        #ticker {boostup} {_cable_boost_next} {2.5};
+    };
+};
+
+#alias {boostall} {
+    #if {$incombat} {
+        #showme {<179>boostall <119>is for out of combat. Use boostup, or let the heartbeat do it.};
+    } {
+        _cable_boost_build;
+        #foreach $cable_boost_queue[%*] bcmd {#send {$bcmd}};
+        #list cable_boost_queue clear;
+    };
+};
+
+#alias {boostauto} {
+    #if {"$cable_boost_auto" == "1"} {
+        #var cable_boost_auto 0;
+        #showme {<179>boostauto <119>OFF!};
+    } {
+        #var cable_boost_auto 1;
+        #showme {<179>boostauto <129>ON! boostup runs after the implants power up, when not in combat.};
+    };
+    _cable_save;
+};
+
+#class {cable_maintain_code} {close}
+
+#NOP -- After the class closes so the saved variables do not belong to the code class and survive a reload.;
+_cable_load;
+_cable_sync;

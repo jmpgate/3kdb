@@ -19,9 +19,13 @@
 
 #NOP -- Save variables on every disconnect, not just on ld or the 10 minute status ticker;
 #NOP -- (an unplanned linkdead used to lose up to 10 minutes of state);
-#event {SESSION DISCONNECTED} {_variable_export};
+#event {SESSION DISCONNECTED} {_variable_export;_cable_save};
 
 #class {player_config} {close}
 
 #NOP -- Personal gag group (cg toggle), kept in its own file;
 #read chars/cable/gags.tin;
+
+#NOP -- The maintained power list (saved), tp toggles, boostup, and the every-fight opener list;
+#read chars/cable/maintain.tin;
+#read chars/cable/combat.tin;
