@@ -346,6 +346,7 @@
 #list cable_pcat add {{{name} {soul crush} {key} {} {cat} {X}}};
 #list cable_pcat add {{{name} {sphere of influence} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {adrenaline pump} {key} {Ap} {cat} {U}}};
+#list cable_pcat add {{{name} {dodge} {key} {D} {cat} {U}}};
 #list cable_pcat indexate name;
 
 #NOP -- Normalise a power name for use as a table key (no spaces). Result in cable_nk.;
