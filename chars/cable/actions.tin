@@ -1,0 +1,45 @@
+#class {player_actions} {kill}
+#class {player_actions} {open}
+
+#NOP --- Player specific actions;
+
+#NOP -- Default game prompt (pset custom_hp 0, active_brief 1), no 3kdb hpbar needed;
+#NOP -- Feeds the same vars as common/guilds/psicorps/hpbar.tin (my[hp], my[sp], my[gp1], my[gp2], powers_string);
+#action {^HP: %d/%d  SP: %d/%d  PE: %d/%d/%d  ST: %d/%d} {
+    #if $gags[hpbar] {
+        #line gag;
+    };
+    #VAR {my[hp][current]} {%1};
+    #VAR {my[hp][max]} {%2};
+    #math my[hp][percent] {1.00 * $my[hp][current] / $my[hp][max]};
+
+    #VAR {my[sp][current]} {%3};
+    #VAR {my[sp][max]} {%4};
+    #math my[sp][percent] {1.00 * $my[sp][current] / $my[sp][max]};
+
+    #VAR {my[gp1][current]} {%5};
+    #VAR {my[gp1][max]} {%6};
+    #math my[gp1][percent] {1.00 * $my[gp1][current] / $my[gp1][max]};
+
+    #VAR {my[gp2][current]} {%8};
+    #VAR {my[gp2][max]} {%9};
+    #math my[gp2][percent] {1.00 * $my[gp2][current] / $my[gp2][max]};
+
+    #line oneshot #action {^[[ %* ]]$} {
+        #unaction {{You must wait %d round%w before you can use this power again.|You may only use one power per round.}};
+        #if $gags[hpbar] {
+            #line gag;
+        };
+        #var powers {%%1};
+        _hpbar_handle_powers {$powers};
+    };
+} {2};
+
+#NOP -- Strip the aset room markers common/themes.tin leaves behind;
+#NOP -- -D- long desc is not substituted anywhere in the normal load path;
+#NOP -- -X- exits wrap across lines, so the one-line theme rule never matches;
+#substitute {^-D-_%1-D-_$} {%1};
+#substitute {^-X-_%1} {%1};
+#substitute {%1-X-_$} {%1};
+
+#class {player_actions} {close}
