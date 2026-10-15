@@ -83,6 +83,7 @@
 #gag {shoos away a pesky fly.};
 #gag {rusty looking};
 #gag {You need a target};
+#gag {^Your shield flashes brightly, absorbing the assault.$};
 #class {gags_cable_always} {close};
 
 #class {player_gags} {close}
