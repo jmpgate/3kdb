@@ -282,6 +282,58 @@
     };
 };
 
+#NOP ======================================================================;
+#NOP -- Data panel (right side of the screen, General tab): a Powers item below the bot cycler.;
+#NOP --   maintained powers, green = up on your board now, red = wanted but down;
+#NOP --   Fight line: dm, bb and fs when their strategy is on, green = done this fight, yellow = still waiting;
+#NOP -- It is a normal caption item, so caption lists it, caption- powers hides it and caption+ powers brings it back.;
+#NOP -- Registered here, on the first beat after login, because draw.tin builds caption_toggle later than the character files.;
+#NOP ======================================================================;
+#alias {_caption_data_powers} {
+    #if {"$caption_toggle[powers][order]" == ""} {
+        #var caption_toggle[powers][active] 1;
+        #var caption_toggle[powers][order] 7;
+    };
+    #var cable_pw_new {<bef>Powers<088> <ddd>green up, red down<088>};
+    #var cable_pw_sig {};
+    #var cable_pw_n 0;
+    #foreach *cable_maintain[] pk {
+        #NOP -- Fight actions and healing never show on the powers board, so they are not listed here.;
+        #if {"$cable_maintain[$pk]" == "1" && "$pk" != "dm" && "$pk" != "gc" && "$pk" != "Burst" && "$pk" != "sever" && "$pk" != "chain" && "$pk" != "lba" && "$pk" != "ba" && "$pk" != "gba"} {
+            #math cable_pw_n {$cable_pw_n + 1};
+            #if {$cable_pw_n % 8 == 1} {#cat cable_pw_new {\n }};
+            #if {&my[powers][$pk] > 0} {
+                #cat cable_pw_new {<afa>$pk<088> };
+                #cat cable_pw_sig {$pk=1 };
+            } {
+                #cat cable_pw_new {<faa>$pk<088> };
+                #cat cable_pw_sig {$pk=0 };
+            };
+        };
+    };
+    #if {$cable_pw_n == 0} {#cat cable_pw_new {\n <ddd>none yet, use keepp or tp.<name><088>}};
+    #var cable_pw_f {};
+    _cable_strategy_on {demoralize};
+    #if {$cable_strat_on && "$cable_maintain[dm]" == "1"} {
+        #if {"$mob[demoralize]" == "1"} {#cat cable_pw_f {<afa>dm<088> };#cat cable_pw_sig {dm=1 }} {#cat cable_pw_f {<fea>dm<088> };#cat cable_pw_sig {dm=0 }};
+    };
+    _cable_strategy_on {bblast};
+    #if {$cable_strat_on} {
+        #if {"$mob[brilliant_blast]" == "1"} {#cat cable_pw_f {<afa>bb<088> };#cat cable_pw_sig {bb=1 }} {#cat cable_pw_f {<fea>bb<088> };#cat cable_pw_sig {bb=0 }};
+    };
+    _cable_strategy_on {fshroud};
+    #if {$cable_strat_on} {
+        #if {"$mob[flaming_shroud]" == "1"} {#cat cable_pw_f {<afa>fs<088> };#cat cable_pw_sig {fs=1 }} {#cat cable_pw_f {<fea>fs<088> };#cat cable_pw_sig {fs=0 }};
+    };
+    #if {"$cable_pw_f" != ""} {#cat cable_pw_new {\n <bef>Fight<088> <ddd>green done, yellow waiting<088>\n $cable_pw_f}};
+    #NOP -- Redraw only when something changed. The signature is plain text, the display string has colour codes and line breaks.;
+    #if {"$cable_pw_sig" != "$cable_pw_prev_sig"} {
+        #var cable_pw_prev_sig {$cable_pw_sig};
+        #var caption_toggle[powers][string] {$cable_pw_new};
+        #if {"$draw[caption][active]" == "on"} {draw_caption};
+    };
+};
+
 #NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round),;
 #NOP -- until they are all up. It is for out of combat, in combat the heartbeat does this. boostall sends them all at once.;
 #NOP -- boostauto toggles running boostup six seconds after the implants power up, when not in combat.;

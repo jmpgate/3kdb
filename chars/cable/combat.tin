@@ -73,6 +73,7 @@
 #NOP -- Called from _player_heartbeat every 2 seconds, before the psicorps heartbeat.;
 #alias {_cable_beat} {
     _cable_sync;
+    _caption_data_powers;
     #if {$incombat} {
         #NOP -- First round of a fight with the opener strategy on: copy the list into the queue, once.;
         #if {!$cable_opener_fired && $mip[round] > 0} {
