@@ -1,25 +1,26 @@
 #class {player_commands} {kill}
 #class {player_commands} {open}
 
+#NOP -- This tt++ does not add your typed text to an alias that has no %0, so the ones that take a target or message say %0.;
 #NOP -- Commands from the old ~/3k/.tt project that 3kdb does not have. Existing 3kdb aliases of the same name are not touched.;
 
 #NOP -- Shortcuts and party tells;
 #alias {ga} {get all};
 #alias {gac} {get all from corpse};
-#alias {gl} {glance};
-#alias {rem} {remove};
-#alias {cl} {ctell};
-#alias {pt} {ptell};
-#alias {pth} {ptell -h};
+#alias {gl} {glance %0};
+#alias {rem} {remove %0};
+#alias {cl} {ctell %0};
+#alias {pt} {ptell %0};
+#alias {pth} {ptell -h %0};
 #alias {efor} {portal eforest};
 #alias {wfor} {portal wforest};
 #alias {pnam} {pname Whiteout};
-#alias {dg} {divvy gold};
-#alias {fol} {follow};
+#alias {dg} {divvy gold %0};
+#alias {fol} {follow %0};
 #alias {i1} {insert hand into left hole};
 #alias {i2} {insert hand into centre hole};
 #alias {i3} {insert hand into right hole};
-#alias {goto} {houseedit gotoroom};
+#alias {goto} {houseedit gotoroom %0};
 #alias {swt} {
 	switchto
 	};
