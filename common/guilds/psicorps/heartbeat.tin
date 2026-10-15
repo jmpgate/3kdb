@@ -112,7 +112,7 @@
 	_check_adapt_body;
 	_check_power {GV} {greater valor};
 	_check_power {SP} {shield of prudence};
-	_check_power {Cp} {combat precognition};
+	_check_power {CP} {combat precognition};
 	_check_power {PR} {precognition};
 	_check_power {D} {dodge};
 	_check_power {Eb} {energy barrier};
@@ -135,7 +135,7 @@
   
 	_check_power {Bo} {bolt};
 	_check_power {Tl} {talons};
-	_check_power {CP} {combat prescience};
+	_check_power {Cp} {combat prescience};
 	_check_power {E} {expertise};
 	_check_power {Sj} {steel jaw};	
 	#if {$my[powers][Sj][active]} {#NOP} {_check_power {Ij} {iron jaw}};

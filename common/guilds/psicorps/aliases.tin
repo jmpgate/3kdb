@@ -23,7 +23,7 @@
   #if {"%1" == "offense"} {
     #var my[implants][Bo][active] 0;
     #var my[implants][Tl][active] 0;
-    #var my[implants][CP][active] 0;
+    #var my[implants][Cp][active] 0;
     #var my[implants][Cg][active] 0;
     #var my[implants][E][active] 0;
     #var my[implants][Ij][active] 0;
@@ -58,7 +58,7 @@
   _show_power {AA} {animal affinity bull};
   _show_power {ab} {adapt body};
   _show_power {Bf} {biofeedback};
-  _show_power {Cp} {combat precognition};
+  _show_power {CP} {combat precognition};
   _show_power {D} {dodge};
   _show_power {Di} {displacement};
   _show_power {Eb} {energy barrier};
@@ -82,7 +82,7 @@
   
   _show_power {Bo} {bolt};
   _show_power {Tl} {talons};
-  _show_power {CP} {combat prescience};
+  _show_power {Cp} {combat prescience};
   _show_power {Cg} {conductive grasp};
   _show_power {E} {expertise};
   _show_power {Ij} {iron jaw};
