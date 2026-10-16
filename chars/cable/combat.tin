@@ -107,7 +107,7 @@
         #var gags[blanks] 1;
         #NOP -- Mud side brief mode, once per login, only if cg is on;
         #if {$cable_cg == 1} {
-            cbrief on full;
+            $cable_cg_on;
         };
     };
     #NOP -- Forget the room blast was fired in once you have moved.;

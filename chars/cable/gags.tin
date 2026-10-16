@@ -5,15 +5,27 @@
 #NOP -- cbrief on full when it is on, cbrief off when it is off (the cbrief command still lets you turn melee hits back on by hand). combat.tin sends the on;
 #NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone, and cg no longer touches 3kdb gag groups.;
 #var cable_cg 1;
+#NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
+#NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
+#var cable_cg_on {cbrief on full};
+#var cable_cg_off {cbrief off};
+#alias {cgon} {
+    #var cable_cg_on {%0};
+    #showme {<179>cg sends<088> on: $cable_cg_on   off: $cable_cg_off};
+};
+#alias {cgoff} {
+    #var cable_cg_off {%0};
+    #showme {<179>cg sends<088> on: $cable_cg_on   off: $cable_cg_off};
+};
 #alias {cg} {
     #if {$cable_cg == 1} {
         #var cable_cg 0;
-        cbrief off;
+        $cable_cg_off;
         _cable_cg_gags;
         #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
     } {
         #var cable_cg 1;
-        cbrief on full;
+        $cable_cg_on;
         _cable_cg_gags;
         #showme {<179>cg <129>on<088> (game brief mode on)};
     };
