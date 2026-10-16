@@ -53,7 +53,7 @@
     #var cable_opener $xcable_opener;
     #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
     #var cable_rosemode $xcable_rosemode;
-    #if {"$cable_rosemode" != "hp" && "$cable_rosemode" != "sp" && "$cable_rosemode" != "always"} {#var cable_rosemode hp};
+    #if {"$cable_rosemode" != "hp" && "$cable_rosemode" != "sp" && "$cable_rosemode" != "either" && "$cable_rosemode" != "always"} {#var cable_rosemode hp};
     #var cable_bbmode $xcable_bbmode;
     #if {"$cable_bbmode" != "single" && "$cable_bbmode" != "always"} {#var cable_bbmode single};
     #var cable_boost_auto $xcable_boost_auto;
@@ -175,7 +175,7 @@
 #list cable_tp_map add {{{name} {rpain} {kind} {strategy} {key} {} {strategy} {rpain} {desc} {recall pain}}};
 #list cable_tp_map add {{{name} {ragony} {kind} {strategy} {key} {} {strategy} {ragony} {desc} {recall agony}}};
 #list cable_tp_map add {{{name} {rtorm} {kind} {strategy} {key} {} {strategy} {rtorment} {desc} {recall torment}}};
-#list cable_tp_map add {{{name} {rose} {kind} {strategy} {key} {} {strategy} {rose} {desc} {rose quartz heal (hh), rosemode hp, sp or always}}};
+#list cable_tp_map add {{{name} {rose} {kind} {strategy} {key} {} {strategy} {rose} {desc} {rose quartz heal (hh), rosemode hp, sp, either or always}}};
 #list cable_tp_map add {{{name} {convert} {kind} {strategy} {key} {} {strategy} {convert} {desc} {convert spell points to psi}}};
 #list cable_tp_map add {{{name} {bfuel} {kind} {strategy} {key} {} {strategy} {bfuel} {desc} {body fuel (hit points to psi)}}};
 #list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};

@@ -75,7 +75,7 @@
 };
 
 #NOP -- Rose quartz heal (hh) as a strategy. Heals 30 percent of max hp and 20 percent of max sp, and the stone needs about 21 seconds.;
-#NOP -- rosemode hp (default) fires when at least 30 percent of max hp is missing, sp when 20 percent of max sp is missing, always every 21 seconds.;
+#NOP -- rosemode hp (default) fires when at least 30 percent of max hp is missing, sp when 20 percent of max sp is missing, either when hp or sp qualifies, always every 21 seconds. In combat only.;
 #var cable_rosemode hp;
 #var cable_rose_last 0;
 #alias {_cable_rose} {
@@ -88,6 +88,7 @@
             #switch {"$cable_rosemode"} {
                 #case {"hp"} {#if {$my[hp][current] <= $my[hp][max] * 0.70} {#var cable_rose_ok 1}};
                 #case {"sp"} {#if {$my[sp][current] <= $my[sp][max] * 0.80} {#var cable_rose_ok 1}};
+                #case {"either"} {#if {$my[hp][current] <= $my[hp][max] * 0.70 || $my[sp][current] <= $my[sp][max] * 0.80} {#var cable_rose_ok 1}};
                 #default {#var cable_rose_ok 1};
             };
             #if {$cable_rose_ok} {
