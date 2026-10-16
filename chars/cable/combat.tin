@@ -21,6 +21,11 @@
         #list strategyList add {{{guild} {all} {name} {opener} {active} {0} {description} {Cable: send your opener list, one command per round, in every fight}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {rose} cable_rsi;
+    #if {!$cable_rsi} {
+        #list strategyList add {{{guild} {all} {name} {rose} {active} {0} {description} {Cable: rose quartz heal (hh) when it can be used in full, see rosemode}}};
+        #list strategyList indexate name;
+    };
     #list strategyList find {bblast} cable_bbi;
     #if {!$cable_bbi} {
         #list strategyList add {{{guild} {psicorps} {name} {bblast} {active} {0} {description} {Psicorps: Brilliant Blast once per fight, after demoralize}}};
@@ -66,6 +71,31 @@
     } {
         #map get roomvnum cable_rv;
         #if {"$cable_rv" == "$cable_bb_room"} {#var cable_bb_ok 0};
+    };
+};
+
+#NOP -- Rose quartz heal (hh) as a strategy. Heals 30 percent of max hp and 20 percent of max sp, and the stone needs about 21 seconds.;
+#NOP -- rosemode hp (default) fires when at least 30 percent of max hp is missing, sp when 20 percent of max sp is missing, always every 21 seconds.;
+#var cable_rosemode hp;
+#var cable_rose_last 0;
+#alias {_cable_rose} {
+    _cable_strategy_on {rose};
+    #if {$cable_strat_on && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
+        #format cable_now {%T};
+        #math cable_rose_age {$cable_now - $cable_rose_last};
+        #if {$cable_rose_age >= 21} {
+            #var cable_rose_ok 0;
+            #switch {"$cable_rosemode"} {
+                #case {"hp"} {#if {$my[hp][current] <= $my[hp][max] * 0.70} {#var cable_rose_ok 1}};
+                #case {"sp"} {#if {$my[sp][current] <= $my[sp][max] * 0.80} {#var cable_rose_ok 1}};
+                #default {#var cable_rose_ok 1};
+            };
+            #if {$cable_rose_ok} {
+                hh;
+                #var cable_rose_last $cable_now;
+                #var action_round $mip[round];
+            };
+        };
     };
 };
 
@@ -128,6 +158,7 @@
         #NOP -- The once per fight powers go first in the opening rounds;
         _cable_first_powers;
         _cable_start_powers;
+        _cable_rose;
         #NOP -- One command a round. Setting action_round stops the heartbeat casting a power in the same round.;
         #if {&cable_cmdq[] > 0 && $mip[round] > 0 && $action_round < $mip[round]} {
             #var cable_cmd_cur {$cable_cmdq[1]};

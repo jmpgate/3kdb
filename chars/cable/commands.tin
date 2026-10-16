@@ -103,13 +103,23 @@
     wear gloves;
 };
 
-#NOP -- rose starts the tick and runs hh once now. It fires every 21 seconds (10 rounds of 2 seconds plus lag room);
-#NOP -- and only while in combat. incombat is the 3kdb flag, set from the mip round counter. unrose stops it.;
+#NOP -- rose turns the rose strategy on, unrose turns it off, rosemode hp|sp|always picks when it fires (see _cable_rose in combat.tin).;
+#NOP -- tp.rose and strategy rose switch the same strategy.;
 #alias {rose} {
-    #ticker {rose} {#if {$incombat} {hh}} {21};
-    hh;
+    _cable_strategy_set {rose} 1;
+    #showme {<179>rose <129>ON<088>, mode $cable_rosemode (rosemode hp, sp or always)};
 };
-#alias {unrose} {#unticker {rose};#showme {<179>rose <119>OFF!}};
+#alias {unrose} {
+    _cable_strategy_set {rose} 0;
+    #showme {<179>rose <119>OFF!};
+};
+#alias {rosemode} {
+    #if {"%1" == "hp" || "%1" == "sp" || "%1" == "always"} {
+        #var cable_rosemode {%1};
+        _cable_save;
+    };
+    #showme {<179>rose mode<088> $cable_rosemode: hp = when 30 percent of max hp is missing, sp = 20 percent of max sp, always = every 21 seconds};
+};
 
 #NOP -- ld: save and drop this session, tt++ keeps running. 3kdb's ld zaps after 1 second and prints nothing, so the screen sat on;
 #NOP -- the last frame. This one also prints the character list in the global session 2.5 seconds later, where it survives the zap.;
