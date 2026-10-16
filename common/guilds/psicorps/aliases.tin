@@ -3,16 +3,66 @@
 
 #NOP --- PSICORPS ALIASES
 
+#NOP -- track_regen samples hp, sp, pe and stamina from the current hpbar values (my[hp], my[sp], my[gp1], my[gp2]) once per game round (2 seconds).;
+#NOP -- The old version matched the multi line hpbar, which the game no longer sends, and a trigger on the current hpbar line would;
+#NOP -- replace the hpbar handler (only one trigger runs per line), so this reads the variables from a ticker instead.;
+#NOP -- hp_stats and gp_stats keep the last 60 changes, track_regen_show prints the totals, untrack_regen stops it.;
 #alias {track_regen} {
-  #ACTION { HP  \(%d/%d\):} {#var hp_cur %%1;#math gp_round {gp_round + 1};#math hp_change {$hp_cur - $hp_last};#list hp_stats add {       HP : $hp_change};#var hp_last %%1;};
-  #ACTION { SP  \(%d/%d\):} {#var sp_cur %%1;#math sp_change {$sp_cur - $sp_last};#list hp_stats add {       SP  : $sp_change};#var sp_last %%1;};
-  #ACTION { GP1 \(%d/%d\):} {#var gp1_cur %%1;#math gp1_change {$gp1_cur - $gp1_last};#list gp_stats add {      GP1 : $gp1_change};#var gp1_last %%1;};
-  #ACTION { GP2 \(%d/%d\):} {#var gp2_cur %%1;#math gp2_change {$gp2_cur - $gp2_last};#list gp_stats add {      GP2 : $gp2_change};#var gp2_last %%1;};
+  track_regen_reset;
+  #var tr_hp_last $my[hp][current];
+  #var tr_sp_last $my[sp][current];
+  #var tr_gp1_last $my[gp1][current];
+  #var tr_gp2_last $my[gp2][current];
+  #ticker {track_regen} {
+    #math tr_hp_change {$my[hp][current] - $tr_hp_last};
+    #math tr_sp_change {$my[sp][current] - $tr_sp_last};
+    #math tr_gp1_change {$my[gp1][current] - $tr_gp1_last};
+    #math tr_gp2_change {$my[gp2][current] - $tr_gp2_last};
+    #var tr_hp_last $my[hp][current];
+    #var tr_sp_last $my[sp][current];
+    #var tr_gp1_last $my[gp1][current];
+    #var tr_gp2_last $my[gp2][current];
+    #list hp_stats add {       HP : $tr_hp_change};
+    #list hp_stats add {       SP : $tr_sp_change};
+    #list gp_stats add {      PE : $tr_gp1_change};
+    #list gp_stats add {      ST : $tr_gp2_change};
+    #math tr_n {$tr_n + 1};
+    #math tr_hp_sum {$tr_hp_sum + $tr_hp_change};
+    #math tr_sp_sum {$tr_sp_sum + $tr_sp_change};
+    #math tr_gp1_sum {$tr_gp1_sum + $tr_gp1_change};
+    #math tr_gp2_sum {$tr_gp2_sum + $tr_gp2_change};
+    #if {&hp_stats[] > 120} {#list hp_stats delete 1;#list hp_stats delete 1};
+    #if {&gp_stats[] > 120} {#list gp_stats delete 1;#list gp_stats delete 1};
+  } {2};
+  #showme {<179>track_regen <129>ON<088> (track_regen_show for totals, untrack_regen to stop, track_regen_reset to clear)};
+};
+
+#alias {untrack_regen} {
+  #unticker {track_regen};
+  #showme {<179>track_regen <119>OFF!};
 };
 
 #alias {track_regen_reset} {
   #list gp_stats clear;
   #list hp_stats clear;
+  #var tr_n 0;
+  #var tr_hp_sum 0;
+  #var tr_sp_sum 0;
+  #var tr_gp1_sum 0;
+  #var tr_gp2_sum 0;
+};
+
+#alias {track_regen_show} {
+  #if {$tr_n < 1} {
+    #showme {<179>track_regen<088> has no samples yet, start it with track_regen};
+  } {
+    #math tr_hp_avg {$tr_hp_sum / $tr_n};
+    #math tr_sp_avg {$tr_sp_sum / $tr_n};
+    #math tr_gp1_avg {$tr_gp1_sum / $tr_n};
+    #math tr_gp2_avg {$tr_gp2_sum / $tr_n};
+    #showme {<179>track_regen<088> $tr_n samples, one per round. Average change per round, total in brackets:};
+    #showme {   HP $tr_hp_avg ($tr_hp_sum)   SP $tr_sp_avg ($tr_sp_sum)   PE $tr_gp1_avg ($tr_gp1_sum)   ST $tr_gp2_avg ($tr_gp2_sum)};
+  };
 };
 
 #alias {addp} {
