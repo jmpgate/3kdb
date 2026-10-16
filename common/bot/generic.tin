@@ -149,9 +149,9 @@
 
 #alias {.determineBotAction} {
     #if !$bot[paused] {
-        #if {"$bot[alias]" == "zodiacs-easy"} {
+        #if {"$bot[alias]" == "zodiacs-easy" || "$bot[alias]" == "zodiacs2-easy"} {
             #if {"$bot[zodiac_bt]" != "1" && "$bot[zodiac_aeonos_seen]" != "1"} {
-                #if {"$mob[target]" == "soul" || "$mob[target]" == "colossus"} {
+                #if {"$mob[target]" == "soul" || "$mob[target]" == "colossus" || "$mob[target]" == "abomination"} {
                     #var bot[foundmob] 0;
                 };
             };
