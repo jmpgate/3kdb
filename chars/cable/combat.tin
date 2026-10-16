@@ -58,18 +58,30 @@
     };
 };
 
+#NOP -- Is brilliant blast allowed here? single mode needs one mob or less in the room list, always mode needs a room it has not fired in.;
+#alias {_cable_bb_ok} {
+    #var cable_bb_ok 1;
+    #if {"$cable_bbmode" == "single"} {
+        #if {&room[mobs][] > 1} {#var cable_bb_ok 0};
+    } {
+        #map get roomvnum cable_rv;
+        #if {"$cable_rv" == "$cable_bb_room"} {#var cable_bb_ok 0};
+    };
+};
+
 #alias {_cable_start_powers} {
     #if {$mip[round] > 0 && $mip[round] <= 6 && $action_round < $mip[round] && !$my[dead]} {
         _cable_strategy_on {demoralize};
         #var cable_dm_on $cable_strat_on;
         _cable_strategy_on {bblast};
         #var cable_bb_on $cable_strat_on;
+        _cable_bb_ok;
         _cable_strategy_on {fshroud};
         #var cable_fs_on $cable_strat_on;
         #if {$cable_dm_on && "$cable_maintain[dm]" == "1" && !$mob[demoralize]} {
             _cable_fire demoralize;
         } {
-            #if {$cable_bb_on && !$mob[brilliant_blast] && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize])} {
+            #if {$cable_bb_on && $cable_bb_ok && !$mob[brilliant_blast] && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize])} {
                 _cable_fire brilliant blast;
             } {
                 #if {$cable_fs_on && !$mob[flaming_shroud]} {
@@ -96,8 +108,12 @@
         #NOP -- Mud side brief mode, once per login, only if cg is on;
         #if {$cable_cg == 1} {
             cbrief on full;
-            aset melee hide;
         };
+    };
+    #NOP -- Forget the room blast was fired in once you have moved.;
+    #if {$cable_bb_room != 0} {
+        #map get roomvnum cable_rv;
+        #if {"$cable_rv" != "$cable_bb_room"} {#var cable_bb_room 0};
     };
     #if {$incombat} {
         #NOP -- First round of a fight with the opener strategy on: copy the list into the queue, once.;

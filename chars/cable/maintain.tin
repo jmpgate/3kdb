@@ -11,6 +11,27 @@
 #NOP -- Keys are the in-game power abbreviations from common/guilds/psicorps/data.tin.;
 #NOP ======================================================================;
 
+#NOP -- Brilliant blast mode while the strategy is on: single = only when one mob is in the room, always = once per room until you move.;
+#var cable_bbmode single;
+#var cable_bb_room 0;
+#alias {_cable_bb_cycle} {
+    _cable_strategy_on {bblast};
+    #if {!$cable_strat_on} {
+        strategy bblast;
+        #var cable_bbmode single;
+        #showme {<179>bb <129>ON, single<088> (fires only when there is one mob in the room, once per target)};
+    } {
+        #if {"$cable_bbmode" == "single"} {
+            #var cable_bbmode always;
+            #showme {<179>bb <129>ON, always<088> (fires on each target, but only once per room until you move)};
+        } {
+            strategy bblast;
+            #showme {<179>bb <119>OFF!};
+        };
+    };
+    _cable_save;
+};
+
 #alias {_cable_save} {
     #system {mkdir -p chars/cable/private};
     #class cable_state kill;
@@ -18,6 +39,7 @@
     #var xcable_maintain $cable_maintain;
     #var xcable_opener $cable_opener;
     #var xcable_boost_auto $cable_boost_auto;
+    #var xcable_bbmode $cable_bbmode;
     #var xcable_installed $cable_installed;
     #class cable_state close;
     #class cable_state write chars/cable/private/maintain.tin;
@@ -29,6 +51,8 @@
     #if {"$cable_maintain" == "$xcable_maintain"} {#var cable_maintain {}};
     #var cable_opener $xcable_opener;
     #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
+    #var cable_bbmode $xcable_bbmode;
+    #if {"$cable_bbmode" != "single" && "$cable_bbmode" != "always"} {#var cable_bbmode single};
     #var cable_boost_auto $xcable_boost_auto;
     #if {"$cable_boost_auto" == "$xcable_boost_auto"} {#var cable_boost_auto 0};
     #var cable_installed $xcable_installed;
@@ -152,7 +176,7 @@
 #list cable_tp_map add {{{name} {bfuel} {kind} {strategy} {key} {} {strategy} {bfuel} {desc} {body fuel (hit points to psi)}}};
 #list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};
 #list cable_tp_map add {{{name} {fs} {kind} {strategy} {key} {} {strategy} {fshroud} {desc} {flaming shroud once per fight}}};
-#list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per fight, after demoralize}}};
+#list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per target, after demoralize. Cycles off, single (one mob in the room), always (once per room)}}};
 #list cable_tp_map indexate name;
 
 #NOP -- _cable_tp_lookup <name> finds the row for a tp name. Sets cable_tp_found and the table cable_tp_e (name kind key strategy desc).;
@@ -206,6 +230,10 @@
 
 #NOP -- tp.<name>: the old toggles, driven by the table above.;
 #alias {tp.%1} {
+    #if {"%1" == "bb"} {_cable_bb_cycle} {_cable_tp_generic {%1}};
+};
+
+#alias {_cable_tp_generic} {
     _cable_tp_lookup {%1};
     #if {$cable_tp_found} {
         #switch {"$cable_tp_e[kind]"} {
@@ -682,7 +710,7 @@
     _cable_strategy_on {demoralize};
     #if {$cable_strat_on && "$cable_maintain[dm]" == "1"} {_cable_of {dm} {demoralize} {$mob[demoralize]}};
     _cable_strategy_on {bblast};
-    #if {$cable_strat_on} {_cable_of {bb} {brilliant blast} {$mob[brilliant_blast]}};
+    #if {$cable_strat_on} {_cable_of {bb} {brilliant ($cable_bbmode)} {$mob[brilliant_blast]}};
     _cable_strategy_on {fshroud};
     #if {$cable_strat_on} {_cable_of {fs} {flaming shroud} {$mob[flaming_shroud]}};
     #var cable_rh_n 0;

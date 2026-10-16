@@ -2,20 +2,18 @@
 #class {player_gags} {open}
 
 #NOP -- Melee combat spam is controlled on the mud side, not with client gags. cg toggles the game's own brief mode:;
-#NOP -- cbrief on full and aset melee hide when it is on, cbrief off and aset melee when it is off. combat.tin sends the on;
+#NOP -- cbrief on full when it is on, cbrief off when it is off (the cbrief command still lets you turn melee hits back on by hand). combat.tin sends the on;
 #NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone, and cg no longer touches 3kdb gag groups.;
 #var cable_cg 1;
 #alias {cg} {
     #if {$cable_cg == 1} {
         #var cable_cg 0;
         cbrief off;
-        aset melee;
         _cable_cg_gags;
         #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
     } {
         #var cable_cg 1;
         cbrief on full;
-        aset melee hide;
         _cable_cg_gags;
         #showme {<179>cg <129>on<088> (game brief mode on)};
     };

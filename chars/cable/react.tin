@@ -24,7 +24,7 @@
 #event {RECEIVED LINE} {
     #NOP -- psicorps state that the panel and the start of fight powers read;
     #regexp {%1} {^%* melee attacks do %* damage.} {#var cable_dmg_seen 1};
-    #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1};
+    #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1;#map get roomvnum cable_bb_room};
 
     #NOP -- A fight starts with kill, which does not show the mob melee damage type. Look at the mob once per fight so adapt body;
     #NOP -- gets its type from the His melee attacks do X damage line. The bot target is used when set, else the last word of the name.;
