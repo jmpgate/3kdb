@@ -111,6 +111,7 @@
 #unvar gagList
 #list gagList add {{{name} {hpbar} {active} {0} {action} {#NOP} {description} {Generic: Gag HPBar}}};
 #list gagList add {{{name} {combat_generic} {active} {0} {action} {_gag_combat_generic} {description} {Combat: Generic (melee, dodges, blocks, etc.)}}};
+#list gagList add {{{name} {combat_melee} {active} {0} {action} {_gag_combat_melee} {description} {Combat: Your own melee hits and misses}}};
 #list gagList add {{{name} {combat_area} {active} {0} {action} {_gag_combat_area} {description} {Combat: Spammy Mobs}}};
 #list gagList add {{{name} {combat_guild} {active} {0} {action} {_gag_combat_guild} {description} {Combat: Spammy Guild Attacks (Cyborgs, Necros, etc.)}}};
 #list gagList add {{{name} {combat_items} {active} {0} {action} {_gag_combat_items} {description} {Combat: Spammy Items (CMC, Erah Shield, etc.)}}};

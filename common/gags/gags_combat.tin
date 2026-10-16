@@ -41,6 +41,16 @@
         #gag {You press your advantage on your outsmarted foe!};
         #gag {Your tactical advantage ends.};
 
+        #class gags_combat_generic close;
+    } {
+        #class gags_combat_generic kill;
+    };
+};
+
+#NOP -- Your own melee hit and miss lines. Its own group so it can be toggled alone (gag+ combat_melee, gag- combat_melee).;
+#alias _gag_combat_melee {
+    #if $gags[combat_melee] {
+        #class gags_combat_melee open;
         #NOP You hitting the mob;
         #GAG {^Your blow was deflected.$};
         #GAG {^Your strike was ineffective.$};
@@ -72,8 +82,8 @@
         #GAG {^You atomized %%1.$};
         #GAG {^You beat %%1 like a red-headed step child.$};
         #GAG {^You drop-kicked %%1.$};
-        #class gags_combat_generic close;
+        #class gags_combat_melee close;
     } {
-        #class gags_combat_generic kill;
+        #class gags_combat_melee kill;
     };
 };
