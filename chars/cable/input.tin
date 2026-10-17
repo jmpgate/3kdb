@@ -1,0 +1,99 @@
+#NOP -- Sticky input line (personal override, loaded after common/events.tin);
+#NOP -- After Enter the sent command stays in the real input buffer, so Backspace, the arrows,;
+#NOP -- Home/End/Delete and the ctrl keys edit it in place and Enter sends it again.;
+#NOP -- While the line is still untouched it counts as selected: the first printable character;
+#NOP -- typed replaces it. Any edit or cursor key ends the selected state, then typing inserts.;
+#NOP -- Up and Down scroll the history as usual; from the selected line Up skips the line itself.;
+#NOP -- Replaces the HISTORY UPDATE and PROCESSED KEYPRESS events of common/events.tin (same names);
+#NOP -- replace, so this file must be read after it. Safe to read again.;
+#NOP -- sticky_sel: 1 while the restored line is untouched. sticky_line: the line that was sent.;
+#NOP -- sticky_typed: set when a character was inserted by this keypress (skips the generic clear).;
+#NOP -- sticky_esc: 0 plain, 1 after ESC, 2 inside a CSI or SS3 sequence (bytes arrive one by one).;
+#var sticky_sel 0;
+#var sticky_line {};
+#var sticky_typed 0;
+#var sticky_esc 0;
+
+#NOP -- Enter was processed. The raw buffer is read here (the event argument has its backslashes;
+#NOP -- interpreted). The buffer is cleared right after this event, so put the line;
+#NOP -- back on the next loop pass. Skipped if something is already being typed.;
+#event {HISTORY UPDATE} {
+    #cursor get {sticky_line};
+    #delay 0 {_sticky_restore}
+};
+
+#alias {_sticky_restore} {
+    #cursor get {sticky_cur};
+    #if {"$sticky_cur" == "" && "$sticky_line" != ""} {
+        #cursor set {$sticky_line};
+        #cursor end;
+        #var sticky_sel 1
+    }
+};
+
+#NOP -- A printable character was inserted into the buffer (UTF-8 aware, arrives once per character).;
+#NOP -- If the line was still selected, the character replaces it.;
+#event {RECEIVED INPUT CHARACTER} {
+    #var sticky_typed 1;
+    #if {$sticky_sel} {
+        #var sticky_sel 0;
+        #cursor clear;
+        #NOP -- a lone backslash would escape the closing brace, so it is passed as an escaped pair;
+        #if {%1 == 92} {#cursor set {\\}} {#cursor set {%0}};
+        #cursor end
+    }
+};
+
+#NOP -- Every other key (cursor, edit, ctrl, escape sequence) ends the selected state.;
+#NOP -- Enter does not, the restored line is selected again after it is sent.;
+#event {PROCESSED KEYPRESS} {
+    #if {$sticky_typed} {
+        #var sticky_typed 0
+    };
+    #elseif {$sticky_esc == 1} {
+        #if {%1 == 91 || %1 == 79} {#var sticky_esc 2} {#var sticky_esc 0; #var sticky_sel 0}
+    };
+    #elseif {$sticky_esc == 2} {
+        #if {%1 >= 64 && %1 <= 126 || %1 < 32 || %1 > 126} {#var sticky_esc 0; #var sticky_sel 0}
+    };
+    #elseif {%1 == 27} {
+        #var sticky_esc 1
+    };
+    #elseif {%1 != 10 && %1 != 13} {
+        #var sticky_sel 0
+    }
+};
+
+#NOP -- The arrow macros run on the last byte of the sequence, before the generic clear above.;
+#macro {\e[A} {_sticky_up};
+#macro {\eOA} {_sticky_up};
+#macro {\e[B} {_sticky_down};
+#macro {\eOB} {_sticky_down};
+
+#alias {_sticky_up} {
+    #if {$sticky_sel} {
+        #var sticky_sel 0;
+        #cursor clear;
+        #cursor {history prev};
+        #loop 1 50 sticky_i {
+            #cursor get {sticky_cur};
+            #if {"$sticky_cur" == "$sticky_line"} {#cursor {history prev}} {#break}
+        };
+        #NOP -- nothing older than the sent line: leave it as it was;
+        #cursor get {sticky_cur};
+        #if {"$sticky_cur" == ""} {#cursor set {$sticky_line}; #cursor end}
+    };
+    #else {
+        #cursor up
+    }
+};
+
+#alias {_sticky_down} {
+    #if {$sticky_sel} {
+        #var sticky_sel 0;
+        #cursor clear
+    };
+    #else {
+        #cursor down
+    }
+};

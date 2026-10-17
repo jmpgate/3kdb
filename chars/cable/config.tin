@@ -30,3 +30,7 @@
 #read chars/cable/maintain.tin;
 #read chars/cable/combat.tin;
 #read chars/cable/react.tin;
+
+#NOP -- Sticky input line: the sent command stays in the input buffer (replaces the ghost line in common/events.tin);
+#NOP -- Must be read after common/events.tin, which is true for this file;
+#read chars/cable/input.tin;
