@@ -3,6 +3,35 @@
 
 #NOP -- Walking routes from the old ~/3k/.tt project that are not on the 3kdb map.;
 #NOP -- Kept next to 3kdb's go/speedruns (which use room numbers), not instead of them.;
+#NOP -- go <name>: 3kdb speedrun name first, then a room vnum, then the old roomnote lookup (prefix match, like the old mapper.tin).;
+#NOP -- Replaces 3kdb go from modules/map/maphelper.tin, same speedrun behaviour, plus the roomnote fallback.;
+#alias {go} {
+    #if {$bloodarc_active} {
+        #echo {<cfb>   BLOODARC IS ACTIVE!    <088>};
+        #var bloodarc_active 0;
+    } {
+        #if {$bot[active] && !$bot[paused]} {#echo {Bot Paused!};.pause};
+        #map get roomvnum go_back;
+        #var roomfound 0;
+        #loop 1 &speedruns_name[] tmpItem {
+            #if {"%1" == "$speedruns_name[$tmpItem]"} {
+                #var roomfound 1;
+                #if {"$toggles[go_echo]" != "0"} {#echo {Found room %1 - here we go!}};
+                #map run $speedruns_vnum[$tmpItem];
+            };
+        };
+        #if {!$roomfound} {
+            #map list {roomnote} {%0%*} {variable} {cable_go_notes};
+            #if {&cable_go_notes[] > 0} {
+                #var roomfound 1;
+                #if {"$toggles[go_echo]" != "0"} {#echo {Found room note %0 - here we go!}};
+                #map run {{roomnote} {%0%*}};
+            };
+        };
+        #if {!$roomfound} {#echo {Unable to find %1 (no speedrun, no room note)}};
+    };
+};
+
 #NOP -- .sN walks to shop N, sN. walks back out.;
 
 #NOP -- shop 0: Barker's Bargain Basement! | Location: Chaos, Darkmoore;

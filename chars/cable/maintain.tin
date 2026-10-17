@@ -175,6 +175,7 @@
 #list cable_tp_map add {{{name} {rpain} {kind} {strategy} {key} {} {strategy} {rpain} {desc} {recall pain}}};
 #list cable_tp_map add {{{name} {ragony} {kind} {strategy} {key} {} {strategy} {ragony} {desc} {recall agony}}};
 #list cable_tp_map add {{{name} {rtorm} {kind} {strategy} {key} {} {strategy} {rtorment} {desc} {recall torment}}};
+#list cable_tp_map add {{{name} {stun} {kind} {strategy} {key} {} {strategy} {stun} {desc} {greater concussion (gc) at the start of a fight and every 15 rounds}}};
 #list cable_tp_map add {{{name} {rose} {kind} {strategy} {key} {} {strategy} {rose} {desc} {rose quartz heal (hh), rosemode hp, sp, either or always}}};
 #list cable_tp_map add {{{name} {convert} {kind} {strategy} {key} {} {strategy} {convert} {desc} {convert spell points to psi}}};
 #list cable_tp_map add {{{name} {bfuel} {kind} {strategy} {key} {} {strategy} {bfuel} {desc} {body fuel (hit points to psi)}}};

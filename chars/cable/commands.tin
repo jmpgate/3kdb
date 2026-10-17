@@ -63,14 +63,26 @@
 #NOP -- Misc;
 #alias bol {#ac {You demoralize} {drop corpse;tap bol 2;touch raven rune;touch owl rune;stun;(energy well};#ac {Perform tap at} [bb};
 
-#NOP -- Stun loop with greater concussion. stun starts it (cast now, then every 31 seconds), soff stops it.;
-#NOP -- Ported from the old stun bot. 3kdb also has the gc implant (addp gc) which uses it every 15 rounds, this is the manual version.;
+#NOP -- stun turns the stun strategy on (see _cable_stun in combat.tin: [gc at the start of a fight, again every 15 rounds), soff turns it off and stops the old loop.;
+#NOP -- stunloop is the old ticker version (cast now, then every 31 seconds, also recasts when the mob shakes it off). tp.stun and strategy stun switch the same strategy.;
+#NOP -- 3kdb also has the gc implant (addp gc) which uses it every 15 rounds.;
 #var restun 1;
+#var cable_stunloop 0;
 #alias {stun} {
+    _cable_strategy_set {stun} 1;
+    #showme {<179>stun <129>ON<088>, [gc at the start of a fight and every 15 rounds};
+};
+#alias {stunloop} {
     [gc;
+    #var cable_stunloop 1;
     #ticker {dostun} {[gc} {31};
 };
-#alias {soff} {#unticker {dostun}};
+#alias {soff} {
+    _cable_strategy_set {stun} 0;
+    #unticker {dostun};
+    #var cable_stunloop 0;
+    #showme {<179>stun <119>OFF!};
+};
 #NOP -- The stun triggers (stunned, shakes off the blow, need a target) are in react.tin.;
 
 #NOP -- Eternal quicken on a timer. quick starts it, qoff stops it. The old qoff used #undelay on a ticker, which never stopped it.;

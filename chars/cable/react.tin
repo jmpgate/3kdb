@@ -146,15 +146,18 @@
 
     #NOP -- Stun loop with greater concussion, see stun and soff in commands.tin;
     #regexp {%1} {is stunned by the force of the blow.} {#var restun 1};
+    #NOP -- The recast on shakes off is only for the old stunloop ticker (cable_stunloop 1);
     #regexp {%1} {shakes off the blow.} {
-        #if {$restun >= 3} {
-            #var restun 1;
-        } {
-            [gc;
-            #math restun {$restun + 1};
+        #if {$cable_stunloop == 1} {
+            #if {$restun >= 3} {
+                #var restun 1;
+            } {
+                [gc;
+                #math restun {$restun + 1};
+            };
         };
     };
-    #regexp {%1} {You need a target for this ability.} {soff};
+    #regexp {%1} {You need a target for this ability.} {#unticker {dostun};#var cable_stunloop 0};
 };
 
 #class {cable_react} {close}

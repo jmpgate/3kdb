@@ -26,6 +26,11 @@
         #list strategyList add {{{guild} {all} {name} {rose} {active} {0} {description} {Cable: rose quartz heal (hh) when it can be used in full, see rosemode}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {stun} cable_sti;
+    #if {!$cable_sti} {
+        #list strategyList add {{{guild} {all} {name} {stun} {active} {0} {description} {Cable: greater concussion at the start of a fight, again every 15 rounds}}};
+        #list strategyList indexate name;
+    };
     #list strategyList find {runes} cable_rni;
     #if {!$cable_rni} {
         #list strategyList add {{{guild} {all} {name} {runes} {active} {0} {description} {Cable: touch the rolm runes listed for this area (bot_runes) when they are ready}}};
@@ -101,6 +106,21 @@
                 #var cable_rose_last $cable_now;
                 #var action_round $mip[round];
             };
+        };
+    };
+};
+
+#NOP -- Stun strategy: [gc (greater concussion) in the first free round of a fight, then again once 15 rounds have passed since the last cast.;
+#NOP -- cable_stun_last is the game round of the last cast, 0 means not yet this fight (cleared out of combat in _cable_beat).;
+#var cable_stun_last 0;
+#alias {_cable_stun} {
+    _cable_strategy_on {stun};
+    #if {$cable_strat_on && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
+        #math cable_stun_age {$mip[round] - $cable_stun_last};
+        #if {$cable_stun_last == 0 || $cable_stun_age >= 15} {
+            [gc;
+            #var cable_stun_last $mip[round];
+            #var action_round $mip[round];
         };
     };
 };
@@ -201,6 +221,7 @@
         };
         #NOP -- The once per fight powers go first in the opening rounds;
         _cable_first_powers;
+        _cable_stun;
         _cable_start_powers;
         _cable_rose;
         _cable_runes;
@@ -214,6 +235,7 @@
     } {
         #var cable_opener_fired 0;
         #unvar cable_rune_done;
+        #var cable_stun_last 0;
         #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
     };
