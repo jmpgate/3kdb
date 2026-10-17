@@ -1,54 +1,27 @@
 #class guild_hpbar kill;
 #class guild_hpbar open;
 
-#NOP -- Psicorps hpbar with all options below;
+#NOP -- Psicorps game hp bar, as the game sends it now:;
+#NOP --   HP: 88831/89565  SP: 2800/13082  PE: 1861/4674/0  ST: 2366/3340 T:11%;
+#NOP -- The third PE number is the energy charge, T is the target's health percent.;
+#NOP -- (The %s gaps count as numbered captures, so PE current/max/charge are %7 %8 %9 and the tail is %14.);
+#NOP -- Current and max hp, sp, pe and st come from MIP (modules/mip/stats.tin), which stays the source for them,;
+#NOP -- so this action only keeps what MIP does not carry: the energy charge (my[gp1][ec]) and the target health from T;
+#NOP -- (enemy[hp], only when it differs from MIP's own value). Powers come from the MIP g-line (_hpbar_handle_powers).;
+#NOP -- The game sends this bar by default, so setup_3kdb_hpbar no longer changes any pset setting.;
 #alias setup_3kdb_hpbar {
-    #send {pset custom_hp HP: &$HP$&/&$MHP$& SP: &$SP$&/&$MSP$& PE: &$PE$&/&$MPE$& ST: &$ST$&/&$MST$& EC: &$EC$& AAT: &$AAT$& Gold: &$AU$& &$NL$&POW: &$AS$&};
-    #send {pset active_brief 0};
+    #echo {<cfc>Psicorps: the game hp bar is used as it is, nothing to set up.<088>};
 };
 
-#action {^HP: %d/%d SP: %d/%d PE: %d/%d ST: %d/%d EC: %d AAT: %* Gold: %d} {
+#action {^HP: %d/%d%sSP: %d/%d%sPE: %d/%d/%d%sST: %d/%d%s%*} {
     #if $gags[hpbar] {
         #line gag;
     };
-    #VAR {my[hp][current]} {%1};
-    #VAR {my[hp][max]} {%2};
-    #math my[hp][percent] {1.00 * $my[hp][current] / $my[hp][max]};
-    
-    #VAR {my[sp][current]} {%3};
-    #VAR {my[sp][max]} {%4};
-    #math my[sp][percent] {1.00 * $my[sp][current] / $my[sp][max]};
-    
-    #VAR {my[gp1][current]} {%5};
-    #VAR {my[gp1][max]} {%6};
-    #math my[gp1][percent] {1.00 * $my[gp1][current] / $my[gp1][max]};
-    
-    #VAR {my[gp2][current]} {%7};
-    #VAR {my[gp2][max]} {%8};
-    #math my[gp2][percent] {1.00 * $my[gp2][current] / $my[gp2][max]};
-
-    #var my[aa] %10;
-
-    #line oneshot #action {^POW: $} {
-        #if $gags[hpbar] {#line gag;};
-        #NOP -- If you just see a POW, there are no powers online;
-        #var powers_string <ebc>NONE<088>;
-        #var my[powers] {}; 
-    };
-    
-    #line oneshot #action {^POW: [[ %* ]]$} {
-        #NOP -- Unaction the last power check _use_power in heartbeat.tin so we're only notified on a new round;
-        #unaction {{You must wait %d round%w before you can use this power again.|You may only use one power per round.}};
-        #if $gags[hpbar] {
-            #line gag;
-        };
-        #if {"%%1" == ""} {
-            #NOP -- If you just see a POW, there are no powers online;
-            #var powers_string <ebc>NONE<088>;
-            #var my[powers] {};
-        } {
-            #var powers %%1;
-            _hpbar_handle_powers {$powers};
+    #var my[gp1][ec] %9;
+    #regexp {%14} {T:%d%%} {
+        #if {&1 != $enemy[hp]} {
+            #math enemy[hp_change] {$enemy[hp] - &1};
+            #var enemy[hp] &1;
         };
     };
 } {2};
