@@ -132,3 +132,22 @@
 };
 
 #class {player_commands} {close}
+
+#NOP -- runestat shows the rolm rune flags (1 ready, 0 cooling, ? not seen yet), charges, measured cooldowns in seconds, and this area's list.;
+#alias {runestat} {
+    #var cable_rs_line {<179>runes<088>};
+    #foreach {owl;raven;gremlin;cairn;orrery;aegis} cable_rs_n {
+        #if {&rolm[$cable_rs_n]} {
+            #if {$rolm[$cable_rs_n]} {#cat cable_rs_line { <129>$cable_rs_n<088>}} {#cat cable_rs_line { <119>$cable_rs_n<088>}};
+        } {
+            #cat cable_rs_line { <099>$cable_rs_n?<088>};
+        };
+    };
+    #showme {$cable_rs_line  charges: $rolm[charges]};
+    #if {&cable_rune_cd[] > 0} {
+        #foreach {*cable_rune_cd[]} cable_rs_k {#showme {measured cooldown $cable_rs_k: $cable_rune_cd[$cable_rs_k] seconds}};
+    };
+    #var cable_rs_list {};
+    #loop 1 &bot_runes[] cable_rs_i {#cat cable_rs_list { $bot_runes[$cable_rs_i]}};
+    #showme {area list ($bot_runes_area):$cable_rs_list};
+};

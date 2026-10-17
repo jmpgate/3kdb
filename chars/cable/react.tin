@@ -45,15 +45,30 @@
 
     #regexp {%1} {Your pump has run out of adrenaline and shuts down.} {#showme {<faa>!!! ADRENALINE PUMP IS EMPTY, refill it in the guild (refill_apump or by hand) !!!<088>}};
 
-    #NOP -- Bot area reactions. area is set by each bot file. The chain after demoralize is the old Celestial Zodiacs one;
-    #regexp {%1} {^You demoralize} {
-        #if {"$area" == "Celestial Zodiacs"} {
-            consume orb;drop corpse;consider lost soul;touch gremlin rune;touch raven rune;touch orrery rune;touch owl rune;(shred;
-        };
-        #if {$cable_sz == 1} {
-            consider bol 2;[gc;(energy well;touch raven rune;touch owl rune;drop corpse;
+    #NOP -- Orrery and aegis runes have no 3kdb tracker. Same rolm flags: 0 on touch, 1 when the glows brightly line comes or rolm resets.;
+    #NOP -- The time between the two is kept in cable_rune_cd so runestat can show the real cooldown.;
+    #regexp {%1} {^You touch the %* rune on the artifact and hear a soft} {
+        #format cable_rn_name {%l} {&1};
+        #if {"$cable_rn_name" == "orrery" || "$cable_rn_name" == "aegis"} {
+            #var rolm[$cable_rn_name] 0;
+            #format cable_rune_t[$cable_rn_name] {%T};
         };
     };
+    #regexp {%1} {^Upon the %* the %* glows brightly again} {
+        #var cable_rn_word {&2};
+        #foreach {orrery;aegis} cable_rn_name {
+            #regexp {$cable_rn_word} {$cable_rn_name} {
+                #var rolm[$cable_rn_name] 1;
+                #if {&cable_rune_t[$cable_rn_name]} {
+                    #format cable_rn_now {%T};
+                    #math cable_rune_cd[$cable_rn_name] {$cable_rn_now - $cable_rune_t[$cable_rn_name]};
+                };
+            };
+        };
+    };
+    #regexp {%1} {^Divine energy dances up and down the artifact} {#var rolm[orrery] 1;#var rolm[aegis] 1};
+
+    #NOP -- Bot area reactions. area is set by each bot file. Rune lists per area are in the bot files (bot[runes]), see _cable_runes in combat.tin;
     #regexp {%1} {^Check what} {
         #if {"$area" == "Celestial Zodiacs" || "$area" == "Section Z" || $cable_sz == 1} {[bb};
     };

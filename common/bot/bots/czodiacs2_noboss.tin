@@ -11,6 +11,10 @@
 #NOP -- mobs are evil, set rolm to angel;
 touch angel rune;
 
+#NOP -- cable: runes to touch when ready during fights (strategy runes), in this order;
+#list bot_runes create {gremlin;raven;orrery;owl};
+#var bot_runes_area {Celestial Zodiacs};
+
 #var bot_message_1 '---- Celestial Zodiacs - No Zephyrak  ----';
 #showme $bot_message_1;
 

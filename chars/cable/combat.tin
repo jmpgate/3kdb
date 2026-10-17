@@ -26,6 +26,11 @@
         #list strategyList add {{{guild} {all} {name} {rose} {active} {0} {description} {Cable: rose quartz heal (hh) when it can be used in full, see rosemode}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {runes} cable_rni;
+    #if {!$cable_rni} {
+        #list strategyList add {{{guild} {all} {name} {runes} {active} {0} {description} {Cable: touch the rolm runes listed for this area (bot_runes) when they are ready}}};
+        #list strategyList indexate name;
+    };
     #list strategyList find {bblast} cable_bbi;
     #if {!$cable_bbi} {
         #list strategyList add {{{guild} {psicorps} {name} {bblast} {active} {0} {description} {Psicorps: Brilliant Blast once per fight, after demoralize}}};
@@ -100,6 +105,44 @@
     };
 };
 
+#NOP -- Area rune list. Bot files set the list bot_runes (rune names) and bot_runes_area (the area name), see czodiacs*.tin.;
+#NOP -- The list is ignored when bot_runes_area is not the current area, so a list from an earlier bot cannot leak into the next one.;
+#NOP -- owl, raven, gremlin and cairn use 3kdb rolm flags (ready flag, raven and gremlin also need over 50 charges). A flag not seen yet counts as ready.;
+#NOP -- orrery and aegis use the same rolm flags, kept by react.tin (set on touch, set again by the glows brightly message). runestat shows them.;
+#NOP -- Any other rune (angel, demon, dove...) is not tracked, so it is touched once per fight. One touch per round.;
+#alias {_cable_rune_try} {
+    #var cable_rune_go 0;
+    #if {"%1" == "owl" || "%1" == "cairn" || "%1" == "orrery" || "%1" == "aegis" || "%1" == "raven" || "%1" == "gremlin"} {
+        #NOP -- a flag not seen yet counts as ready;
+        #if {&rolm[%1]} {
+            #if {$rolm[%1]} {#var cable_rune_go 1};
+        } {
+            #var cable_rune_go 1;
+        };
+        #if {$cable_rune_go && ("%1" == "raven" || "%1" == "gremlin") && &rolm[charges]} {
+            #if {$rolm[charges] <= 50} {#var cable_rune_go 0};
+        };
+    } {
+        #if {!&cable_rune_done[%1]} {
+            #var cable_rune_done[%1] 1;
+            #var cable_rune_go 1;
+        };
+    };
+    #if {$cable_rune_go} {
+        touch %1 rune;
+        #var action_round $mip[round];
+    };
+};
+
+#alias {_cable_runes} {
+    _cable_strategy_on {runes};
+    #if {$cable_strat_on && &bot_runes[] > 0 && "$bot_runes_area" == "$area" && $mip[round] > 0 && !$my[dead]} {
+        #loop 1 &bot_runes[] cable_ri {
+            #if {$action_round < $mip[round]} {_cable_rune_try {$bot_runes[$cable_ri]}};
+        };
+    };
+};
+
 #alias {_cable_start_powers} {
     #if {$mip[round] > 0 && $mip[round] <= 6 && $action_round < $mip[round] && !$my[dead]} {
         _cable_strategy_on {demoralize};
@@ -160,6 +203,7 @@
         _cable_first_powers;
         _cable_start_powers;
         _cable_rose;
+        _cable_runes;
         #NOP -- One command a round. Setting action_round stops the heartbeat casting a power in the same round.;
         #if {&cable_cmdq[] > 0 && $mip[round] > 0 && $action_round < $mip[round]} {
             #var cable_cmd_cur {$cable_cmdq[1]};
@@ -169,6 +213,7 @@
         };
     } {
         #var cable_opener_fired 0;
+        #unvar cable_rune_done;
         #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
     };
