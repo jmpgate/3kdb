@@ -34,3 +34,6 @@
 #NOP -- Sticky input line: the sent command stays in the input buffer (replaces the ghost line in common/events.tin);
 #NOP -- Must be read after common/events.tin, which is true for this file;
 #read chars/cable/input.tin;
+
+#NOP -- Item collector (autocollect toggles it) on at startup;
+#var collector[items] 1;
