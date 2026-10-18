@@ -63,7 +63,8 @@
 };
 
 #alias mobAttackTrack {
-    #if $gags[combat_generic] {#line gag};
+    #NOP -- Incoming melee hits are no longer gagged here, the game cbrief handles them. Other mob attacks still follow combat_generic.;
+    #if {"%1" != "melee" && $gags[combat_generic]} {#line gag};
     #local mobAttackType %1;
     #local mobAttackDmgType %2;
     #if {$defense[mob_attempts][$mobAttackType] > 0} {
