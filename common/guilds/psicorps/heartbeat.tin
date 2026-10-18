@@ -369,7 +369,8 @@
 							#if {$my[gp2][current] >= $power[stam] && $stam_maint} {
 							#if {$_DEBUG_HB} {#echo {[debug_heartbeat] <069>==> Using %0<900>}};
 							#var hbp 1;
-							%0;
+							#NOP -- Astral construct 6 is cast through the mud side nickname acd (set with the ac alias, unset means a random damage type);
+							#if {"%0" == "astral construct 6"} {astral construct 6 acd} {%0};
 							
 							#NOP -- last_psi_power is manually set in the hpbar file since there is a lag between the;
 							#NOP -- power being used and the mud including it on the hpbar/MIP;
