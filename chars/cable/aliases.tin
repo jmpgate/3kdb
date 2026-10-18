@@ -219,10 +219,22 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
         #showme {<179>go via house <129>on<088>};
     };
 };
+#NOP -- The house costs two steps (home, then the portal). It is used only when walking is longer than cable_go_house_max steps.;
+#var cable_go_house_max 2;
 #alias {_cable_go} {
     #local cgh_target {%1};
     #map get roomvnum cgh_here;
+    #var cgh_use 0;
     #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$my[home_id]" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
+        #NOP -- Walking length to the target, 0 when there is no known path.;
+        #path destroy;
+        #map find {$cgh_target};
+        #path get length cgh_len;
+        #if {$cgh_len == 0 || $cgh_len > $cable_go_house_max} {#var cgh_use 1};
+        #showme {<179>go<088> walk $cgh_len steps, house route: $cgh_use};
+        #path destroy
+    };
+    #if {$cgh_use == 1} {
         #var cgh_dest {$cgh_target};
         .goHome;
         #delay 0.2 {#map run $cgh_dest}
