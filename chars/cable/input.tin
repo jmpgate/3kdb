@@ -13,6 +13,8 @@
 #var sticky_line {};
 #var sticky_typed 0;
 #var sticky_esc 0;
+#NOP -- sticky_walk: 1 while Up has put a history entry in the line, so Down keeps walking the history instead of clearing.;
+#var sticky_walk 0;
 
 #NOP -- Enter was processed. The raw buffer is read here (the event argument has its backslashes;
 #NOP -- interpreted). The buffer is cleared right after this event, so put the line;
@@ -35,6 +37,7 @@
 #NOP -- If the line was still selected, the character replaces it.;
 #event {RECEIVED INPUT CHARACTER} {
     #var sticky_typed 1;
+    #var sticky_walk 0;
     #if {$sticky_sel} {
         #var sticky_sel 0;
         #cursor clear;
@@ -56,13 +59,18 @@
         #if {%1 == 91 || %1 == 79} {#var sticky_esc 2} {#var sticky_esc 0; #var sticky_sel 0}
     };
     #elseif {$sticky_esc == 2} {
-        #if {%1 >= 64 && %1 <= 126 || %1 < 32 || %1 > 126} {#var sticky_esc 0; #var sticky_sel 0}
+        #if {%1 >= 64 && %1 <= 126 || %1 < 32 || %1 > 126} {
+            #var sticky_esc 0;
+            #var sticky_sel 0;
+            #if {%1 != 65 && %1 != 66} {#var sticky_walk 0}
+        }
     };
     #elseif {%1 == 27} {
         #var sticky_esc 1
     };
     #elseif {%1 != 10 && %1 != 13} {
-        #var sticky_sel 0
+        #var sticky_sel 0;
+        #var sticky_walk 0
     }
 };
 
@@ -73,6 +81,7 @@
 #macro {\eOB} {_sticky_down};
 
 #alias {_sticky_up} {
+    #var sticky_walk 1;
     #if {$sticky_sel} {
         #var sticky_sel 0;
         #cursor clear;
@@ -90,12 +99,14 @@
     }
 };
 
+#NOP -- Down clears the line, unless Up has put a history entry in it and you are walking back down.;
 #alias {_sticky_down} {
-    #if {$sticky_sel} {
-        #var sticky_sel 0;
-        #cursor clear
+    #if {$sticky_walk && !$sticky_sel} {
+        #cursor down
     };
     #else {
-        #cursor down
+        #var sticky_sel 0;
+        #var sticky_walk 0;
+        #cursor clear
     }
 };
