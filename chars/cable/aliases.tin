@@ -210,6 +210,15 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 #var cable_house_hub[7] 1;
 #var cable_house_hub[67] 1;
 #var cable_house_hub[113] 1;
+#NOP -- Two way house portals: the house has a mapped portal to each hub, but the way back (the home command, which works from anywhere) is only mapped from room 85.;
+#NOP -- This adds a home exit to every hub, only in the loaded map (nothing is saved). It is safe to run again, a map reload removes the exits and the next go adds them back.;
+#alias {_cable_house_links} {
+    #if {"$my[home_id]" != ""} {
+        #foreach {6673;24;148;17;17537;71;2;107;85;7;67;113} cgh_hub {
+            #map at $cgh_hub {#map dig {home $my[home_id]} {54604}}
+        }
+    }
+};
 #alias {gohouse} {
     #if {$cable_go_house == 1} {
         #var cable_go_house 0;
@@ -223,6 +232,7 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 #var cable_go_house_max 2;
 #alias {_cable_go} {
     #local cgh_target {%1};
+    _cable_house_links;
     #map get roomvnum cgh_here;
     #var cgh_use 0;
     #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$my[home_id]" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
