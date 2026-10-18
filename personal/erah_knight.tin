@@ -49,12 +49,10 @@
 
   #NOP find current starting index;
   #loop {1} {$list_size} {index} {
-    #showme $index;
 
     #if { $knight_solution[$index][x] == %1 &&
          $knight_solution[$index][y] == %2
         } {
-          #showme match! index: $index;
           #break;
         };
   };
@@ -63,11 +61,9 @@
   #local next_move;
   #loop {0} {$list_size-2} {offset} {
     #math {next_move} {($index + $offset) % $list_size + 1 };
-    #SHOWME NEXT MOVE INDEX: $next_move;
     #NOP skip the case when next_move is 0, arrays are not 0-indexed;
-    #if {$next_move == 0} {#showme !!!!!         !!!!  continuing!!;#continue};
+    #if {$next_move == 0} {#continue};
 
-    #showme next_move: $knight_solution[$next_move][x] $knight_solution[$next_move][y];
     #send {ride $knight_solution[$next_move][x] $knight_solution[$next_move][y]};
   };
 }
@@ -155,12 +151,10 @@
 
   #NOP find current starting index;
   #loop {1} {$list_size} {index} {
-    #showme $index;
 
     #if { $knight_solution2[$index][x] == %1 &&
          $knight_solution2[$index][y] == %2
         } {
-          #showme match! index: $index;
           #break;
         };
   };
@@ -169,11 +163,9 @@
   #local next_move;
   #loop {0} {$list_size-2} {offset} {
     #math {next_move} {($index + $offset) % $list_size + 1 };
-    #SHOWME NEXT MOVE INDEX: $next_move;
     #NOP skip the case when next_move is 0, arrays are not 0-indexed;
-    #if {$next_move == 0} {#showme !!!!!         !!!!  continuing!!;#continue};
+    #if {$next_move == 0} {#continue};
 
-    #showme next_move: $knight_solution2[$next_move][x] $knight_solution2[$next_move][y];
     #send {ride $knight_solution2[$next_move][x] $knight_solution2[$next_move][y]};
   };
 }
