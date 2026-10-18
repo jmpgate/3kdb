@@ -40,7 +40,9 @@
         #cursor clear;
         #NOP -- a lone backslash would escape the closing brace, so it is passed as an escaped pair;
         #if {%1 == 92} {#cursor set {\\}} {#cursor set {%0}};
-        #cursor end
+        #cursor end;
+        #NOP -- tt++ prints the typed char itself right after this event (second copy on screen), so repaint after it;
+        #delay 0 {#cursor redraw input}
     }
 };
 
