@@ -22,6 +22,8 @@
 #NOP -- One RECEIVED LINE event. Its first argument (percent one) is the plain text without colour codes, and tt++ escapes braces and;
 #NOP -- semicolons in it, so lines with an unmatched brace cannot cause GET BRACED ARGUMENT errors. Do not use percent zero, it is raw.;
 #event {RECEIVED LINE} {
+    #NOP -- CMC module (cmc.tin) sees every line first. Guarded, so nothing is sent while cmc.tin is not loaded.;
+    #if {&{cmc_loaded}} {#var cmc_ln {%1};_cmc_line};
     #NOP -- psicorps state that the panel and the start of fight powers read;
     #regexp {%1} {^%* melee attacks do %* damage.} {#var cable_dmg_seen 1};
     #regexp {%1} {^You agitate the molecules in the air into a blast of brilliant light} {#var mob[brilliant_blast] 1;#map get roomvnum cable_bb_room};

@@ -1,0 +1,743 @@
+#NOP ======================================================================;
+#NOP -- CMC-660 counting, cooldowns, rotation and heal harvest (chars/cable/cmc.tin, read from config.tin).;
+#NOP --;
+#NOP -- What the suit does: when a LETHAL blow would kill the wearer, the worn CMC kicks with two lines,;
+#NOP -- The CMC-660 life-support system detects critical health condition / and pumps endorphins and adrenaline,;
+#NOP -- and HP jumps to about 500 percent. Then that suit needs 30 minutes (cmc_cd 1800 seconds) before it kicks again.;
+#NOP -- Cooldowns are kept for this session only (epoch seconds, never #delay). At login every suit counts as ready.;
+#NOP --;
+#NOP -- Commands:;
+#NOP --   cmc        status table: every suit with position, tier, day, worn mark, ready or minutes left, harvest state.;
+#NOP --   cmcscan    sends keep all cmc and rebuilds the suit list, then prints the table.;
+#NOP --   cmcgo      arm the harvest (or disarm when it is armed). Never automatic.;
+#NOP --   cmcoff     disarm now and switch every heal back on.;
+#NOP --   cmcsafe    switch every heal back on, always safe to type, also when nothing is armed.;
+#NOP --;
+#NOP -- Rotation: on a kick the worn suit gets a cooldown stamp. With ONE suit nothing else happens (no remove, no wear).;
+#NOP -- With more suits the ready suit with the highest day is put on: remove cmc660, wait for the game, keep all cmc,;
+#NOP -- wear cmc N (N from the fresh list), wait for the game, then wear greaves (list cmc_rewear), then keep all cmc again.;
+#NOP -- Every step waits for the game reply and times out after cmc_step_to seconds. Failure texts abort, rescan and report.;
+#NOP --;
+#NOP -- HARVEST. It never lowers HP. It only switches heals off while a READY CMC is worn, so a natural lethal blow can make;
+#NOP -- it kick. cmcgo arms only when a scan less than cmc_fresh seconds old (10 minutes) shows a worn suit that is ready.;
+#NOP -- While armed the list is rescanned every cmc_refresh seconds. Heals come back automatically on: the kick, a swap,;
+#NOP -- the worn suit changing or coming off, the worn suit not ready or not known, a stale or failed scan, cmcoff, cmcsafe,;
+#NOP -- and a disconnect (client side at once, game side at the next login).;
+#NOP --;
+#NOP -- Switched OFF while armed (cable only block at the end of this file, _cmc_heals_off and _cmc_heals_on):;
+#NOP --   game reflexes panic off and triage off             back with pan (triage at 90 percent and panic at 60 percent);
+#NOP --   blood plate taken off with remove plate            back with wear blood plate;
+#NOP --   bpheal set to 0 and selfheal to 0                  back to the saved bpheal value and selfheal 1;
+#NOP --   strategies rose, body_adj, bfuel, epowers, bplate  only the ones that were on, and only those come back on;
+#NOP -- body_adj covers every body adjustment cast (lba, ba, gba and chain), rose covers hh. convert is not touched,;
+#NOP -- it turns SP into psi and never heals HP.;
+#NOP --;
+#NOP -- IMPORTANT: panic and triage are kept by the GAME. If tt++ dies while armed they stay off in the game. Type pan or;
+#NOP -- cmcsafe. The module also writes chars/USER/private/cmc_state.tin while armed and restores at the next start.;
+#NOP --;
+#NOP -- tt++ notes: lines arrive through the RECEIVED LINE handler in react.tin, which calls _cmc_line with the text in cmc_ln.;
+#NOP -- Do not add a second RECEIVED LINE event here, the same event name would replace the one in react.tin.;
+#NOP ======================================================================;
+
+#class {cmc_mod} {kill};
+#class {cmc_mod} {open};
+
+#NOP -- Clock. cmc_skew is 0 in the game, the offline tests move time with it.;
+#alias {_cmc_now} {
+    #format cmc_now {%T};
+    #math cmc_now {$cmc_now + $cmc_skew};
+};
+
+#NOP -- Minutes left on a stamp, rounded up, in cmc_left.;
+#alias {_cmc_left} {
+    #math cmc_left {($cmc_cd - ($cmc_now - %1) + 59) / 60};
+    #if {$cmc_left < 0} {#var cmc_left 0};
+};
+
+#NOP -- Is a strategy on (cmc_strat_on 1 or 0) and set one to a state. Works for any guild that uses 3kdb strategies.;
+#alias {_cmc_strat_on} {
+    #var cmc_strat_on 0;
+    #foreach $strategyActive[%*] cmc_si {
+        #if {"$cmc_si[name]" == "%1"} {#var cmc_strat_on 1};
+    };
+};
+#alias {_cmc_strat_set} {
+    _cmc_strat_on {%1};
+    #if {$cmc_strat_on != %2} {strategy %1};
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Line handler, called from the RECEIVED LINE event in react.tin with the plain line in cmc_ln.;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_line} {
+    #var cmc_hit 0;
+    #if {$cmc_scanning} {
+        #regexp {$cmc_ln} {^You keep %*CMC-660 Heavy Combat Suit %*} {#var cmc_hit 1;#var cmc_rest {&2};_cmc_scan_add};
+        #if {!$cmc_hit} {
+            #format cmc_len {%L} {$cmc_ln};
+            #if {$cmc_len > 0} {_cmc_scan_done};
+        };
+    };
+    #if {!$cmc_hit} {
+        #if {"$cmc_sw" != "idle"} {
+            #regexp {$cmc_ln} {^You remove your %*.} {#if {"&1" != "cmc660"} {#list cmc_dropped add {&1}}};
+        };
+        #regexp {$cmc_ln} {{cmc|CMC|endorphins|already wield}} {_cmc_line2};
+    };
+};
+
+#alias {_cmc_line2} {
+    #regexp {$cmc_ln} {^You keep all your cmcs.} {_cmc_scan_begin};
+    #regexp {$cmc_ln} {The CMC-660 life-support system detects critical health condition} {_cmc_kick};
+    #regexp {$cmc_ln} {and pumps endorphins and adrenaline straight into your heart} {_cmc_kick2};
+    #regexp {$cmc_ln} {You remove your cmc660.} {_cmc_removed};
+    #regexp {$cmc_ln} {You wear the cmc660.} {_cmc_wore};
+    #regexp {$cmc_ln} {You can't wear the cmc660} {_cmc_wearfail};
+    #regexp {$cmc_ln} {You already wear the cmc660} {_cmc_wearfail};
+    #regexp {$cmc_ln} {^You already wield it} {_cmc_wearfail};
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Scan. keep all cmc prints a header line and one line per suit. The window opens on the header and closes on the;
+#NOP -- first other line or after cmc_scan_quiet seconds. Suit lines outside the window are ignored (keep cmc, wear output).;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_scan} {
+    #if {!$cmc_scan_req} {
+        #var cmc_scan_req 1;
+        keep all cmc;
+        #delay {cmc_scan_to} {_cmc_scan_fail} {$cmc_scan_wait};
+    };
+};
+
+#alias {cmcscan} {
+    #var cmc_scan_show 1;
+    #var cmc_scan_req 0;
+    _cmc_scan;
+};
+
+#alias {_cmc_scan_begin} {
+    #undelay cmc_scan_to;
+    #var cmc_scanning 1;
+    #list cmc_buf clear;
+    #delay {cmc_scan_q} {_cmc_scan_done} {$cmc_scan_quiet};
+};
+
+#NOP -- Parse the text after the suit name, for example -(God-Like - Day 5)- (worn). No day number means day 0.;
+#alias {_cmc_scan_add} {
+    #var cmc_t {unknown};
+    #var cmc_d 0;
+    #var cmc_w 0;
+    #var cmc_tail {$cmc_rest};
+    #var cmc_pm 0;
+    #regexp {$cmc_rest} {^-(%* - Day %d)-%*} {#var cmc_pm 1;#var cmc_t {&1};#var cmc_d {&2};#var cmc_tail {&3}};
+    #if {!$cmc_pm} {
+        #regexp {$cmc_rest} {^-(%*)-%*} {#var cmc_pm 1;#var cmc_t {&1};#var cmc_tail {&2}};
+    };
+    #regexp {$cmc_tail} {(worn)} {#var cmc_w 1};
+    #var cmc_tk {$cmc_t};
+    #replace cmc_tk { } {_};
+    #list cmc_buf add {{{tier}{$cmc_t}{day}{$cmc_d}{worn}{$cmc_w}{key}{$cmc_tk|$cmc_d}}};
+    #delay {cmc_scan_q} {_cmc_scan_done} {$cmc_scan_quiet};
+};
+
+#alias {_cmc_scan_done} {
+    #if {$cmc_scanning} {
+        #var cmc_scanning 0;
+        #undelay cmc_scan_q;
+        #undelay cmc_scan_to;
+        #var cmc_suits $cmc_buf;
+        #var cmc_n &cmc_suits[];
+        #var cmc_worn 0;
+        #var cmc_sig {};
+        #if {$cmc_n > 0} {
+            #loop 1 $cmc_n cmc_p {
+                #if {$cmc_suits[$cmc_p][worn] == 1 && $cmc_worn == 0} {#var cmc_worn $cmc_p};
+                #var cmc_sig {$cmc_sig$cmc_suits[$cmc_p][key],};
+            };
+        };
+        #NOP -- Position stamps only hold while the list has the same suits in the same order.;
+        #if {"$cmc_sig" != "$cmc_pos_sig"} {#var cmc_pos_t {}};
+        _cmc_now;
+        #var cmc_scan_t $cmc_now;
+        #var cmc_scan_ok 1;
+        _cmc_after_scan;
+    };
+};
+
+#alias {_cmc_scan_fail} {
+    #var cmc_scanning 0;
+    #var cmc_scan_ok 0;
+    #showme {<faa>CMC: no answer to keep all cmc, the suit list was not updated.<088>};
+    _cmc_after_scan;
+};
+
+#NOP -- Everything that waits for a scan continues here.;
+#alias {_cmc_after_scan} {
+    #var cmc_scan_req 0;
+    _cmc_assign;
+    #if {$cmc_kick_pend > 0 && $cmc_scan_ok} {_cmc_kick_apply};
+    #switch {"$cmc_sw"} {
+        #case {"scan"} {_cmc_swap_wear};
+        #case {"confirm"} {_cmc_swap_confirm};
+        #case {"abortscan"} {_cmc_swap_report};
+    };
+    #if {$cmc_go_pend} {
+        #var cmc_go_pend 0;
+        _cmc_go_try 0;
+    };
+    #if {$cmc_harvest} {_cmc_validate};
+    #if {$cmc_scan_show} {
+        #var cmc_scan_show 0;
+        cmc;
+    };
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Cooldowns. cmc_kicked[key] is a list of kick epochs per tier and day, because equal suits are interchangeable.;
+#NOP -- cmc_pos_t[position] remembers which position kicked, valid while the list order is unchanged.;
+#NOP -- _cmc_assign puts the stamps on positions in cmc_st (0 means ready): position stamps first, then the worn suit,;
+#NOP -- then the others in order. Giving a stamp to the worn suit is the safe guess, it never makes harvest arm.;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_assign} {
+    _cmc_now;
+    #var cmc_n &cmc_suits[];
+    #var cmc_st {};
+    #if {$cmc_n > 0} {#loop 1 $cmc_n cmc_p {#var cmc_st[$cmc_p] 0}};
+    #foreach {*cmc_pos_t[]} cmc_p {
+        #math cmc_age {$cmc_now - $cmc_pos_t[$cmc_p]};
+        #if {$cmc_age >= $cmc_cd} {#unvar cmc_pos_t[$cmc_p]};
+    };
+    #foreach {*cmc_kicked[]} cmc_k {
+        #list cmc_tmp clear;
+        #foreach {$cmc_kicked[$cmc_k][%*]} cmc_e {
+            #math cmc_age {$cmc_now - $cmc_e};
+            #if {$cmc_age < $cmc_cd} {#list cmc_tmp add {$cmc_e}} {_cmc_say_ready {$cmc_k}};
+        };
+        #if {&cmc_tmp[] > 0} {#var {cmc_kicked[$cmc_k]} $cmc_tmp} {#unvar {cmc_kicked[$cmc_k]}};
+    };
+    #if {$cmc_n > 0} {
+        #foreach {*cmc_kicked[]} cmc_k {
+            #var cmc_E $cmc_kicked[$cmc_k];
+            #loop 1 $cmc_n cmc_p {
+                #if {"$cmc_suits[$cmc_p][key]" == "$cmc_k"} {
+                    #foreach {*cmc_pos_t[]} cmc_q {
+                        #if {"$cmc_q" == "$cmc_p"} {
+                            #list cmc_E find {$cmc_pos_t[$cmc_q]} cmc_fi;
+                            #if {$cmc_fi > 0} {
+                                #var cmc_st[$cmc_p] $cmc_pos_t[$cmc_q];
+                                #list cmc_E delete $cmc_fi;
+                            };
+                        };
+                    };
+                };
+            };
+            #if {&cmc_E[] > 0 && $cmc_worn > 0} {
+                #if {"$cmc_suits[$cmc_worn][key]" == "$cmc_k" && $cmc_st[$cmc_worn] == 0} {
+                    #var cmc_st[$cmc_worn] $cmc_E[1];
+                    #list cmc_E delete 1;
+                };
+            };
+            #loop 1 $cmc_n cmc_p {
+                #if {&cmc_E[] > 0} {
+                    #if {"$cmc_suits[$cmc_p][key]" == "$cmc_k" && $cmc_st[$cmc_p] == 0} {
+                        #var cmc_st[$cmc_p] $cmc_E[1];
+                        #list cmc_E delete 1;
+                    };
+                };
+            };
+        };
+    };
+};
+
+#alias {_cmc_say_ready} {
+    #showme {<afa>CMC: a suit %1 is READY again (cooldown over). cmcgo arms the harvest.<088>};
+};
+
+#NOP -- Best suit to put on: ready, not worn, highest day, then lowest position. cmc_pick 0 means none.;
+#NOP -- cmc_next is the minutes until the first suit that is not ready becomes ready (0 when none waits).;
+#alias {_cmc_pick} {
+    #var cmc_pick 0;
+    #var cmc_pick_day -1;
+    #var cmc_next 0;
+    #if {$cmc_n > 0} {
+        #loop 1 $cmc_n cmc_p {
+            #if {$cmc_st[$cmc_p] == 0} {
+                #if {$cmc_p != $cmc_worn && $cmc_suits[$cmc_p][day] > $cmc_pick_day} {
+                    #var cmc_pick $cmc_p;
+                    #var cmc_pick_day $cmc_suits[$cmc_p][day];
+                };
+            } {
+                _cmc_left $cmc_st[$cmc_p];
+                #if {$cmc_next == 0 || $cmc_left < $cmc_next} {#var cmc_next $cmc_left};
+            };
+        };
+    };
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Kick.;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_kick} {
+    _cmc_now;
+    #math cmc_age {$cmc_now - $cmc_kick_last};
+    #if {$cmc_age >= 15} {
+        #var cmc_kick_last $cmc_now;
+        #showme {<faa>CMC: *** the CMC-660 KICKED (life support) ***<088>};
+        #if {$cmc_harvest} {_cmc_disarm {the CMC kicked}};
+        #var cmc_go_pend 0;
+        #var cmc_kick_pend $cmc_now;
+        #math cmc_age {$cmc_now - $cmc_scan_t};
+        #if {"$cmc_sw" == "idle" && $cmc_scan_t > 0 && $cmc_age <= $cmc_fresh && $cmc_worn > 0} {
+            _cmc_kick_apply;
+        } {
+            #if {"$cmc_sw" == "idle"} {_cmc_scan};
+        };
+    };
+};
+
+#NOP -- Second kick line. Counts as the kick only when the first line was not seen.;
+#alias {_cmc_kick2} {
+    _cmc_now;
+    #math cmc_age {$cmc_now - $cmc_kick_last};
+    #if {$cmc_age >= 15} {_cmc_kick};
+};
+
+#alias {_cmc_kick_apply} {
+    #var cmc_e $cmc_kick_pend;
+    #var cmc_kick_pend 0;
+    #if {$cmc_worn == 0} {
+        #showme {<faa>CMC: kick seen but the scan shows no worn CMC, no cooldown stamped. Check with cmcscan.<088>};
+    } {
+        #var cmc_k $cmc_suits[$cmc_worn][key];
+        #list {cmc_kicked[$cmc_k]} add {$cmc_e};
+        #var cmc_pos_t[$cmc_worn] $cmc_e;
+        #var cmc_pos_sig {$cmc_sig};
+        _cmc_assign;
+        #math cmc_at {$cmc_e + $cmc_cd};
+        #format cmc_at {%t} {{%H:%M} $cmc_at};
+        #showme {<fca>CMC: suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]) on cooldown, ready again at $cmc_at.<088>};
+        #if {$cmc_n <= 1} {
+            #showme {<fca>CMC: only one suit, nothing to swap.<088>};
+        } {
+            _cmc_pick;
+            #if {$cmc_pick == 0} {
+                #showme {<fca>CMC: no other suit is ready, keeping this one. Next ready in $cmc_next min.<088>};
+            } {
+                #var cmc_sw_key {$cmc_suits[$cmc_pick][key]};
+                #var cmc_sw_from $cmc_worn;
+                #var cmc_sw {wait};
+                #showme {<fca>CMC: swapping to $cmc_suits[$cmc_pick][tier] day $cmc_suits[$cmc_pick][day] in $cmc_swap_delay s.<088>};
+                #delay {cmc_sw_go} {_cmc_swap_start} {$cmc_swap_delay};
+            };
+        };
+    };
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Swap state machine. cmc_sw is idle, wait, rm, scan, wear, confirm or abortscan. One step per game reply.;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_sw_timer} {
+    #delay {cmc_sw_to} {_cmc_sw_timeout} {$cmc_step_to};
+};
+
+#alias {_cmc_swap_start} {
+    #if {"$cmc_sw" == "wait"} {
+        #if {$cmc_harvest} {_cmc_disarm {a swap started}};
+        #var cmc_sw {rm};
+        #list cmc_dropped clear;
+        remove cmc660;
+        _cmc_sw_timer;
+    };
+};
+
+#alias {_cmc_removed} {
+    #if {"$cmc_sw" == "rm"} {
+        #var cmc_sw {scan};
+        #var cmc_worn 0;
+        _cmc_sw_timer;
+        #var cmc_scan_req 0;
+        _cmc_scan;
+    } {
+        #if {"$cmc_sw" == "idle"} {
+            #var cmc_worn 0;
+            #if {$cmc_harvest} {_cmc_disarm {the CMC came off}};
+        };
+    };
+};
+
+#alias {_cmc_swap_wear} {
+    #if {!$cmc_scan_ok} {
+        _cmc_abort {the scan after remove failed};
+    } {
+        #if {$cmc_worn > 0} {
+            _cmc_abort {a CMC is still worn after remove};
+        } {
+            #var cmc_sw_pos 0;
+            #if {$cmc_n > 0} {
+                #loop 1 $cmc_n cmc_p {
+                    #if {$cmc_sw_pos == 0 && "$cmc_suits[$cmc_p][key]" == "$cmc_sw_key" && $cmc_st[$cmc_p] == 0 && $cmc_p != $cmc_sw_from} {#var cmc_sw_pos $cmc_p};
+                };
+            };
+            #if {$cmc_sw_pos == 0} {
+                _cmc_abort {the chosen suit is not in the fresh list};
+            } {
+                #var cmc_sw {wear};
+                wear cmc $cmc_sw_pos;
+                _cmc_sw_timer;
+            };
+        };
+    };
+};
+
+#alias {_cmc_wore} {
+    #if {"$cmc_sw" == "wear"} {
+        #var cmc_sw {confirm};
+        #foreach {$cmc_rewear[%*]} cmc_it {wear $cmc_it};
+        _cmc_sw_timer;
+        #var cmc_scan_req 0;
+        #delay {cmc_sw_go} {_cmc_scan} {$cmc_gap};
+    } {
+        #if {"$cmc_sw" == "idle"} {
+            #if {$cmc_harvest} {_cmc_disarm {a CMC was put on by hand}};
+            _cmc_scan;
+        };
+    };
+};
+
+#alias {_cmc_wearfail} {
+    #if {"$cmc_sw" == "wear"} {_cmc_abort {the game refused: $cmc_ln}};
+};
+
+#alias {_cmc_swap_confirm} {
+    #undelay cmc_sw_to;
+    #var cmc_sw {idle};
+    #if {$cmc_scan_ok && $cmc_worn > 0} {
+        #if {"$cmc_suits[$cmc_worn][key]" == "$cmc_sw_key"} {
+            #showme {<afa>CMC: swap done, wearing suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]).<088>};
+        } {
+            #showme {<faa>CMC: swap finished but suit $cmc_worn ($cmc_suits[$cmc_worn][key]) is worn, expected $cmc_sw_key.<088>};
+        };
+    } {
+        #showme {<faa>CMC: !!! swap could not confirm a worn CMC. Check with cmcscan and wear cmc. !!!<088>};
+    };
+    #if {&cmc_dropped[] > 0} {
+        #var cmc_dl {};
+        #foreach {$cmc_dropped[%*]} cmc_it {#var cmc_dl {$cmc_dl $cmc_it,}};
+        #showme {<fca>CMC: also came off with the suit:$cmc_dl (add it to cmc_rewear to put it back automatically).<088>};
+    };
+};
+
+#alias {_cmc_sw_timeout} {
+    _cmc_abort {no game reply at step $cmc_sw};
+};
+
+#alias {_cmc_abort} {
+    #undelay cmc_sw_to;
+    #undelay cmc_sw_go;
+    #showme {<faa>CMC: !!! swap ABORTED: %0. Rescanning. !!!<088>};
+    #var cmc_sw {abortscan};
+    #var cmc_scanning 0;
+    #var cmc_scan_req 0;
+    _cmc_scan;
+};
+
+#alias {_cmc_swap_report} {
+    #var cmc_sw {idle};
+    #if {$cmc_scan_ok && $cmc_worn > 0} {
+        #showme {<fca>CMC: after the abort you wear suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]).<088>};
+    } {
+        #showme {<faa>CMC: !!! NO CMC WORN after the abort. Type wear cmc (or wear cmc N, see cmc). !!!<088>};
+    };
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Harvest arming.;
+#NOP ----------------------------------------------------------------------;
+#alias {cmcgo} {
+    #if {$cmc_harvest} {cmcoff} {_cmc_go_try 1};
+};
+
+#NOP -- _cmc_go_try 1 may start a scan and check again after it, _cmc_go_try 0 only checks.;
+#alias {_cmc_go_try} {
+    _cmc_assign;
+    #math cmc_age {$cmc_now - $cmc_scan_t};
+    #if {"$cmc_sw" != "idle"} {
+        #showme {<faa>CMC: harvest NOT armed, a swap is running.<088>};
+    } {
+        #if {$cmc_scan_t == 0 || $cmc_age > $cmc_fresh || !$cmc_scan_ok} {
+            #if {%1 == 1} {
+                #showme {<fca>CMC: no fresh suit scan, scanning first, then cmcgo checks again.<088>};
+                #var cmc_go_pend 1;
+                #var cmc_scan_req 0;
+                _cmc_scan;
+            } {
+                #showme {<faa>CMC: harvest NOT armed, the suit scan failed or is old.<088>};
+            };
+        } {
+            #if {$cmc_worn == 0} {
+                #showme {<faa>CMC: harvest NOT armed, no CMC is worn.<088>};
+            } {
+                #if {$cmc_st[$cmc_worn] > 0} {
+                    _cmc_left $cmc_st[$cmc_worn];
+                    #showme {<faa>CMC: harvest NOT armed, the worn suit is on cooldown for $cmc_left more min.<088>};
+                } {
+                    _cmc_arm;
+                };
+            };
+        };
+    };
+};
+
+#alias {_cmc_arm} {
+    #var cmc_harvest 1;
+    #var cmc_arm_pos $cmc_worn;
+    #var cmc_arm_key {$cmc_suits[$cmc_worn][key]};
+    _cmc_heals_off;
+    _cmc_persist;
+    #showme {<faa>!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!<088>};
+    #showme {<faa>!!! CMC HARVEST ARMED, HEALS ARE OFF: $cmc_heals_desc<088>};
+    #showme {<faa>!!! worn suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]) is ready. cmcoff or cmcsafe brings the heals back.<088>};
+    #showme {<faa>!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!<088>};
+};
+
+#alias {_cmc_disarm} {
+    #if {$cmc_harvest} {
+        #var cmc_harvest 0;
+        _cmc_heals_on;
+        _cmc_persist;
+        #showme {<afa>+++ CMC harvest disarmed (%0), HEALS BACK ON: $cmc_heals_back +++<088>};
+    };
+};
+
+#alias {cmcoff} {
+    #var cmc_go_pend 0;
+    #if {$cmc_harvest} {
+        _cmc_disarm {cmcoff};
+    } {
+        #showme {<fca>CMC: harvest is not armed (cmcsafe forces every heal back on).<088>};
+    };
+};
+
+#alias {cmcsafe} {
+    #var cmc_go_pend 0;
+    #var cmc_harvest 0;
+    #var cmc_restore_pend 0;
+    _cmc_heals_on;
+    _cmc_persist;
+    #showme {<afa>+++ cmcsafe: HEALS BACK ON: $cmc_heals_back +++<088>};
+};
+
+#NOP -- While armed: the scan must be fresh, a ready suit worn, the same suit as when armed.;
+#alias {_cmc_validate} {
+    #if {$cmc_harvest} {
+        _cmc_assign;
+        #math cmc_age {$cmc_now - $cmc_scan_t};
+        #var cmc_why {};
+        #if {!$cmc_scan_ok} {#var cmc_why {the suit scan failed}};
+        #if {$cmc_age > $cmc_fresh} {#var cmc_why {the suit scan is stale}};
+        #if {"$cmc_why" == "" && $cmc_worn == 0} {#var cmc_why {no CMC worn}};
+        #if {"$cmc_why" == "" && $cmc_worn != $cmc_arm_pos} {#var cmc_why {the worn suit changed}};
+        #if {"$cmc_why" == ""} {
+            #if {"$cmc_suits[$cmc_worn][key]" != "$cmc_arm_key"} {#var cmc_why {the worn suit changed}};
+        };
+        #if {"$cmc_why" == ""} {
+            #if {$cmc_st[$cmc_worn] > 0} {#var cmc_why {the worn suit is not ready}};
+        };
+        #if {"$cmc_why" != ""} {_cmc_disarm {$cmc_why}};
+    };
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Heartbeat (chars/cable/heartbeat.tin calls this every beat), disconnect and crash safety.;
+#NOP ----------------------------------------------------------------------;
+#alias {_cmc_beat} {
+    _cmc_now;
+    #math cmc_age {$cmc_now - $cmc_boot_t};
+    #if {$cmc_age >= $cmc_boot_wait} {
+        #if {$cmc_restore_pend} {
+            #var cmc_restore_pend 0;
+            _cmc_heals_on;
+            _cmc_persist;
+            #showme {<afa>+++ CMC: heals from an earlier armed harvest are back on: $cmc_heals_back +++<088>};
+        };
+        #if {!$cmc_auto_done && !$incombat && "$cmc_sw" == "idle"} {
+            #var cmc_auto_done 1;
+            _cmc_scan;
+        };
+    };
+    #if {&cmc_kicked[] > 0} {_cmc_assign};
+    #if {$cmc_harvest} {
+        #math cmc_age {$cmc_now - $cmc_scan_t};
+        #if {$cmc_age >= $cmc_refresh && !$cmc_scan_req && "$cmc_sw" == "idle"} {_cmc_scan};
+        _cmc_validate;
+    };
+};
+
+#NOP -- Called from SESSION DISCONNECTED in config.tin. Nothing can be sent, so only client state comes back now and the;
+#NOP -- game side (pan, wear blood plate) is sent cmc_boot_wait seconds after the next connect.;
+#alias {_cmc_disconnect} {
+    #undelay cmc_sw_to;
+    #undelay cmc_sw_go;
+    #undelay cmc_scan_to;
+    #undelay cmc_scan_q;
+    #var cmc_sw {idle};
+    #var cmc_scanning 0;
+    #var cmc_scan_req 0;
+    #var cmc_go_pend 0;
+    #var cmc_auto_done 0;
+    _cmc_now;
+    #var cmc_boot_t $cmc_now;
+    #if {$cmc_harvest} {
+        #var cmc_harvest 0;
+        _cmc_heals_on_client;
+        #var cmc_restore_pend 1;
+        _cmc_persist;
+        #showme {<faa>CMC: disconnected while armed. Strategies are back on, panic, triage and the blood plate come back after the next login (or type cmcsafe).<088>};
+    };
+};
+
+#NOP -- Crash safety file, written on every arm and disarm. Holds only what was switched off, never cooldowns.;
+#alias {_cmc_persist} {
+    #system {mkdir -p $cmc_state_dir};
+    #class {cmc_state} {kill};
+    #class {cmc_state} {open};
+    #var cmc_p_dirty 0;
+    #if {$cmc_harvest || $cmc_restore_pend} {#var cmc_p_dirty 1};
+    #var cmc_p_saved $cmc_saved;
+    #class {cmc_state} {close};
+    #class {cmc_state} {write} {$cmc_state_file};
+};
+
+#NOP ----------------------------------------------------------------------;
+#NOP -- Status table.;
+#NOP ----------------------------------------------------------------------;
+#alias {cmc} {
+    _cmc_assign;
+    #math cmc_age {($cmc_now - $cmc_scan_t) / 60};
+    #if {$cmc_harvest} {#var cmc_hs {<faa>ARMED, heals OFF<088>}} {#var cmc_hs {off}};
+    #if {$cmc_scan_t == 0} {#var cmc_sa {never scanned}} {#var cmc_sa {scan $cmc_age min ago}};
+    #showme {<ffb>CMC suits: $cmc_n, $cmc_sa, harvest $cmc_hs<ffb>, swap $cmc_sw<088>};
+    #if {$cmc_n > 0} {
+        #loop 1 $cmc_n cmc_p {
+            #if {$cmc_suits[$cmc_p][worn] == 1} {#var cmc_wm {WORN}} {#var cmc_wm {}};
+            #if {$cmc_st[$cmc_p] == 0} {
+                #var cmc_rs {<afa>ready<088>};
+            } {
+                _cmc_left $cmc_st[$cmc_p];
+                #var cmc_rs {<fca>ready in $cmc_left min<088>};
+            };
+            #format cmc_row {  cmc %-2s %-24s day %-3s %-5s} {$cmc_p} {$cmc_suits[$cmc_p][tier]} {$cmc_suits[$cmc_p][day]} {$cmc_wm};
+            #showme {$cmc_row $cmc_rs};
+        };
+    };
+    #if {$cmc_harvest} {
+        #showme {<faa>  heals off: $cmc_heals_desc (cmcoff or cmcsafe restores)<088>};
+    } {
+        #showme {  heals: normal. cmcgo arms the harvest when a ready suit is worn.};
+    };
+    #if {$cmc_restore_pend} {#showme {<faa>  heals from an earlier session are still waiting to come back, cmcsafe does it now.<088>}};
+};
+
+#NOP ======================================================================;
+#NOP -- CABLE ONLY: which heals the harvest switches off and how they come back. Another guild or character can define;
+#NOP -- its own _cmc_heals_off, _cmc_heals_on_client and _cmc_heals_on_game (and the two text variables) after this file.;
+#NOP -- pan is the alias in aliases.tin (triage at 90 percent do gba, panic gba at 60 percent).;
+#NOP -- bpheal is NOT switched with bp, because bp turning off also sends pan.;
+#NOP ======================================================================;
+#alias {_cmc_heals_off} {
+    #var cmc_saved {};
+    #var cmc_saved[bpheal] $bpheal;
+    #list {cmc_saved[strats]} clear;
+    #foreach {$cmc_heal_strats[%*]} cmc_s {
+        _cmc_strat_on {$cmc_s};
+        #if {$cmc_strat_on} {
+            #list {cmc_saved[strats]} add {$cmc_s};
+            _cmc_strat_set {$cmc_s} 0;
+        };
+    };
+    #var bpheal 0;
+    #var selfheal 0;
+    panic off;
+    triage off;
+    remove plate;
+    #var cmc_saved[plate] 1;
+};
+
+#alias {_cmc_heals_on_client} {
+    #foreach {$cmc_saved[strats][%*]} cmc_s {_cmc_strat_set {$cmc_s} 1};
+    #if {"$cmc_saved[bpheal]" == "0" || "$cmc_saved[bpheal]" == "1"} {#var bpheal $cmc_saved[bpheal]};
+    #var selfheal 1;
+};
+
+#alias {_cmc_heals_on_game} {
+    pan;
+    wear blood plate;
+};
+
+#alias {_cmc_heals_on} {
+    _cmc_heals_on_client;
+    _cmc_heals_on_game;
+    #var cmc_saved {};
+};
+
+#class {cmc_mod} {close};
+
+#NOP -- State lives outside the class, so reading this file again keeps suits, cooldowns and an armed harvest.;
+#if {!&{cmc_loaded}} {
+    #var cmc_cd 1800;
+    #var cmc_fresh 600;
+    #var cmc_refresh 240;
+    #var cmc_swap_delay 2;
+    #var cmc_gap 1;
+    #var cmc_step_to 8;
+    #var cmc_scan_wait 6;
+    #var cmc_scan_quiet 1;
+    #var cmc_boot_wait 20;
+    #var cmc_skew 0;
+    #list cmc_rewear create {greaves};
+    #list cmc_heal_strats create {rose;body_adj;bfuel;epowers;bplate};
+    #var cmc_heals_desc {panic off, triage off, blood plate removed, bpheal 0, strategies rose body_adj bfuel epowers bplate (the ones that were on)};
+    #var cmc_heals_back {pan, wear blood plate, bpheal and the strategies as they were};
+    #var cmc_state_dir {chars/$user/private};
+    #var cmc_state_file {chars/$user/private/cmc_state.tin};
+    #var cmc_suits {};
+    #var cmc_buf {};
+    #var cmc_n 0;
+    #var cmc_worn 0;
+    #var cmc_sig {};
+    #var cmc_scan_t 0;
+    #var cmc_scan_ok 0;
+    #var cmc_scanning 0;
+    #var cmc_scan_req 0;
+    #var cmc_scan_show 0;
+    #var cmc_kicked {};
+    #var cmc_pos_t {};
+    #var cmc_pos_sig {};
+    #var cmc_st {};
+    #var cmc_kick_last 0;
+    #var cmc_kick_pend 0;
+    #var cmc_sw {idle};
+    #var cmc_sw_key {};
+    #var cmc_sw_from 0;
+    #var cmc_sw_pos 0;
+    #list cmc_dropped clear;
+    #var cmc_harvest 0;
+    #var cmc_arm_pos 0;
+    #var cmc_arm_key {};
+    #var cmc_saved {};
+    #var cmc_go_pend 0;
+    #var cmc_restore_pend 0;
+    #var cmc_auto_done 0;
+    #format cmc_boot_t {%T};
+    #var cmc_loaded 1;
+    #NOP -- A previous tt++ that died while armed left heals off in the game. Bring them back after the next login.;
+    #script {cmc_fx} {test -f $cmc_state_file && echo 1 || echo 0};
+    #if {"$cmc_fx[1]" == "1"} {
+        #read $cmc_state_file;
+        #if {"$cmc_p_dirty" == "1"} {
+            #var cmc_saved $cmc_p_saved;
+            #var cmc_restore_pend 1;
+            #showme {<faa>CMC: the last session ended with the harvest armed. Heals come back $cmc_boot_wait s after login, or type cmcsafe now.<088>};
+        };
+    };
+};

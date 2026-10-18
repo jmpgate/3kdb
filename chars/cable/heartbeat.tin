@@ -9,6 +9,8 @@
 #NOP --   #if {$my[hp][current] < 500 && $my[sp][current] > 1000} {cast heal};
 
 #alias {_player_heartbeat} {
+    #NOP -- CMC safety checks run even when idle (cmc.tin, guarded);
+    #if {&{cmc_loaded}} {_cmc_beat};
     #if !$idle_flag {
         #NOP -- Actions that timing does not matter;
         _cable_beat;

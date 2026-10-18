@@ -19,7 +19,8 @@
 
 #NOP -- Save variables on every disconnect, not just on ld or the 10 minute status ticker;
 #NOP -- (an unplanned linkdead used to lose up to 10 minutes of state);
-#event {SESSION DISCONNECTED} {_variable_export;_cable_save};
+#NOP -- The CMC module puts client side heals back before the save (cmc.tin, guarded);
+#event {SESSION DISCONNECTED} {#if {&{cmc_loaded}} {_cmc_disconnect};_variable_export;_cable_save};
 
 #class {player_config} {close}
 
@@ -30,6 +31,8 @@
 #read chars/cable/maintain.tin;
 #read chars/cable/combat.tin;
 #read chars/cable/react.tin;
+#NOP -- CMC-660 counting, rotation and heal harvest (cmc, cmcscan, cmcgo, cmcoff, cmcsafe);
+#read chars/cable/cmc.tin;
 
 #NOP -- Sticky input line: the sent command stays in the input buffer (replaces the ghost line in common/events.tin);
 #NOP -- Must be read after common/events.tin, which is true for this file;
