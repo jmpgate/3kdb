@@ -194,3 +194,39 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 
 #NOP -- autolook toggles the look at the mob when a fight starts (see react.tin);
 #alias {autolook} {#if {$cable_autolook == 1} {#var cable_autolook 0;#showme {<179>autolook <119>off<088>}} {#var cable_autolook 1;#showme {<179>autolook <129>on<088>}}};
+
+#NOP -- go through the house: the house entrance has portals to the town hubs, so from anywhere else go home first, then take the portal.;
+#NOP -- cable_house_hub[vnum] marks a hub the house has a mapped portal to (from the exits of room 54604). gohouse toggles the shortcut.;
+#var cable_go_house 1;
+#var cable_house_hub[6673] 1;
+#var cable_house_hub[24] 1;
+#var cable_house_hub[148] 1;
+#var cable_house_hub[17] 1;
+#var cable_house_hub[17537] 1;
+#var cable_house_hub[71] 1;
+#var cable_house_hub[2] 1;
+#var cable_house_hub[107] 1;
+#var cable_house_hub[85] 1;
+#var cable_house_hub[7] 1;
+#var cable_house_hub[67] 1;
+#var cable_house_hub[113] 1;
+#alias {gohouse} {
+    #if {$cable_go_house == 1} {
+        #var cable_go_house 0;
+        #showme {<179>go via house <119>off<088>};
+    } {
+        #var cable_go_house 1;
+        #showme {<179>go via house <129>on<088>};
+    };
+};
+#alias {_cable_go} {
+    #local cgh_target {%1};
+    #map get roomvnum cgh_here;
+    #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$my[home_id]" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
+        #var cgh_dest {$cgh_target};
+        .goHome;
+        #delay 0.2 {#map run $cgh_dest}
+    } {
+        #map run $cgh_target
+    }
+};

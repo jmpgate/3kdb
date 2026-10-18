@@ -96,7 +96,7 @@
 			#if {"%1" == "$speedruns_name[$tmpItem]"} {
 				#var roomfound 1;
                 #if {"$toggles[go_echo]" != "0"} {#echo {Found room %1 - here we go!}};
-                #map run $speedruns_vnum[$tmpItem];
+                _cable_go $speedruns_vnum[$tmpItem];
 			};
 		};
         #if !$roomfound {#echo {Unable to find %1}};
