@@ -73,6 +73,7 @@
         #if {"$area" == "Celestial Zodiacs" || "$area" == "Section Z" || $cable_sz == 1} {[bb};
     };
     #regexp {%1} {^You attack Guardian of Ptah} {(energy well};
+    #regexp {%1} {^You attack Desecrator of Ptah} {(energy well};
 
     #NOP -- Section Z and misc quest text;
     #regexp {%1} {As Banu teleports into his chamber} {kill banu};
