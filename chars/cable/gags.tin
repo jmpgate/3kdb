@@ -3,7 +3,8 @@
 
 #NOP -- Melee combat spam is controlled on the mud side, not with client gags. cg toggles the game's own brief mode:;
 #NOP -- cbrief on full when it is on, cbrief off when it is off (the cbrief command still lets you turn melee hits back on by hand). combat.tin sends the on;
-#NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone, and cg no longer touches 3kdb gag groups.;
+#NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone.;
+#NOP -- cg also switches the 3kdb groups combat_generic, combat_guild and combat_items (dodges, blocks, guild and item defenses): on gags them, off shows them.;
 #var cable_cg 1;
 #NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
 #NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
@@ -22,13 +23,33 @@
         #var cable_cg 0;
         $cable_cg_off;
         _cable_cg_gags;
+        _cable_cg_groups;
         #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
     } {
         #var cable_cg 1;
         $cable_cg_on;
         _cable_cg_gags;
+        _cable_cg_groups;
         #showme {<179>cg <129>on<088> (game brief mode on)};
     };
+};
+
+#NOP -- Set one 3kdb gag group quietly (the same steps as gag+ and gag- without the echo). %1 is the group name, %2 is 1 or 0.;
+#alias {_cable_cg_group} {
+    #local cg_name {%1};
+    #local cg_val {%2};
+    #var gags[$cg_name] $cg_val;
+    #loop 1 &gagList[] cg_i {
+        #if {"$gagList[$cg_i][name]" == "$cg_name"} {
+            #var gagList[$cg_i][active] $cg_val;
+            $gagList[$cg_i][action]
+        }
+    }
+};
+#alias {_cable_cg_groups} {
+    _cable_cg_group combat_generic $cable_cg;
+    _cable_cg_group combat_guild $cable_cg;
+    _cable_cg_group combat_items $cable_cg
 };
 
 #NOP -- Lines the game brief mode does not hide (shield of prudence flash). They follow cg, on with it and gone with cg off.;

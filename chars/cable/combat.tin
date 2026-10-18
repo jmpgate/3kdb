@@ -203,6 +203,7 @@
         #if {$cable_cg == 1} {
             $cable_cg_on;
         };
+        _cable_cg_groups;
     };
     #NOP -- Forget the room blast was fired in once you have moved.;
     #if {$cable_bb_room != 0} {
