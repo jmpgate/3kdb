@@ -660,6 +660,8 @@
     #var selfheal 0;
     panic off;
     triage off;
+    #NOP -- Characters that use wimpy would turn it off here and set it back in _cmc_heals_on_game. cable never uses wimpy.;
+    #NOP wimpy off;
     remove plate;
     #var cmc_saved[plate] 1;
 };
