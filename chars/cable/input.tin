@@ -3,7 +3,7 @@
 #NOP -- Home/End/Delete and the ctrl keys edit it in place and Enter sends it again.;
 #NOP -- While the line is still untouched it counts as selected: the first printable character;
 #NOP -- typed replaces it. Any edit or cursor key ends the selected state, then typing inserts.;
-#NOP -- Up and Down scroll the history as usual; from the selected line Up skips the line itself.;
+#NOP -- Up and Down scroll the history as usual, and from the selected line Up skips the line itself.;
 #NOP -- Replaces the HISTORY UPDATE and PROCESSED KEYPRESS events of common/events.tin (same names);
 #NOP -- replace, so this file must be read after it. Safe to read again.;
 #NOP -- sticky_sel: 1 while the restored line is untouched. sticky_line: the line that was sent.;
