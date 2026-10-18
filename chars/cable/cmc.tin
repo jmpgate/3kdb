@@ -175,12 +175,13 @@
 #alias {_cmc_after_scan} {
     #var cmc_scan_req 0;
     _cmc_assign;
-    #if {$cmc_kick_pend > 0 && $cmc_scan_ok} {_cmc_kick_apply};
     #switch {"$cmc_sw"} {
         #case {"scan"} {_cmc_swap_wear};
         #case {"confirm"} {_cmc_swap_confirm};
         #case {"abortscan"} {_cmc_swap_report};
     };
+    #NOP -- A kick seen during a swap is stamped once the swap is over, on the suit worn then.;
+    #if {$cmc_kick_pend > 0 && $cmc_scan_ok && "$cmc_sw" == "idle"} {_cmc_kick_apply};
     #if {$cmc_go_pend} {
         #var cmc_go_pend 0;
         _cmc_go_try 0;
@@ -280,7 +281,7 @@
 #alias {_cmc_kick} {
     _cmc_now;
     #math cmc_age {$cmc_now - $cmc_kick_last};
-    #if {$cmc_age >= 15} {
+    #if {$cmc_age >= $cmc_dedupe} {
         #var cmc_kick_last $cmc_now;
         #showme {<faa>CMC: *** the CMC-660 KICKED (life support) ***<088>};
         #if {$cmc_harvest} {_cmc_disarm {the CMC kicked}};
@@ -295,11 +296,11 @@
     };
 };
 
-#NOP -- Second kick line. Counts as the kick only when the first line was not seen.;
+#NOP -- Second kick line. Counts as the kick only when the first line was not seen (cmc_dedupe seconds).;
 #alias {_cmc_kick2} {
     _cmc_now;
     #math cmc_age {$cmc_now - $cmc_kick_last};
-    #if {$cmc_age >= 15} {_cmc_kick};
+    #if {$cmc_age >= $cmc_dedupe} {_cmc_kick};
 };
 
 #alias {_cmc_kick_apply} {
@@ -434,7 +435,7 @@
 #alias {_cmc_abort} {
     #undelay cmc_sw_to;
     #undelay cmc_sw_go;
-    #showme {<faa>CMC: !!! swap ABORTED: %0. Rescanning. !!!<088>};
+    #showme {<faa>CMC: !!! swap ABORTED: %1. Rescanning. !!!<088>};
     #var cmc_sw {abortscan};
     #var cmc_scanning 0;
     #var cmc_scan_req 0;
@@ -505,7 +506,7 @@
         #var cmc_harvest 0;
         _cmc_heals_on;
         _cmc_persist;
-        #showme {<afa>+++ CMC harvest disarmed (%0), HEALS BACK ON: $cmc_heals_back +++<088>};
+        #showme {<afa>+++ CMC harvest disarmed (%1), HEALS BACK ON: $cmc_heals_back +++<088>};
     };
 };
 
@@ -694,6 +695,7 @@
     #var cmc_scan_quiet 1;
     #var cmc_boot_wait 20;
     #var cmc_skew 0;
+    #var cmc_dedupe 5;
     #list cmc_rewear create {greaves};
     #list cmc_heal_strats create {rose;body_adj;bfuel;epowers;bplate};
     #var cmc_heals_desc {panic off, triage off, blood plate removed, bpheal 0, strategies rose body_adj bfuel epowers bplate (the ones that were on)};
