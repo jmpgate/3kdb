@@ -61,12 +61,16 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 
 #NOP -- Quest and item helpers;
 #alias tsum {grab %1;l at %1 on ground;[ast;[gb;[fs};
+#NOP -- goforge goes back to the start room of the last active bot (bot[start_vnum], kept in cable_last_bot_start), else home.;
+#NOP -- It no longer returns to the room it was typed in, so missions started mid bot do not clash.;
+#var cable_last_bot_start {};
 #alias {goforge}
  {
+     #if {"$bot[start_vnum]" != ""} {#var cable_last_bot_start {$bot[start_vnum]}};
      .stop;
      go bern;
      #12 {buy knife;rk;dispose knife};
-     go home
+     #if {"$cable_last_bot_start" != ""} {#map run $cable_last_bot_start} {go home}
  };
 #alias fuzz {#2 {pull lever;get capacitor;open lid;#11 insert lint;close lid;load capacitor;pull lever;push green button;look at display};pull lever;get capacitor;open lid;insert lint;close lid;load capacitor;pull lever;push green button;push red button;#3 se;#9 e;#4 ne;nw;nw;nw;w;w;sw;sw;k witch};
 #alias dofuzz {pull lever;ga;open lid;#11 insert lint;close lid;load capacitor;pull lever;push green button;
