@@ -97,6 +97,10 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias mm {mapgo home};
 #alias eaforge {#4 {[ea armor;get armor};drop forge;#4 {reforge armor with little from blunt to defense;dispose armor};get forge;keep forge};
 
+#NOP -- Mystic knight shield: msk swaps the shield and sets the game repeat to bash in every fight, mskoff undoes it.;
+#alias {msk} {remove shield;wear mystic knight shield;repeat combat/bash};
+#alias {mskoff} {repeat combat/off;remove mystic knight shield;wear shield};
+
 #NOP -- Psicorps shortcuts;
 #alias {k} {kill %1 %2;exa %1 %2};
 #alias zz {[sp %1;lesser mindlink %1};
