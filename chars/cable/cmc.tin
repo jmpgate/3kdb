@@ -35,8 +35,11 @@
 #NOP -- IMPORTANT: panic and triage are kept by the GAME. If tt++ dies while armed they stay off in the game. Type pan or;
 #NOP -- cmcsafe. The module also writes chars/USER/private/cmc_state.tin while armed and restores at the next start.;
 #NOP --;
-#NOP -- tt++ notes: lines arrive through the RECEIVED LINE handler in react.tin, which calls _cmc_line with the text in cmc_ln.;
-#NOP -- Do not add a second RECEIVED LINE event here, the same event name would replace the one in react.tin.;
+#NOP -- tt++ notes: the kick, remove, wear and keep all lines are native #action triggers (end of the line handler section), so;
+#NOP -- an idle suit costs no script per game line. Only the multi line state needs to see every line: the keep all cmc scan;
+#NOP -- window and the You remove your tracking during a swap. _cmc_watch registers a RECEIVED LINE event for that and only;
+#NOP -- while cmc_scanning is 1 or cmc_sw is not idle, and removes it again (see _cmc_watch). Nothing else in chars/cable uses;
+#NOP -- RECEIVED LINE, so this temporary event may take the name. Every state change below calls _cmc_watch.;
 #NOP ======================================================================;
 
 #class {cmc_mod} {kill};
@@ -67,7 +70,7 @@
 };
 
 #NOP ----------------------------------------------------------------------;
-#NOP -- Line handler, called from the RECEIVED LINE event in react.tin with the plain line in cmc_ln.;
+#NOP -- Line handler, called from the temporary RECEIVED LINE event (_cmc_watch) with the plain line in cmc_ln.;
 #NOP ----------------------------------------------------------------------;
 #alias {_cmc_line} {
     #var cmc_hit 0;
@@ -82,19 +85,38 @@
         #if {"$cmc_sw" != "idle"} {
             #regexp {$cmc_ln} {^You remove your %*.} {#if {"&1" != "cmc660"} {#list cmc_dropped add {&1}}};
         };
-        #regexp {$cmc_ln} {{cmc|CMC|endorphins|already wield}} {_cmc_line2};
     };
 };
 
-#alias {_cmc_line2} {
-    #regexp {$cmc_ln} {^You keep all your cmcs.} {_cmc_scan_begin};
-    #regexp {$cmc_ln} {The CMC-660 life-support system detects critical health condition} {_cmc_kick};
-    #regexp {$cmc_ln} {and pumps endorphins and adrenaline straight into your heart} {_cmc_kick2};
-    #regexp {$cmc_ln} {You remove your cmc660.} {_cmc_removed};
-    #regexp {$cmc_ln} {You wear the cmc660.} {_cmc_wore};
-    #regexp {$cmc_ln} {You can't wear the cmc660} {_cmc_wearfail};
-    #regexp {$cmc_ln} {You already wear the cmc660} {_cmc_wearfail};
-    #regexp {$cmc_ln} {^You already wield it} {_cmc_wearfail};
+#NOP -- Permanent triggers for the single line events. Priority 1, they never compete with anything else.;
+#NOP -- They match natively, so they cost nothing on other lines. The old _cmc_line2 list became these actions.;
+#NOP -- The line text goes into cmc_ln first, _cmc_wearfail prints it. A #showme of that text fires actions again, so;
+#NOP -- _cmc_abort sets cmc_sw before it prints and _cmc_wearfail only acts while cmc_sw is wear.;
+#action {^You keep all your cmcs.} {#var cmc_ln {You keep all your cmcs.};_cmc_scan_begin} {1};
+#action {The CMC-660 life-support system detects critical health condition} {#var cmc_ln {The CMC-660 life-support system detects critical health condition};_cmc_kick} {1};
+#action {and pumps endorphins and adrenaline straight into your heart} {#var cmc_ln {and pumps endorphins and adrenaline straight into your heart};_cmc_kick2} {1};
+#action {You remove your cmc660.} {#var cmc_ln {You remove your cmc660.};_cmc_removed} {1};
+#action {You wear the cmc660.} {#var cmc_ln {You wear the cmc660.};_cmc_wore} {1};
+#action {You can't wear the cmc660} {#var cmc_ln {You can't wear the cmc660};_cmc_wearfail} {1};
+#action {You already wear the cmc660} {#var cmc_ln {You already wear the cmc660};_cmc_wearfail} {1};
+#action {^You already wield it} {#var cmc_ln {You already wield it};_cmc_wearfail} {1};
+
+#NOP -- Keep the temporary RECEIVED LINE event in step with the state. It is needed while a scan window is open (cmc_scanning);
+#NOP -- or a swap is running (cmc_sw not idle), and never otherwise. Cheap, safe to call at any time, called after every;
+#NOP -- state change, from the heartbeat and from cmcoff and cmcsafe. The percent signs are doubled because the body is;
+#NOP -- written inside an alias.;
+#alias {_cmc_watch} {
+    #if {$cmc_scanning || "$cmc_sw" != "idle"} {
+        #if {!$cmc_watching} {
+            #var cmc_watching 1;
+            #event {RECEIVED LINE} {#var cmc_ln {%%1};_cmc_line};
+        };
+    } {
+        #if {$cmc_watching} {
+            #var cmc_watching 0;
+            #unevent {RECEIVED LINE};
+        };
+    };
 };
 
 #NOP ----------------------------------------------------------------------;
@@ -118,6 +140,7 @@
 #alias {_cmc_scan_begin} {
     #undelay cmc_scan_to;
     #var cmc_scanning 1;
+    _cmc_watch;
     #list cmc_buf clear;
     #delay {cmc_scan_q} {_cmc_scan_done} {$cmc_scan_quiet};
 };
@@ -161,6 +184,7 @@
         #var cmc_scan_t $cmc_now;
         #var cmc_scan_ok 1;
         _cmc_after_scan;
+        _cmc_watch;
     };
 };
 
@@ -169,6 +193,7 @@
     #var cmc_scan_ok 0;
     #showme {<faa>CMC: no answer to keep all cmc, the suit list was not updated.<088>};
     _cmc_after_scan;
+    _cmc_watch;
 };
 
 #NOP -- Everything that waits for a scan continues here.;
@@ -327,6 +352,7 @@
                 #var cmc_sw_key {$cmc_suits[$cmc_pick][key]};
                 #var cmc_sw_from $cmc_worn;
                 #var cmc_sw {wait};
+                _cmc_watch;
                 #showme {<fca>CMC: swapping to $cmc_suits[$cmc_pick][tier] day $cmc_suits[$cmc_pick][day] in $cmc_swap_delay s.<088>};
                 #delay {cmc_sw_go} {_cmc_swap_start} {$cmc_swap_delay};
             };
@@ -412,6 +438,7 @@
 #alias {_cmc_swap_confirm} {
     #undelay cmc_sw_to;
     #var cmc_sw {idle};
+    _cmc_watch;
     #if {$cmc_scan_ok && $cmc_worn > 0} {
         #if {"$cmc_suits[$cmc_worn][key]" == "$cmc_sw_key"} {
             #showme {<afa>CMC: swap done, wearing suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]).<088>};
@@ -435,15 +462,18 @@
 #alias {_cmc_abort} {
     #undelay cmc_sw_to;
     #undelay cmc_sw_go;
-    #showme {<faa>CMC: !!! swap ABORTED: %1. Rescanning. !!!<088>};
+    #NOP -- cmc_sw first: the text below can contain a game line that fires the wear failure actions again.;
     #var cmc_sw {abortscan};
     #var cmc_scanning 0;
     #var cmc_scan_req 0;
+    _cmc_watch;
+    #showme {<faa>CMC: !!! swap ABORTED: %1. Rescanning. !!!<088>};
     _cmc_scan;
 };
 
 #alias {_cmc_swap_report} {
     #var cmc_sw {idle};
+    _cmc_watch;
     #if {$cmc_scan_ok && $cmc_worn > 0} {
         #showme {<fca>CMC: after the abort you wear suit $cmc_worn ($cmc_suits[$cmc_worn][tier] day $cmc_suits[$cmc_worn][day]).<088>};
     } {
@@ -512,6 +542,7 @@
 
 #alias {cmcoff} {
     #var cmc_go_pend 0;
+    _cmc_watch;
     #if {$cmc_harvest} {
         _cmc_disarm {cmcoff};
     } {
@@ -523,6 +554,7 @@
     #var cmc_go_pend 0;
     #var cmc_harvest 0;
     #var cmc_restore_pend 0;
+    _cmc_watch;
     _cmc_heals_on;
     _cmc_persist;
     #showme {<afa>+++ cmcsafe: HEALS BACK ON: $cmc_heals_back +++<088>};
@@ -552,6 +584,7 @@
 #NOP -- Heartbeat (chars/cable/heartbeat.tin calls this every beat), disconnect and crash safety.;
 #NOP ----------------------------------------------------------------------;
 #alias {_cmc_beat} {
+    _cmc_watch;
     _cmc_now;
     #math cmc_age {$cmc_now - $cmc_boot_t};
     #if {$cmc_age >= $cmc_boot_wait} {
@@ -586,6 +619,7 @@
     #var cmc_scan_req 0;
     #var cmc_go_pend 0;
     #var cmc_auto_done 0;
+    _cmc_watch;
     _cmc_now;
     #var cmc_boot_t $cmc_now;
     #if {$cmc_harvest} {
@@ -712,6 +746,7 @@
     #var cmc_scan_t 0;
     #var cmc_scan_ok 0;
     #var cmc_scanning 0;
+    #var cmc_watching 0;
     #var cmc_scan_req 0;
     #var cmc_scan_show 0;
     #var cmc_kicked {};
@@ -745,3 +780,6 @@
         };
     };
 };
+
+#NOP -- Reading this file again while a scan or swap runs must keep the line event in step with the state.;
+_cmc_watch;
