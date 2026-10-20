@@ -25,12 +25,15 @@
 
         #gag {The sticky cocoon absorbs part of the attack!};
 
-        #NOP Erah Shield;
-        #gag {%* bashes %* with %* shield, cutting %* and sending %* reeling backward.};
-        #action {%* bashes %* with %* shield, cutting %* and sending %*} {
+        #NOP Erah Shield, other players bashing. The emote is long and wraps after any word, for example after sending him,;
+        #NOP after sending him reeling, after cutting it and, or not at all. Gag the first line, and when it does not end in;
+        #NOP backward. arm ONE catch for the tail line (backward. is always the last word) that expires after 1 second.;
+        #action {%w bashes %* with %* shield, cutting %*} {
             #line gag;
-            #line oneshot #act {backward.} {#line gag;};
-            #line oneshot #act {reeling backward.} {#line gag;};
+            #regexp {%%4} {backward.$} {#NOP} {
+                #line oneshot #action {backward.$} {#line gag} {2};
+                #delay {bashgag} {#unaction {backward.$}} {1};
+            };
         } {2};
 
         #NOP Feline Shield;
