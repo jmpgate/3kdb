@@ -781,5 +781,9 @@
     };
 };
 
+#NOP -- A tt++ that loaded an older cmc.tin keeps cmc_loaded 1 and skips the block above, so cmc_watching must be set here too.;
+#NOP -- Without it every _cmc_watch call (each heartbeat) fails with #SYNTAX #IF.;
+#if {!&{cmc_watching}} {#var cmc_watching 0};
+
 #NOP -- Reading this file again while a scan or swap runs must keep the line event in step with the state.;
 _cmc_watch;
