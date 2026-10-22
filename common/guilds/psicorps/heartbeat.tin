@@ -163,7 +163,9 @@
 		#NOP -- If convert and bioful strategies are both enabled, we will use convert if available to save HPs;
 		
 		#NOP -- Convert calcs;
-		#if {$my[sp][percent] > 0.99 && $psi_missing >= $my[sp][max] * $sp_to_psi_ratio} {
+		#NOP -- Convert takes at most max SP and leaves the rest, so the psi gained is min(current,max) * ratio. SP above max still qualifies.;
+		#if {$my[sp][current] < $my[sp][max]} {#var conv_sp $my[sp][current]} {#var conv_sp $my[sp][max]};
+		#if {$my[sp][percent] > 0.99 && $psi_missing >= $conv_sp * $sp_to_psi_ratio} {
 			checkStrategy {convert} {_use_power convert};
 		};
 

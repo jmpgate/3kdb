@@ -131,9 +131,11 @@
 #sub {^{A blue light engulfs your body as you use psionic energy to repair damage|to your cells.}$} {
 	<159>%0<900>
 };
+#NOP -- Convert only takes up to max SP and leaves the rest in the pool, so subtract what was converted (%1) instead of zeroing.;
 #action {You convert %d spell points into %d psionic energy.} {
-	#var my[sp][current] 0;
-	#var my[sp][percent] 0;
+	#math my[sp][current] {$my[sp][current] - %1};
+	#if {$my[sp][current] < 0} {#var my[sp][current] 0};
+	#math my[sp][percent] {1.00 * $my[sp][current] / $my[sp][max]};
 } {2};
 
 #NOP ---- Implants;
