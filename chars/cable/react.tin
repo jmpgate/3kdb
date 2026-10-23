@@ -247,9 +247,18 @@
 #NOP ----------------------------------------------------------------------;
 #NOP -- Stun loop with greater concussion, see stun and soff in commands.tin;
 #NOP ----------------------------------------------------------------------;
-#action {is stunned by the force of the blow.} {#var restun 1} {4};
+#action {is stunned by the force of the blow.} {#var restun 1;#var cable_stun_tries 0;#var cable_stun_retry 0} {4};
 #NOP -- The recast on shakes off is only for the old stunloop ticker (cable_stunloop 1);
 #action {shakes off the blow.} {
+    #if {$cable_stunloop != 1 && $cable_stun_last > 0 && !$cable_stun_giveup} {
+        #if {$cable_stun_tries >= 3} {
+            #var cable_stun_giveup 1;
+            #var cable_stun_retry 0;
+            #showme {<179>stun failed 3 times, not retrying on this mob};
+        } {
+            #var cable_stun_retry 1;
+        };
+    };
     #if {$cable_stunloop == 1} {
         #if {$restun >= 3} {
             #var restun 1;
