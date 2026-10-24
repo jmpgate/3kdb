@@ -275,7 +275,7 @@
 #list cable_pcat add {{{name} {pyrokinesis} {key} {} {cat} {X}}};
 #list cable_pcat add {{{name} {kinetic punch} {key} {} {cat} {X}}};
 #list cable_pcat add {{{name} {valor} {key} {Vr} {cat} {M}}};
-#list cable_pcat add {{{name} {brightsight} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {brightsight} {key} {Bs} {cat} {U}}};
 #list cable_pcat add {{{name} {talons} {key} {Tl} {cat} {M}}};
 #list cable_pcat add {{{name} {verve} {key} {Vv} {cat} {M}}};
 #list cable_pcat add {{{name} {burst} {key} {Burst} {cat} {R}}};

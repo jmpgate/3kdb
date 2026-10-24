@@ -33,7 +33,7 @@
 #list psi_powers add {{{category} {} {power} {pyrokinesis} {tier} {1}   {psi} {5}   {stam} {0} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key} {}}};
 #list psi_powers add {{{category} {} {power} {kinetic punch} {tier} {1}   {psi} {5}   {stam} {5} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key} {}}};
 #list psi_powers add {{{category} {} {power} {valor} {tier} {1}   {psi} {5}   {stam} {0} {psi_maint} {1} {stam_maint} {0} {combat} {1} {key} {Vr}}};
-#list psi_powers add {{{category} {} {power} {brightsight} {tier} {1}  {psi} {10}   {stam} {0} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key} {}}};
+#list psi_powers add {{{category} {} {power} {brightsight} {tier} {1}  {psi} {10}   {stam} {0} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key} {Bs}}};
 #list psi_powers add {{{category} {} {power} {talons} {tier} {1}   {psi} {5}   {stam} {0} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key}{Tl}}};
 #list psi_powers add {{{category} {} {power} {verve} {tier} {1}  {psi} {15}   {stam} {0} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key}{Vv}}};
 #list psi_powers add {{{category} {} {power} {burst} {tier} {1}  {psi} {10}  {stam} {10} {psi_maint} {0} {stam_maint} {0} {combat} {1} {key} {Burst}}};
