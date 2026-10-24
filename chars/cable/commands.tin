@@ -92,17 +92,6 @@
 };
 #alias {qoff} {#unticker {bequick}};
 
-#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet ("... torch on the ground in front of you.").;
-#NOP -- Pick it up and look at it so you can read it. The old trigger fired on that line at any time, so this only reacts for;
-#NOP -- 8 seconds after you type [ea, other players' text cannot trigger a get.;
-#var ea_pending 0;
-#alias {[ea} {
-    #var ea_pending 1;
-    #delay {ea_pending} {#var ea_pending 0} {8};
-    #send {[ea %0};
-};
-#NOP -- The trigger that picks the item up is in react.tin.;
-
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
 #NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
 #NOP -- The game takes the gloves off by itself when a ring comes off, so they only need wearing again at the end.;

@@ -198,10 +198,8 @@
     #if {$autoforge == 1} {eaforge};
 } {4};
 
-#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet. Pick it up and look at it, only for 8 seconds after [ea;
-#action {^%* on the ground in front of you.} {
-    #if {$ea_pending} {get %1;l at %1};
-} {4};
+#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet ("... torch on the ground in front of you."). Pick up the item (the last word before on the ground) and look at it, every time.;
+#action {%w on the ground in front of you.} {get %1;l at %1} {4};
 
 #NOP -- Call weaponry makes a random weapon. Parse the type from the message, look at it (it lands in your inventory), then keep it when the classification is over 50;
 #action {^You fold space and pull a psimetal %* from the realms.} {#var cweap {%1};look at %1} {4};
