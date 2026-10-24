@@ -71,6 +71,8 @@ _cable_cg_gags;
 #NOP -- Cyborg, necromancer and knight gags were left out, cable is a psicorps.;
 #class {gags_cable_always} {kill};
 #class {gags_cable_always} {open};
+#NOP -- Melee tickle lines (You tickled X in the stomach.), always gagged;
+#gag {^You tickled %*};
 #gag {YOU FRENZY!!!};
 #gag {Your feral rage allows you to shrug off some of the blow.};
 #gag { screams in agony!$};
