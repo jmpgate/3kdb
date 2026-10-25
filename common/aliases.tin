@@ -398,6 +398,6 @@
 #NOP -- Zelligar run. .zell walks from the castle entrance to the golem room, searches for the gloves and keeps them. The trigger then;
 #NOP -- fires on the keep line and runs the rest (key 1, key 2, Zelligar) using the map speedruns zelligars2 to zelligars4.;
 #alias {.zell} {scaler 130;n;scaler 150;n;w;n;nw;n;e;e;e;s;s;#3 {[su golem};search shelves;get gloves;keep gloves};
-#action {^You keep Gloves of Acid Protection.} {go zelligars2;get key;go zelligars3;get key;go zelligars4} {5};
+#action {^You keep %*Gloves of Acid Protection.} {go zelligars2;get key;go zelligars3;get key;go zelligars4} {5};
 
 #class {default_aliases} {close};
