@@ -33,8 +33,6 @@
 #read chars/cable/react.tin;
 #NOP -- CMC-660 counting, rotation and heal harvest (cmc, cmcscan, cmcgo, cmcoff, cmcsafe);
 #read chars/cable/cmc.tin;
-#NOP -- Section Z push bot support (szmark szkill szmore szskip szreport szstatus szlearn szstam szset);
-#read chars/cable/szc.tin;
 
 #NOP -- Sticky input line: the sent command stays in the input buffer (replaces the ghost line in common/events.tin);
 #NOP -- Must be read after common/events.tin, which is true for this file;
