@@ -92,10 +92,12 @@
 };
 #alias {qoff} {#unticker {bequick}};
 
-#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet. The item name is the alias argument, so after the cast (one game round) pick it up and look at it. No trigger.;
+#NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet. One alias, no trigger and no delay: the item name is the argument,;
+#NOP -- so it casts, picks the item up and looks at it in order. Extra commands in a round cost stamina, which is accepted here.;
 #alias {[ea} {
     #send {[ea %0};
-    #delay 2 {get %0;l at %0};
+    get %0;
+    l at %0;
 };
 
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
