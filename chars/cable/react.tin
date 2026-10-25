@@ -198,10 +198,10 @@
     #if {$autoforge == 1} {eaforge};
 } {4};
 
-#NOP -- Call weaponry makes a random weapon. Parse the type from the message, look at it (it lands in your inventory), then keep it when the classification is over 50;
+#NOP -- Call weaponry makes a random weapon. Parse the type from the message, look at it (it lands in your inventory), then keep it and pl it when the classification is over 50;
 #action {^You fold space and pull a psimetal %* from the realms.} {#var cweap {%1};look at %1} {4};
 #action {This weapon's classifications: %d %*} {
-    #if {&{cweap}} {#if {%1 > 50} {keep $cweap} {drop $cweap}};
+    #if {&{cweap}} {#if {%1 > 50} {keep $cweap;pl $cweap} {drop $cweap}};
 } {4};
 
 #NOP ----------------------------------------------------------------------;
