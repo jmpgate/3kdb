@@ -3,12 +3,9 @@
 
 #kill all;
 
-#NOP -- Replace byron below with your character (LOWER CASE).  Extend this to player5, player6, etc. to add more characters beyond 4;
-#var player1 cable;
-#var player2 scrimshaw;
-#var player3 ythazz;
-#var player4 tick;
-#var player5 ix;
+#NOP -- The character list (player1 to player5), charlogin, charpick, charmenu, swt, um and the login events live in login.tin;
+#NOP -- so they can be read again in a running game with reload login. Never #read 3k.tin in a running game, the #kill all above wipes it.;
+#read login.tin;
 
 
 #NOP -- This displays the options when you open tintin;
@@ -24,75 +21,3 @@
 #macro {3} {charlogin $player3};
 #macro {4} {charlogin $player4};
 #macro {5} {charlogin $player5};
-
-#NOP -- When you disconnect, these options will again display to log back in;
-#event {SESSION DEACTIVATED} {
-    #echo {1: $player1};
-    #echo {2: $player2};
-    #echo {3: $player3};
-    #echo {4: $player4};
-    #echo {5: $player5};
-};
-
-#NOP -- Log in as a character: load its file (which starts the session), send the name, and drop the number key macros.;
-#NOP -- This is what the 1-5 keys and swt both run, so they cannot drift apart.;
-#alias {charlogin} {
-    #read chars/%1/%1.tin;
-    %1;
-    um;
-};
-
-#NOP -- charpick <number or name> sets char_pick to a character name from the list above, or leaves it empty.;
-#alias {charpick} {
-    #var char_pick {};
-    #if {"%1" != "" && ("%1" == "1" || "%1" == "$player1")} {#var char_pick $player1};
-    #if {"%1" != "" && ("%1" == "2" || "%1" == "$player2")} {#var char_pick $player2};
-    #if {"%1" != "" && ("%1" == "3" || "%1" == "$player3")} {#var char_pick $player3};
-    #if {"%1" != "" && ("%1" == "4" || "%1" == "$player4")} {#var char_pick $player4};
-    #if {"%1" != "" && ("%1" == "5" || "%1" == "$player5")} {#var char_pick $player5};
-};
-
-#NOP -- swt <number or name> saves, drops this session and logs in as another character, e.g. swt 2 or swt ythazz. The same character is allowed, swt cable is a full reload.;
-#NOP -- Same steps as ld and then charlogin, which is what the number keys run. The login happens in the global session;
-#NOP -- 2.5 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
-#alias {swt} {
-    charpick {%1};
-    #if {"%1" == ""} {
-        #showme {<179>swt <119>who? swt <number or name>:};
-        charmenu;
-    } {
-        #if {"$char_pick" == ""} {
-            #showme {<179>swt <119>%1 is not in the character list.};
-            charmenu;
-        } {
-            #var swt_cmd {charlogin $char_pick};
-            #showme {<179>swt <129>switching to $char_pick};
-            _variable_export;
-            #gts {#delay {swt_go} {$swt_cmd} {2.5}};
-            #delay 1 {#zap};
-        };
-    };
-};
-
-#NOP -- Automatic password. When the session connects, wait for the game's Password: prompt and send the saved password once.;
-#NOP -- The password is read straight from chars/<name>/private/password by #textin, it never goes into a variable, vars.tin or the log.;
-#NOP -- It is only armed for 30 seconds after connecting, so a later line that says Password: cannot trigger it. No file means you type it.;
-#event {SESSION CONNECTED} {
-    #script {pw_check} {test -f chars/$user/private/password && echo yes || echo no};
-    #if {"$pw_check[1]" == "yes"} {
-        #line oneshot #action {Password:} {#textin chars/$user/private/password} {1};
-        #delay {login_pw_off} {#unaction {Password:}} {30};
-    };
-};
-
-#NOP -- The character list. Also printed by ld, because zapping a session does not raise SESSION DEACTIVATED.;
-#alias {charmenu} {
-    #echo {Connect to:};
-    #echo {1: $player1};
-    #echo {2: $player2};
-    #echo {3: $player3};
-    #echo {4: $player4};
-    #echo {5: $player5};
-};
-
-#alias {um} {#unmacro {%d}};
