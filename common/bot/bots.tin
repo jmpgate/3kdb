@@ -313,6 +313,7 @@
 .add_bot {crystals1} {crystals1} {Crystals Level 1} {10812} {1} {1};
 .add_bot {crystals4} {crystals4} {Crystals Level 4} {11643} {1} {1};
 .add_bot {icyblue} {icyblue} {Icy Blue} {23844} {0} {0};
+.add_bot {icy} {icy} {Icy Blue, ice women only, burn and get ring (cable)} {23844} {0} {0};
 .add_bot {knights} {knights} {Knights of Erah Training} {28795} {0} {0};
 .add_bot {banshees} {banshees} {Banshee's Lair: Levels 1-4} {27705} {1} {0};
 .add_bot {banshees12} {banshees12} {Banshee's Lair: Levels 1-2} {27705} {1} {0};
