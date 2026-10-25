@@ -94,7 +94,6 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias owl {#var weap %*;unwield #weap;touch dragon rune;wield rod;touch owl rune;#delay {600} {unwield rod;wield $weap}};
 #alias ex {l at %1 %2;search %1 %2};
 #alias rr {ring bell;mapgo hell};
-#alias mm {mapgo home};
 #alias eaforge {#4 {[ea armor;get armor};drop forge;#4 {reforge armor with little from blunt to defense;dispose armor};get forge;keep forge};
 
 #NOP -- Mystic knight shield: msk swaps the shield and sets the game repeat to bash in every fight, mskoff undoes it.;

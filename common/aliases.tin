@@ -422,4 +422,19 @@
     _zell_wait {6579} {get key;go zelligars3;_zell_wait {6620} {get key;go zelligars4}};
 } {5};
 
+#NOP -- mm moves the MAP (not you) to a place, to fix a map that is out of sync. mm <name> uses a speedrun or room name like mapgo.;
+#NOP -- With no name it uses the home room of the current character (set with .setHome), or the shared home speedrun when none is set.;
+#alias {mm} {
+    #if {"%1" != ""} {
+        mapgo %0;
+    } {
+        #if {&my[home_vnum] && "$my[home_vnum]" != ""} {
+            #map goto $my[home_vnum];
+            #showme {<179>mm<088> map moved to your home, room $my[home_vnum]};
+        } {
+            mapgo home;
+        };
+    };
+};
+
 #class {default_aliases} {close};
