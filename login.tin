@@ -20,11 +20,10 @@
     #echo {5: $player5};
 };
 
-#NOP -- Log in as a character: load its file (which starts the session), send the name, and drop the number key macros.;
+#NOP -- Log in as a character: load its file, which starts the session. The name and password are sent by the SESSION CONNECTED event below.;
 #NOP -- This is what the 1-5 keys and swt both run, so they cannot drift apart.;
 #alias {charlogin} {
     #read chars/%1/%1.tin;
-    %1;
     um;
 };
 
@@ -60,15 +59,15 @@
     };
 };
 
-#NOP -- Automatic password. When the session connects, wait for the game's Password: prompt and send the saved password once.;
+#NOP -- Automatic login. The moment the session connects, send the character name and then the saved password as one burst.;
+#NOP -- Nothing else is sent in between, so the splash screen that waits for an Enter never appears. The old Password: action is gone;
+#NOP -- on purpose, the password is sent in this one place only and cannot be sent twice. Revert with git if the game wants a pause.;
 #NOP -- The password is read straight from chars/<name>/private/password by #textin, it never goes into a variable, vars.tin or the log.;
-#NOP -- It is only armed for 30 seconds after connecting, so a later line that says Password: cannot trigger it. No file means you type it.;
+#NOP -- No file means only the name is sent and you type the password. This runs on every connect, also a manual reconnect.;
 #event {SESSION CONNECTED} {
     #script {pw_check} {test -f chars/$user/private/password && echo yes || echo no};
-    #if {"$pw_check[1]" == "yes"} {
-        #line oneshot #action {Password:} {#textin chars/$user/private/password} {1};
-        #delay {login_pw_off} {#unaction {Password:}} {30};
-    };
+    #send {$user};
+    #if {"$pw_check[1]" == "yes"} {#textin chars/$user/private/password};
 };
 
 #NOP -- The character list. Also printed by ld, because zapping a session does not raise SESSION DEACTIVATED.;
