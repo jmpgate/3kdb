@@ -59,7 +59,7 @@ touch angel rune;
 #alias {ksl} {
     #showme {<179>ksl<088> kill rooms: *szc_kill[]};
 };
-#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. Marked rooms: &szc_kill[]};
+#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. ksl lists the marked rooms};
 
 #class {bot} {close}
 #read common/bot/generic.tin;
