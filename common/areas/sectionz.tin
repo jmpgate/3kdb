@@ -12,10 +12,12 @@
 #alias {eat-caps1} {swallow blue capsule};
 
 #NOP -- SECTIONZ CONTINUE CODES FOR LVL 20 & 40;
-#alias {continue40} {enter $s40};
-#alias {continue20} {enter $s20};
-#action {Just a reminder, your continue code for Section 40 is %w} {#var s40 %1} {2};
-#action {Just a reminder, your continue code for Section 20 is %w} {#var s20 %1} {2};
+#NOP -- The game prints the codes only when you pause. Keep them in sectionz[N], which status.tin saves across restarts (maphelper.tin has a;
+#NOP -- same-line trigger for it that never fires, because only one trigger runs per line and this one has the lower priority number).;
+#NOP -- s40 and s20 are kept as copies. With no saved code the continue aliases stop instead of sending a bad code that burns a continue.;
+#alias {continue40} {#if {&sectionz[40] && "$sectionz[40]" != ""} {enter $sectionz[40]} {#showme {<179>continue40<088> no saved code, pause the game once first}}};
+#alias {continue20} {#if {&sectionz[20] && "$sectionz[20]" != ""} {enter $sectionz[20]} {#showme {<179>continue20<088> no saved code, pause the game once first}}};
+#action {Just a reminder, your continue code for Section %d is %w} {#var sectionz[%1] {%2};#var s%1 {%2}} {2};
 
 #NOP -- Pissed off the developer tag;
 #action {^Developer unlocks and opens the large steel door.$} {say hostage} {2};
