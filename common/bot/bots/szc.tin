@@ -1,0 +1,65 @@
+#class {bot} {kill}
+#class {bot} {open}
+
+#var {area} {Section Z};
+#var check_room 0;
+
+#NOP -- mobs are evil, set rolm to angel;
+touch angel rune;
+
+#NOP -- cable: runes to touch when ready during fights (strategy runes), in this order;
+#list bot_runes create {raven;owl};
+#var bot_runes_area {Section Z};
+
+#var bot_message_1 '----  SECTION Z (szc, look only)  ----';
+#showme $bot_message_1;
+
+#var {bot[path]} {s;w;d;s;se;ne;n;u;w;s;w;s;e;e;d;n;n;e;e;d;e;se;n;n;u;s;se;d;n;w;w;s;enter portal;w;nw;n;u;s;se;ne;n;d;n;w;n;d;w;n;d;w;n;n;e;d;w;s;s;w;u;w;w;enter portal;w;n;n;e;e;d;s;s;e;e;d;s;w;n;d;n;ne;e;e;e;se;se;e;e;ne;e}
+
+#list botmobs clear;
+#list botmobs add {{{long} {Galga} {target} {galga}}};
+#list botmobs add {{{long} {A Spiral Gun} {target} {gun}}};
+#list botmobs add {{{long} {A Groma} {target} {groma}}};
+#list botmobs add {{{long} {A Cloud Eye} {target} {eye}}};
+#list botmobs add {{{long} {A Clone Soldier} {target} {soldier}}};
+#list botmobs add {{{long} {A Leago} {target} {leago}}};
+#list botmobs add {{{long} {A Leeva} {target} {leeva}}};
+#list botmobs add {{{long} {A Ripper} {target} {ripper}}};
+#list botmobs add {{{long} {A Massive Generator} {target} {generator}}};
+#list botmobs add {{{long} {Zamuza} {target} {zamuza}}};
+#list botmobs add {{{long} {Balba} {target} {balba}}};
+#list botmobs add {{{long} {Brain} {target} {brain}}};
+
+
+
+
+#NOP -- szc: same path and mob list as sectionz-40, but kill only LOOKS at the mob. You move it yourself ([su <mob>) and continue with ..;
+#NOP -- ks marks the current room as a kill room (kill really attacks there). Marks are saved in chars/cable/private/szc_kill.tin;
+#NOP -- as lines like #var szc_kill[12345] {1}, last line wins, so the main bot can read that file later.;
+#if {!&szc_kill[]} {#var szc_kill {}};
+#script {szc_chk} {test -f chars/cable/private/szc_kill.tin && echo yes || echo no};
+#if {"$szc_chk[1]" == "yes"} {#read chars/cable/private/szc_kill.tin};
+
+#alias {kill} {
+    #map get roomvnum szc_here;
+    #if {&szc_kill[$szc_here]} {#send {kill %0}} {look at %0};
+};
+#alias {ks} {
+    #map get roomvnum szc_here;
+    #var szc_kill[$szc_here] {1};
+    #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
+    #showme {<179>ks<088> room $szc_here marked kill (&szc_kill[] marked)};
+};
+#alias {ksx} {
+    #map get roomvnum szc_here;
+    #unvar szc_kill[$szc_here];
+    #line log {chars/cable/private/szc_kill.tin} {#unvar szc_kill[$szc_here]};
+    #showme {<179>ksx<088> room $szc_here unmarked};
+};
+#alias {ksl} {
+    #showme {<179>ksl<088> kill rooms: *szc_kill[]};
+};
+#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. Marked rooms: &szc_kill[]};
+
+#class {bot} {close}
+#read common/bot/generic.tin;

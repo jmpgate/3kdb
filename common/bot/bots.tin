@@ -368,6 +368,7 @@
 .add_bot {sectionz-fast} {sectionz-fast} {Section Z Fast Path} {24787} {0} {0};
 .add_bot {sectionz-20} {sectionz-20} {Section Z Sec 20 Start} {24948} {0} {0};
 .add_bot {sectionz-40} {sectionz-40} {Section Z Sec 40 Start} {25088} {0} {0};
+.add_bot {szc} {szc} {Section Z Sec 40 Start, look only, ks marks kill rooms (cable)} {25088} {0} {0};
 .add_bot {whores} {whores} {Whorehouse} {2084} {1} {1};
 .add_bot {whores-easy} {whores-easy} {Whorehouse} {2084} {1} {1};
 .add_bot {starcraft2} {starcraft2} {Starcraft 2: Brood War (no zerglings)} {8208} {1} {1};
