@@ -40,9 +40,33 @@ touch angel rune;
 #script {szc_chk} {test -f chars/cable/private/szc_kill.tin && echo yes || echo no};
 #if {"$szc_chk[1]" == "yes"} {#read chars/cable/private/szc_kill.tin};
 
+#NOP -- Mobs that always die, by keyword. Defaults below, km adds, kmx removes, saved in chars/cable/private/szc_killmobs.tin the same way.;
+#var szc_km[galga] {1};
+#var szc_km[generator] {1};
+#var szc_km[brain] {1};
+#script {szc_chk2} {test -f chars/cable/private/szc_killmobs.tin && echo yes || echo no};
+#if {"$szc_chk2[1]" == "yes"} {#read chars/cable/private/szc_killmobs.tin};
+
+#NOP -- kill attacks in a marked room or when the target matches a kill mob keyword, otherwise it only looks.;
 #alias {kill} {
     #map get roomvnum szc_here;
-    #if {&szc_kill[$szc_here]} {#send {kill %0}} {look at %0};
+    #var szc_do 0;
+    #if {&szc_kill[$szc_here]} {#var szc_do 1};
+    #foreach {*szc_km[]} {szc_k} {#regexp {%0} {$szc_k} {#var szc_do 1}};
+    #if {$szc_do} {#send {kill %0}} {look at %0};
+};
+#alias {km} {
+    #var szc_km[%1] {1};
+    #line log {chars/cable/private/szc_killmobs.tin} {#var szc_km[%1] {1}};
+    #showme {<179>km<088> %1 always dies};
+};
+#alias {kmx} {
+    #unvar szc_km[%1];
+    #line log {chars/cable/private/szc_killmobs.tin} {#unvar szc_km[%1]};
+    #showme {<179>kmx<088> %1 removed from the kill mobs};
+};
+#alias {kml} {
+    #showme {<179>kml<088> kill mobs: *szc_km[]};
 };
 #alias {ks} {
     #map get roomvnum szc_here;
@@ -59,7 +83,7 @@ touch angel rune;
 #alias {ksl} {
     #showme {<179>ksl<088> kill rooms: *szc_kill[]};
 };
-#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. ksl lists the marked rooms};
+#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. km kmx kml do the same for kill mob names};
 
 #class {bot} {close}
 #read common/bot/generic.tin;
