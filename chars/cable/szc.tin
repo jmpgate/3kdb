@@ -374,6 +374,18 @@
     };
 };
 
+#NOP -- Called when the bot file loads, so a prompt or hold left over from a stopped run does not block it.;
+#alias {_szc_reset} {
+    #undelay {szc_round};
+    #undelay {szc_prompt_rep};
+    #undelay {szc_stamwait};
+    #undelay {szc_skipwait};
+    #undelay {szc_stepdog};
+    _szc_watch_off;
+    #var szc_hold 0;
+    #var szc_p {{active}{0}{busy}{0}{prompt}{0}{skip}{0}};
+};
+
 #NOP -- Called first by the bot override. Returns 1 when the bot must not act now.;
 #NOP -- Functions share the result variable, so the nested stamina call comes first.;
 #function {szc_busy} {

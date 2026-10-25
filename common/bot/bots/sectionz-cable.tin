@@ -40,6 +40,7 @@ touch angel rune;
 
 #NOP -- cable: the push logic needs chars/cable/szc.tin (normally read by chars/cable/config.tin);
 #if {!&{szc_loaded}} {#read chars/cable/szc.tin};
+_szc_reset;
 
 #NOP -- Overrides of generic.tin, defined after it in class bot so .stop removes them with the bot.;
 #NOP -- .determineBotAction is a copy of the generic.tin one with three hooks marked cable.;

@@ -457,8 +457,9 @@ def s_copies():
     v = [901, 902, 903]
     g, out, _ = run('copies', v, chain(v, ['e', 'e']), 'e;e',
                     {902: [Mob('A Leago', 'leago', moves_on=1, count=2)]},
-                    lambda c: c['wait_for'](r'Bot finished', 25))
-    check('copies', len(g.cmds('[su')) == 2 and not g.cmds('kill') and complete(g), 'two copies {2}: both pushed in one round, then the step')
+                    lambda c: c['wait_for'](r'Bot finished', 25),
+                    pre='#var szc_p[prompt] 1;#var szc_hold 1')
+    check('copies', len(g.cmds('[su')) == 2 and not g.cmds('kill') and complete(g), 'two copies {2}: both pushed in one round, then the step (prompt and hold left from an old run are reset)')
     return out
 
 
