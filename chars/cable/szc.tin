@@ -1,0 +1,586 @@
+#NOP ======================================================================;
+#NOP -- Section Z push bot support (chars/cable/szc.tin, read from config.tin).;
+#NOP -- The bot itself is common/bot/bots/sectionz-cable.tin (+sectionz-cable), a copy of sectionz-40.;
+#NOP -- Instead of killing every mob on the path it casts the psicorps suggestion power at it so it walks away.;
+#NOP --;
+#NOP -- Data is keyed by room vnum (map roomvnum), so editing the bot path never invalidates it.;
+#NOP -- Saved to chars/cable/private/szc_data.tin (gitignored) on every change, read when this file loads.;
+#NOP --;
+#NOP -- Kill without asking: names in sz_killnames, rooms marked kill (szmark kill or szkill), rooms with one exit.;
+#NOP -- Everything else is pushed, sz_per_round casts per 2 second round, up to sz_max_push casts per mob.;
+#NOP -- At the cap (or when the mob is immune) the bot holds and asks: szkill, szmore N or szskip.;
+#NOP -- Success is judged by state: the mob leave lines seen, then the step itself. A blocked step;
+#NOP -- runs mapUndo (maphelper.tin, The X will not let you pass), which glances and comes back here.;
+#NOP --;
+#NOP -- Message texts below came from old cable logs (2025-12 to 2026-08), not from a live run of this bot.;
+#NOP -- szlearn prints the raw lines after every cast round so they can be checked.;
+#NOP ======================================================================;
+
+#class {szc} {kill};
+#class {szc} {open};
+
+#var szc_loaded 1;
+#var szc_file {chars/cable/private/szc_data.tin};
+#var szc_learnlog {chars/cable/private/szlearn.log};
+
+#NOP -- Message tails, matched after the mob short name (case insensitive). Change with #var if the game differs.;
+#var sz_pat_conf {looks confused for a moment.};
+#var sz_pat_leave {leaves %*.};
+#var sz_pat_bump {bumps into a wall%*};
+#var sz_pat_immune {is immune to your suggestion%*};
+#var sz_pat_hustle {You have reached your hustled command limit.};
+
+#NOP -- Runtime state, never saved.;
+#var szc_arrivals 0;
+#var szc_hold 0;
+#var szc_p {};
+#var szc_p[active] 0;
+#var szc_p[busy] 0;
+#var szc_p[prompt] 0;
+#var szc_p[skip] 0;
+#var szc_r {};
+#var szc_learn 0;
+
+#class {szc} {close};
+
+#NOP -- Saved settings and records live in class szc_state, written with class write.;
+#NOP -- Defaults first, then the saved file overrides them.;
+#alias {_szc_defaults} {
+    #class {szc_state} {open};
+    #var sz_max_push 4;
+    #var sz_per_round 2;
+    #var sz_extra_cost_per_cmd 15;
+    #var sz_su_cost 0;
+    #var sz_stam_low 30;
+    #var sz_stam_resume 60;
+    #var sz_round 2.1;
+    #var sz_skip_wait 6;
+    #var sz_prompt_repeat 30;
+    #var sz_learn_lines 12;
+    #list sz_killnames create {generator;galga;brain};
+    #var szc_db {};
+    #class {szc_state} {close};
+};
+
+#alias {_szc_save} {
+    #system {mkdir -p chars/cable/private};
+    #class {szc_state} {write} {$szc_file};
+};
+
+#alias {_szc_load} {
+    #class {szc_state} {kill};
+    _szc_defaults;
+    #script {szc_exists} {test -f $szc_file && echo 1 || echo 0};
+    #if {"$szc_exists[1]" == "1"} {#read $szc_file};
+};
+
+#NOP -- Stamina percent of max, 100 when the max is not known yet.;
+#function {szc_stpct} {
+    #var result 100;
+    #if {&{my[gp2][max]} && &{my[gp2][current]}} {
+        #if {$my[gp2][max] > 0} {#math result {$my[gp2][current] * 100 / $my[gp2][max]}};
+    };
+};
+
+#NOP -- Extra stamina for a round with n commands: 0 for one, per_cmd x n for two or more, plus the base cost.;
+#function {szc_cost} {
+    #if {%1 >= 2} {#math result {$sz_extra_cost_per_cmd * %1}} {#var result 0};
+    #math result {$result + $sz_su_cost * %1};
+};
+
+#NOP -- Exit count of the current room: the exit list in the room short is the truth, the map is the fallback.;
+#function {szc_exits} {
+    #var result 0;
+    #var szc_ex {};
+    #regexp {$room_short} {{\(([a-z, ]+)\)\s*$}} {#var szc_ex {&2}};
+    #if {"$szc_ex" != ""} {
+        #replace szc_ex {,} {;};
+        #list szc_exl create {$szc_ex};
+        #var result &szc_exl[];
+    } {
+        #map get roomexits szc_mex;
+        #var result &szc_mex[];
+    };
+};
+
+#function {szc_vnum} {#map get roomvnum result};
+
+#NOP -- Record helpers. szc_db[vnum][mob] holds name action source seen casts pushed kills maxc stam last why.;
+#alias {_szc_rec_init} {
+    #if {"$szc_db[%1][%2][seen]" == ""} {
+        #var szc_db[%1][%2] {{name}{}{action}{push}{source}{auto}{seen}{0}{casts}{0}{pushed}{0}{kills}{0}{maxc}{0}{stam}{0}{last}{}{why}{}};
+    };
+    #format szc_today {%t} {%Y-%m-%d};
+    #var szc_db[%1][%2][last] $szc_today;
+};
+
+#alias {_szc_rec_add} {
+    _szc_rec_init {%1} {%2};
+    #math szc_db[%1][%2][%3] {$szc_db[%1][%2][%3] + %4};
+};
+
+#alias {_szc_rec_max} {
+    _szc_rec_init {%1} {%2};
+    #if {%4 > $szc_db[%1][%2][%3]} {#var szc_db[%1][%2][%3] %4};
+};
+
+#NOP -- Auto records never change a manual action.;
+#alias {_szc_rec_action} {
+    _szc_rec_init {%1} {%2};
+    #if {"$szc_db[%1][%2][source]" != "manual"} {#var szc_db[%1][%2][action] %3};
+    #var szc_db[%1][%2][why] {%4};
+};
+
+#alias {_szc_say} {#line ignore #showme {<faa>szc:<088> %1}};
+
+#NOP -- Decide kill or push for mob %1 (target keyword) in the current room. Sets szc_dec and szc_why.;
+#alias {_szc_decide} {
+    #var szc_dec push;
+    #var szc_why {push};
+    #var szc_v @szc_vnum{};
+    #if {"$szc_db[$szc_v][%1][source]" == "manual"} {
+        #var szc_dec $szc_db[$szc_v][%1][action];
+        #var szc_why {manual mark};
+    } {
+        #if {"$szc_db[$szc_v][any][source]" == "manual"} {
+            #var szc_dec $szc_db[$szc_v][any][action];
+            #var szc_why {manual mark (any mob)};
+        } {
+            #list sz_killnames find {%1} szc_ki;
+            #if {$szc_ki > 0} {
+                #var szc_dec kill;
+                #var szc_why {always-kill name};
+            } {
+                #if {@szc_exits{} == 1} {
+                    #var szc_dec kill;
+                    #var szc_why {one exit room};
+                };
+            };
+        };
+    };
+};
+
+#NOP -- Called from the bot override when a bot mob is in the room and no fight is on.;
+#alias {_szc_arrive_mob} {
+    #var szc_v @szc_vnum{};
+    #var szc_t $mob[target];
+    #NOP -- First listed mob that matched the bot list, and how many copies of it are here;
+    #var szc_l {};
+    #loop 1 &room[mobs][] szc_i {
+        #if {"$szc_l" == "" && "$room[mobs][$szc_i][botTarget]" == "1"} {#var szc_l {$room[mobs][$szc_i][name]}};
+    };
+    #var szc_n 0;
+    #loop 1 &room[mobs][] szc_i {
+        #if {"$room[mobs][$szc_i][name]" == "$szc_l"} {#math szc_n {$szc_n + 1}};
+    };
+    #if {$szc_n < 1} {#var szc_n 1};
+    #var szc_s {$szc_l};
+    #replace szc_s {^A } {};
+    #replace szc_s {^An } {};
+    #replace szc_s {^The } {};
+    _szc_decide {$szc_t};
+    #if {"$szc_dec" == "kill"} {
+        _szc_rec_add {$szc_v} {$szc_t} {seen} {1};
+        _szc_rec_add {$szc_v} {$szc_t} {kills} {1};
+        _szc_rec_action {$szc_v} {$szc_t} {kill} {$szc_why};
+        #var szc_db[$szc_v][$szc_t][name] {$szc_l};
+        _szc_save;
+        #var szc_p[active] 0;
+        _szc_say {room $szc_v $szc_t: kill ($szc_why)};
+        .szcKill;
+    } {
+        #if {$szc_p[active] && "$szc_p[vnum]" == "$szc_v" && "$szc_p[target]" == "$szc_t"} {
+            #var szc_p[count] $szc_n;
+            #math szc_p[count] {$szc_p[count] + $szc_p[left]};
+        } {
+            #var szc_p {{active}{1}{busy}{0}{prompt}{0}{skip}{0}{vnum}{$szc_v}{target}{$szc_t}{name}{$szc_l}{short}{$szc_s}{count}{$szc_n}{left}{0}{tries}{0}{total}{0}{cap}{$sz_max_push}{rounds}{0}{stam}{0}};
+            _szc_rec_add {$szc_v} {$szc_t} {seen} $szc_n;
+            #var szc_db[$szc_v][$szc_t][name] {$szc_l};
+        };
+        #if {$szc_p[skip]} {
+            #NOP -- szskip: do not cast here again this visit, try the step again after a wait;
+            #var bot[holding] 1;
+            #delay {szc_skipwait} {#var bot[holding] 0;#var bot[walk] 1;.botStep;_szc_stepdog} {$sz_skip_wait};
+        } {
+            _szc_cast_round;
+        };
+    };
+};
+
+#NOP -- One round of casts, then wait a round and check.;
+#alias {_szc_cast_round} {
+    #if {$szc_p[tries] >= $szc_p[cap]} {
+        _szc_prompt {cap};
+    } {
+        #math szc_n {$szc_p[cap] - $szc_p[tries]};
+        #if {$szc_n > $sz_per_round} {#var szc_n $sz_per_round};
+        #if {$szc_n < 1} {#var szc_n 1};
+        #var szc_c @szc_cost{$szc_n};
+        #var szc_pct 100;
+        #if {&{my[gp2][max]} && &{my[gp2][current]}} {
+            #if {$my[gp2][max] > 0} {#math szc_pct {($my[gp2][current] - $szc_c) * 100 / $my[gp2][max]}};
+        };
+        #if {$szc_pct < $sz_stam_low} {
+            _szc_stam_hold {$szc_pct};
+        } {
+            #var szc_r {{conf}{0}{leave}{0}{bump}{0}{immune}{0}{hustle}{0}{st}{$my[gp2][current]}};
+            _szc_watch_on;
+            #var szc_p[busy] 1;
+            #var bot[holding] 1;
+            #loop 1 $szc_n szc_i {[su $szc_p[target]};
+            #math szc_p[tries] {$szc_p[tries] + $szc_n};
+            #math szc_p[total] {$szc_p[total] + $szc_n};
+            #math szc_p[rounds] {$szc_p[rounds] + 1};
+            #math szc_p[stam] {$szc_p[stam] + $szc_c};
+            _szc_rec_add {$szc_p[vnum]} {$szc_p[target]} {casts} $szc_n;
+            _szc_rec_add {$szc_p[vnum]} {$szc_p[target]} {stam} $szc_c;
+            #delay {szc_round} {_szc_check} {$sz_round};
+        };
+    };
+};
+
+#NOP -- Temporary narrow triggers, only for the mob being pushed and only during the round after a cast.;
+#alias {_szc_watch_on} {
+    #class {szc_watch} {kill};
+    #class {szc_watch} {open};
+    #action {^%i$szc_p[short] $sz_pat_conf} {#math szc_r[conf] {$szc_r[conf] + 1}} {1};
+    #action {^%i$szc_p[short] $sz_pat_leave} {#math szc_r[leave] {$szc_r[leave] + 1}} {1};
+    #action {^%i$szc_p[short] $sz_pat_bump} {#math szc_r[bump] {$szc_r[bump] + 1}} {1};
+    #action {^%i$szc_p[short] $sz_pat_immune} {#math szc_r[immune] {$szc_r[immune] + 1}} {1};
+    #action {^$sz_pat_hustle} {#math szc_r[hustle] {$szc_r[hustle] + 1}} {1};
+    #class {szc_watch} {close};
+};
+
+#alias {_szc_watch_off} {#class {szc_watch} {kill}};
+
+#alias {_szc_check} {
+    #var szc_p[busy] 0;
+    _szc_watch_off;
+    #if {$szc_learn} {_szc_learn_dump};
+    #if {!$bot[active] || $bot[paused]} {
+        #var szc_p[active] 0;
+        #var bot[holding] 0;
+    } {
+        #NOP -- A cast dropped by the hustle limit is not an attempt;
+        #if {$szc_r[hustle] > 0} {
+            #math szc_p[tries] {$szc_p[tries] - $szc_r[hustle]};
+            #math szc_p[total] {$szc_p[total] - $szc_r[hustle]};
+            _szc_rec_add {$szc_p[vnum]} {$szc_p[target]} {casts} -$szc_r[hustle];
+        };
+        #if {$szc_r[leave] > 0} {
+            #math szc_p[left] {$szc_p[left] + $szc_r[leave]};
+            _szc_rec_add {$szc_p[vnum]} {$szc_p[target]} {pushed} $szc_r[leave];
+            _szc_rec_max {$szc_p[vnum]} {$szc_p[target]} {maxc} $szc_p[tries];
+            _szc_rec_action {$szc_p[vnum]} {$szc_p[target]} {push} {pushed};
+            #var szc_p[tries] 0;
+            #var szc_p[cap] $sz_max_push;
+        };
+        #if {$szc_p[left] >= $szc_p[count]} {
+            _szc_save;
+            _szc_say {room $szc_p[vnum] $szc_p[target]: moved after $szc_p[total] casts, $szc_p[rounds] rounds};
+            #var szc_p[active] 0;
+            #var bot[holding] 0;
+            #var bot[walk] 1;
+            .botStep;
+            _szc_stepdog;
+        } {
+            #if {$szc_r[immune] > 0} {
+                _szc_rec_action {$szc_p[vnum]} {$szc_p[target]} {kill} {immune};
+                _szc_prompt {immune};
+            } {
+                #if {$szc_p[tries] >= $szc_p[cap]} {
+                    _szc_prompt {cap};
+                } {
+                    #if {$szc_r[conf] + $szc_r[leave] + $szc_r[bump] + $szc_r[hustle] == 0} {
+                        #NOP -- Nothing recognised: check the state with a glance, alone in its round;
+                        _szc_say {no known reply to the cast, glancing to check the room};
+                        #var bot[holding] 0;
+                        glance;
+                    } {
+                        _szc_cast_round;
+                    };
+                };
+            };
+            _szc_save;
+        };
+    };
+};
+
+#NOP -- If a step sent after a push gets no room at all (an unknown block message), undo the map step.;
+#alias {_szc_stepdog} {
+    #var szc_dog $szc_arrivals;
+    #delay {szc_stepdog} {
+        #if {$bot[active] && !$bot[paused] && !$incombat && $szc_arrivals == $szc_dog} {
+            _szc_say {step got no new room, undoing the map step};
+            mapUndo;
+        };
+    } {5};
+};
+
+#NOP -- Hold and ask Joel. Never kills by itself. The prompt repeats until answered.;
+#alias {_szc_prompt} {
+    #var szc_p[prompt] 1;
+    #var szc_p[why] {%1};
+    #var bot[holding] 1;
+    _szc_rec_max {$szc_p[vnum]} {$szc_p[target]} {maxc} $szc_p[tries];
+    _szc_save;
+    _szc_prompt_show;
+};
+
+#alias {_szc_prompt_show} {
+    #if {$szc_p[prompt] && $bot[active]} {
+        #map at {$szc_p[vnum]} {#map get roomname szc_rn};
+        #line ignore #showme {<ffa>SZ PUSH WAITING<088>: room $szc_p[vnum] ($szc_rn) mob $szc_p[target], $szc_p[tries] casts tried ($szc_p[why]).};
+        #line ignore #showme {<ffa>   szkill<088> mark always kill, kill now  <ffa>szmore [n]<088> cast n more (default $sz_max_push)  <ffa>szskip<088> leave it, retry the step later};
+        #delay {szc_prompt_rep} {_szc_prompt_show} {$sz_prompt_repeat};
+    };
+};
+
+#alias {_szc_prompt_clear} {
+    #var szc_p[prompt] 0;
+    #undelay {szc_prompt_rep};
+};
+
+#NOP -- Stamina hold with hysteresis: stop below sz_stam_low, go on at sz_stam_resume or more.;
+#alias {_szc_stam_hold} {
+    #if {!$szc_hold} {
+        #var szc_hold 1;
+        #var szc_hp @szc_stpct{};
+        #if {"%1" == ""} {
+            _szc_say {stamina $szc_hp% below $sz_stam_low%, holding until $sz_stam_resume%};
+        } {
+            _szc_say {stamina $szc_hp% now, %1% after the next casts, below $sz_stam_low%, holding until $sz_stam_resume%};
+        };
+    };
+    #var bot[holding] 1;
+    #var bot[walk] 0;
+    #delay {szc_stamwait} {_szc_stam_wait} {2};
+};
+
+#alias {_szc_stam_wait} {
+    #if {!$bot[active]} {
+        #var szc_hold 0;
+    } {
+        #if {@szc_stpct{} >= $sz_stam_resume} {
+            #var szc_hold 0;
+            _szc_say {stamina @szc_stpct{}%, resuming};
+            #if {!$szc_p[prompt]} {
+                #var bot[holding] 0;
+                #if {!$bot[paused]} {glance};
+            };
+        } {
+            #delay {szc_stamwait} {_szc_stam_wait} {2};
+        };
+    };
+};
+
+#NOP -- Called first by the bot override. Returns 1 when the bot must not act now.;
+#NOP -- Functions share the result variable, so the nested stamina call comes first.;
+#function {szc_busy} {
+    #var szc_bp @szc_stpct{};
+    #var result 0;
+    #if {$szc_p[prompt] || $szc_p[busy] || $szc_hold} {
+        #var result 1;
+    } {
+        #if {!$incombat && $szc_bp < $sz_stam_low} {
+            _szc_stam_hold;
+            #var result 1;
+        };
+    };
+};
+
+#NOP -- Called by the override when no bot mob is in the room. A push that ends with the mob gone counts as moved.;
+#alias {_szc_room_clear} {
+    #if {$szc_p[active]} {
+        #if {"$szc_p[vnum]" == "@szc_vnum{}" && $szc_p[left] < $szc_p[count]} {
+            #math szc_n {$szc_p[count] - $szc_p[left]};
+            _szc_rec_add {$szc_p[vnum]} {$szc_p[target]} {pushed} $szc_n;
+            _szc_rec_max {$szc_p[vnum]} {$szc_p[target]} {maxc} $szc_p[tries];
+            _szc_rec_action {$szc_p[vnum]} {$szc_p[target]} {push} {gone on glance};
+            _szc_save;
+        };
+        #var szc_p[active] 0;
+    };
+};
+
+#NOP -- Learn mode: print the raw lines of the last round and the stamina before and after.;
+#alias {_szc_learn_dump} {
+    #buffer get szc_bl {-$sz_learn_lines} {-1};
+    #line ignore #showme {<ffa>szlearn<088> $szc_p[target] in $szc_p[vnum], ST $szc_r[st] to $my[gp2][current], conf $szc_r[conf] leave $szc_r[leave] bump $szc_r[bump] immune $szc_r[immune] hustle $szc_r[hustle]};
+    #line log {$szc_learnlog} {--- @szc_vnum{} $szc_p[target] ST $szc_r[st] to $my[gp2][current]};
+    #loop 1 &szc_bl[] szc_i {
+        #var szc_bline {$szc_bl[$szc_i]};
+        #format szc_bplain {%P} {$szc_bline};
+        #regexp {$szc_bplain} {^szlearn} {#NOP} {
+            #line ignore #showme {<ffa>szlearn|<088> $szc_bline};
+            #line log {$szc_learnlog} {$szc_bplain};
+        };
+    };
+};
+
+#NOP ---------------------------------------------------------------- user commands;
+
+#NOP -- szmark kill|push [mob]: mark the current room. Without a mob it uses the bot target here, else any mob (key any).;
+#alias {szmark} {
+    #if {"%1" != "kill" && "%1" != "push"} {
+        _szc_say {usage: szmark kill|push [mob]};
+    } {
+        #var szc_v @szc_vnum{};
+        #var szc_t {%2};
+        #if {"$szc_t" == ""} {
+            #if {$szc_p[active] && "$szc_p[vnum]" == "$szc_v"} {#var szc_t $szc_p[target]} {
+                #if {$bot[foundmob]} {#var szc_t $mob[target]} {#var szc_t {any}};
+            };
+        };
+        _szc_rec_init {$szc_v} {$szc_t};
+        #var szc_db[$szc_v][$szc_t][action] %1;
+        #var szc_db[$szc_v][$szc_t][source] manual;
+        #var szc_db[$szc_v][$szc_t][why] {marked};
+        _szc_save;
+        _szc_say {room $szc_v $szc_t marked %1};
+    };
+};
+
+#alias {szpush} {szmark push %1};
+
+#alias {szunmark} {
+    #var szc_v @szc_vnum{};
+    #var szc_t {%1};
+    #if {"$szc_t" == ""} {#var szc_t {any}};
+    #if {"$szc_db[$szc_v][$szc_t][source]" == "manual"} {
+        #var szc_db[$szc_v][$szc_t][source] auto;
+        #var szc_db[$szc_v][$szc_t][action] push;
+        _szc_save;
+        _szc_say {room $szc_v $szc_t mark removed (counts kept)};
+    } {
+        _szc_say {no manual mark for $szc_t in room $szc_v};
+    };
+};
+
+#NOP -- Prompt answers. szkill also works with no prompt: mark the current target here and kill it.;
+#alias {szkill} {
+    #if {$szc_p[prompt]} {
+        #var szc_v $szc_p[vnum];
+        #var szc_t $szc_p[target];
+    } {
+        #var szc_v @szc_vnum{};
+        #var szc_t $mob[target];
+    };
+    #if {"$szc_t" == ""} {
+        _szc_say {no mob to kill here};
+    } {
+        _szc_rec_init {$szc_v} {$szc_t};
+        #var szc_db[$szc_v][$szc_t][action] kill;
+        #var szc_db[$szc_v][$szc_t][source] manual;
+        #var szc_db[$szc_v][$szc_t][why] {szkill};
+        _szc_rec_add {$szc_v} {$szc_t} {kills} {1};
+        _szc_save;
+        _szc_prompt_clear;
+        #var szc_p[active] 0;
+        #var bot[holding] 0;
+        _szc_say {room $szc_v $szc_t marked kill, killing};
+        #if {$bot[active]} {#var mob[target] $szc_t;.szcKill} {kill $szc_t};
+    };
+};
+
+#alias {szmore} {
+    #if {!$szc_p[prompt]} {
+        _szc_say {nothing is waiting};
+    } {
+        #var szc_n {%1};
+        #if {"$szc_n" == ""} {#var szc_n $sz_max_push};
+        _szc_prompt_clear;
+        #math szc_p[cap] {$szc_p[tries] + $szc_n};
+        _szc_say {casting up to $szc_n more at $szc_p[target]};
+        _szc_cast_round;
+    };
+};
+
+#NOP -- szskip: no kill, no mark. The bot tries the step. If it is blocked mapUndo glances and the bot;
+#NOP -- waits sz_skip_wait seconds and tries the step again, until the mob wanders off or you act.;
+#alias {szskip} {
+    #if {!$szc_p[prompt]} {
+        _szc_say {nothing is waiting};
+    } {
+        _szc_prompt_clear;
+        #var szc_p[skip] 1;
+        #var bot[holding] 0;
+        #var bot[walk] 1;
+        _szc_say {leaving $szc_p[target], trying the step};
+        .botStep;
+        _szc_stepdog;
+    };
+};
+
+#alias {szstam} {
+    #if {"%1" == "" || "%2" == ""} {
+        _szc_say {stamina hold below $sz_stam_low%, resume at $sz_stam_resume%. usage: szstam <low> <resume>};
+    } {
+        #if {%2 <= %1} {
+            _szc_say {resume must be above low};
+        } {
+            #var sz_stam_low %1;
+            #var sz_stam_resume %2;
+            _szc_save;
+            _szc_say {stamina hold below %1%, resume at %2%};
+        };
+    };
+};
+
+#NOP -- szset <max|per|extra|sucost|round|skipwait> <value>;
+#alias {szset} {
+    #switch {"%1"} {
+        #case {"max"} {#var sz_max_push %2};
+        #case {"per"} {#if {%2 >= 1 && %2 <= 3} {#var sz_per_round %2} {_szc_say {per round must be 1 to 3}}};
+        #case {"extra"} {#var sz_extra_cost_per_cmd %2};
+        #case {"sucost"} {#var sz_su_cost %2};
+        #case {"round"} {#var sz_round %2};
+        #case {"skipwait"} {#var sz_skip_wait %2};
+        #default {_szc_say {usage: szset max|per|extra|sucost|round|skipwait <value>}};
+    };
+    _szc_save;
+    _szc_say {max $sz_max_push per round $sz_per_round extra $sz_extra_cost_per_cmd sucost $sz_su_cost round $sz_round skipwait $sz_skip_wait};
+};
+
+#alias {szlearn} {
+    #if {$szc_learn} {#var szc_learn 0;_szc_say {learn mode OFF}} {#system {mkdir -p chars/cable/private};#var szc_learn 1;_szc_say {learn mode ON, lines also go to $szc_learnlog}};
+};
+
+#alias {szstatus} {
+    #var szc_v @szc_vnum{};
+    #map get roomname szc_rn;
+    _szc_say {room $szc_v ($szc_rn) exits @szc_exits{} stamina @szc_stpct{}% hold $szc_hold};
+    #foreach {*szc_db[$szc_v][]} {szc_k} {
+        _szc_say {  $szc_k: $szc_db[$szc_v][$szc_k][action] ($szc_db[$szc_v][$szc_k][source]) seen $szc_db[$szc_v][$szc_k][seen] casts $szc_db[$szc_v][$szc_k][casts] max $szc_db[$szc_v][$szc_k][maxc] kills $szc_db[$szc_v][$szc_k][kills]};
+    };
+    #if {$szc_p[active]} {
+        _szc_say {push: $szc_p[target] in $szc_p[vnum], $szc_p[tries]/$szc_p[cap] casts this mob, $szc_p[total] total, moved $szc_p[left]/$szc_p[count], waiting $szc_p[prompt], skip $szc_p[skip]};
+    } {
+        _szc_say {no push running};
+    };
+    _szc_say {max $sz_max_push per round $sz_per_round extra $sz_extra_cost_per_cmd sucost $sz_su_cost stamina $sz_stam_low/$sz_stam_resume learn $szc_learn};
+};
+
+#NOP -- szreport: every record, most casts needed first. Table keys sort as text, so the key is padded.;
+#alias {szreport} {
+    #var szc_rs {};
+    #foreach {*szc_db[]} {szc_v} {
+        #foreach {*szc_db[$szc_v][]} {szc_k} {
+            #math szc_sk {99999 - $szc_db[$szc_v][$szc_k][maxc]};
+            #format szc_key {%05d-%s-%s} {$szc_sk} {$szc_v} {$szc_k};
+            #var szc_rs[$szc_key] {{v}{$szc_v}{k}{$szc_k}};
+        };
+    };
+    #format szc_h {%-6s %-10s %-6s %-6s %+4s %+5s %+6s %+5s %+4s %+5s %-10s %s} {vnum} {mob} {action} {source} {seen} {casts} {pushed} {kills} {max} {stam} {last} {why};
+    #line ignore #showme {<ffa>$szc_h<088>};
+    #foreach {*szc_rs[]} {szc_key} {
+        #var szc_v $szc_rs[$szc_key][v];
+        #var szc_k $szc_rs[$szc_key][k];
+        #var szc_e $szc_db[$szc_v][$szc_k];
+        #format szc_line {%-6s %-10s %-6s %-6s %+4s %+5s %+6s %+5s %+4s %+5s %-10s %s} {$szc_v} {$szc_k} {$szc_e[action]} {$szc_e[source]} {$szc_e[seen]} {$szc_e[casts]} {$szc_e[pushed]} {$szc_e[kills]} {$szc_e[maxc]} {$szc_e[stam]} {$szc_e[last]} {$szc_e[why]};
+        #line ignore #showme {$szc_line};
+    };
+    #if {&szc_rs[] == 0} {_szc_say {no records yet}};
+};
+
+_szc_load;
