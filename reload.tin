@@ -1,0 +1,290 @@
+#NOP -- reload [name]: read the scripts again into the running session, so edits take effect without restarting tt++ or swt.;
+#NOP -- Read from login.tin (so it exists in every session). No class on purpose, everything here replaces itself by name.;
+#NOP -- Steps: save like ld (_variable_export and the personal save), copy every variable, read the files in login order,;
+#NOP -- put every copied variable back except the data tables listed in reload_fresh, print a summary and any error lines.;
+#NOP -- It never reads vars.tin, never reads common/config.tin (that one starts the #SESSION), never sends game commands,;
+#NOP -- never runs #kill or #zap and never reads bot files (they send commands at load). See reload help and reload files.;
+
+#NOP -- Data tables the files rebuild from scratch. These take the new value from the files, every other variable keeps its live value.;
+#NOP -- The value is the area that rebuilds it: login, common (also clears speedruns before speedruns.tin), bots or char.;
+#var reload_fresh {
+    {player1} {login} {player2} {login} {player3} {login} {player4} {login} {player5} {login}
+    {speedruns_name} {common} {speedruns_type} {common} {speedruns_vnum} {common} {speedruns_desc} {common}
+    {library3kdb_name} {common} {library3kdb_type} {common} {library3kdb_desc} {common} {library3kdb_usage} {common} {library3kdb_location} {common}
+    {strategyList} {common} {dungeonInfo} {common} {dungeonScaler} {common} {ddTierColor} {common}
+    {tomeTypes} {common} {themes} {common} {roomNounStopWords} {common} {knight_solution} {common} {knight_solution2} {common}
+    {botlist_file} {bots} {botlist_alias} {bots} {botlist_desc} {bots} {botlist_start_vnum} {bots} {botlist_loop} {bots} {botlist_playercheck} {bots} {botlist_tags} {bots}
+    {cable_tp_map} {char} {cable_pcat} {char} {cable_keycat} {char} {cable_house_hub} {char}
+};
+
+#NOP -- Files per area, in the order a login reads them. Placeholders GUILD and USER are filled in at run time.;
+#NOP -- common: common/index.tin without common/config.tin, then the common part of _load_3kdb_common.;
+#var reload_list[common] {common/status.tin;common/3kdb_library.tin;common/3kReport.tin;common/actions.tin;common/aliases.tin;common/toggles.tin;common/corpsetrig.tin;common/defaults.tin;common/events.tin;common/gags/gags.tin;common/heartbeat.tin;common/highmortal.tin;common/itemlist.tin;common/macros.tin;common/miphp.tin;common/mob_kill_action.tin;common/party.tin;common/reps.tin;common/room.tin;common/search.tin;common/strategy.tin;common/subs.tin;common/themes.tin;common/whitelist.tin;common/map/speedruns.tin;common/quests/aliases.tin;common/areas/index.tin;common/eq/index.tin;common/bot/bots.tin;modules/deadman/deadman.tin;modules/defense_tracker/defense_tracker.tin;modules/dmgtracker/mob_dodges.tin;modules/map/map.tin;modules/mip/mip.tin;modules/colors/colors.tin;modules/crafting/index.tin;common/private.tin;modules/helpers/helpers.tin;modules/corpsemanager/corpsemanager.tin;common/guilds/GUILD/index.tin;common/guilds/eternal/eternal.tin};
+#NOP -- char: the character part of _load_3kdb_common (config.tin reads the other personal files).;
+#var reload_list[char] {chars/USER/actions.tin;chars/USER/aliases.tin;chars/USER/config.tin;chars/USER/heartbeat.tin;chars/USER/miphp.tin;chars/USER/private.tin;chars/USER/tickers.tin};
+#NOP -- post: what defaults_on reads after the character files (mipon without capture and chatlog, draw, loadmap without mapper).;
+#NOP -- Read after every char reload too, because at login these come last and win over the character files (maphelper go, for example).;
+#var reload_list[post] {modules/mip/blacklist.tin;modules/mip/room.tin;modules/mip/stats.tin;chars/USER/miphp.tin;common/draw.tin;modules/map/maphelper.tin;common/themes.tin;common/3kReport.tin};
+#var reload_list[bots] {common/bot/bots.tin};
+
+#NOP -- Never read by reload, with the reason (reload files prints it, reload <path> refuses them).;
+#var reload_never {
+    {3k.tin} {starts with #kill all, wipes the session}
+    {chars/USER/USER.tin} {reads vars.tin and common/index.tin, which starts a new #SESSION}
+    {chars/USER/vars.tin} {saved state, would overwrite live variables with older values}
+    {chars/USER/private/*} {saved state and passwords}
+    {common/config.tin} {#SESSION to the game, resets sessionActive, its welcome actions reload vars.tin and send profs}
+    {common/index.tin} {reads common/config.tin}
+    {modules/map/mapper.tin} {#map read reloads the whole map}
+    {modules/mip/capture.tin} {resets mip and sends the 3klient handshake to the game}
+    {modules/mip/chatlog.tin} {clears the chat logs, use mipreload}
+    {common/bot/bots/*.tin} {bot files send game commands when read, start the bot again instead}
+    {modules/professions/*.tin} {read by _load_profession after profs}
+    {modules/dmgtracker/dmgtracker*.tin} {read on the first numbers line, runs dreset}
+};
+
+#alias {reload} {
+    #info session save;
+    #var reload_ses {$info[SESSION][NAME]};
+    #var reload_arg {%1};
+    #if {"$reload_ses" == "gts"} {
+        #if {"$reload_arg" == "" || "$reload_arg" == "login" || "$reload_arg" == "login.tin"} {
+            #line capture reload_cap {#read login.tin};
+            #showme {<179>reload <129>login.tin read into the startup session (no character logged in, nothing else to reload)};
+        } {
+            #showme {<179>reload <119>no character is logged in, only reload login works here};
+        };
+    } {
+        #switch {"$reload_arg"} {
+            #case {""} {_reload_run {login common char post} {}};
+            #case {"login"} {_reload_run {login} {}};
+            #case {"login.tin"} {_reload_run {login} {}};
+            #case {"common"} {_reload_run {common char post} {}};
+            #case {"char"} {_reload_run {char post} {}};
+            #case {"$user"} {_reload_run {char post} {}};
+            #case {"bots"} {_reload_run {bots} {}};
+            #case {"files"} {_reload_files};
+            #case {"help"} {_reload_help};
+            #default {_reload_path {$reload_arg}};
+        };
+    };
+};
+
+#alias {_reload_help} {
+    #showme {<179>reload<088>            save like ld, then read login, common, guild and $user code again, live variables kept};
+    #showme {<179>reload login<088>      only login.tin (swt, charlogin, charpick, charmenu, the login events), also in the startup session};
+    #showme {<179>reload common<088>     common, modules and guild files, then the $user files again (they override common)};
+    #showme {<179>reload $user<088>  only chars/$user (same as reload char), plus the files a login reads after them};
+    #showme {<179>reload bots<088>       the bot list and bot cycle (common/bot/bots.tin). A bot file is read when you start the bot};
+    #showme {<179>reload <path><088>     one .tin file under the repo, e.g. reload chars/$user/combat.tin};
+    #showme {<179>reload files<088>      which files each name reads, and which files reload never reads and why};
+};
+
+#alias {_reload_fill} {
+    #var reload_tmp {%1};
+    #replace reload_tmp {GUILD} {$guild};
+    #replace reload_tmp {USER} {$user};
+};
+
+#alias {_reload_files} {
+    #foreach {common;char;post;bots} reload_a {
+        _reload_fill {$reload_list[$reload_a]};
+        #replace reload_tmp {;} { };
+        #showme {<179>$reload_a<088>: $reload_tmp};
+    };
+    #showme {<179>never read<088>:};
+    #foreach {*reload_never[]} reload_a {
+        _reload_fill {$reload_a};
+        #showme {  $reload_tmp: $reload_never[$reload_a]};
+    };
+    #showme {<179>fresh from the files<088> (all other variables keep their live value): *reload_fresh[]};
+};
+
+#NOP -- reload <path>: one file, every variable put back afterwards (no data table is taken fresh, a single file may only add to it).;
+#alias {_reload_path} {
+    #var reload_p {%1};
+    #var reload_why {};
+    #regexp {$reload_p} {{^[A-Za-z0-9_][A-Za-z0-9_./-]*\.tin$}} {#nop} {#var reload_why {not a relative .tin path}};
+    #regexp {$reload_p} {{\.\.}} {#var reload_why {.. is not allowed}};
+    #if {"$reload_why" == ""} {
+        #regexp {$reload_p} {{^3k\.tin$}} {#var reload_why {$reload_never[3k.tin]}};
+        #regexp {$reload_p} {^chars/%*/%*.tin$} {#if {"&1" == "&2"} {#var reload_why {$reload_never[chars/USER/USER.tin]}}};
+        #regexp {$reload_p} {{^chars/[^/]+/vars\.tin$}} {#var reload_why {$reload_never[chars/USER/vars.tin]}};
+        #regexp {$reload_p} {{/private/}} {#var reload_why {$reload_never[chars/USER/private/*]}};
+        #regexp {$reload_p} {{^common/config\.tin$}} {#var reload_why {$reload_never[common/config.tin]}};
+        #regexp {$reload_p} {{^common/index\.tin$}} {#var reload_why {$reload_never[common/index.tin]}};
+        #regexp {$reload_p} {{^modules/map/mapper\.tin$}} {#var reload_why {$reload_never[modules/map/mapper.tin]}};
+        #regexp {$reload_p} {{^modules/mip/capture\.tin$}} {#var reload_why {$reload_never[modules/mip/capture.tin]}};
+        #regexp {$reload_p} {{^modules/mip/chatlog\.tin$}} {#var reload_why {$reload_never[modules/mip/chatlog.tin]}};
+        #regexp {$reload_p} {{^common/bot/bots/}} {#var reload_why {$reload_never[common/bot/bots/*.tin]}};
+        #regexp {$reload_p} {{^modules/professions/}} {#var reload_why {$reload_never[modules/professions/*.tin]}};
+        #regexp {$reload_p} {{^modules/dmgtracker/dmgtracker}} {#var reload_why {$reload_never[modules/dmgtracker/dmgtracker*.tin]}};
+        #regexp {$reload_p} {{^vars/}} {#var reload_why {saved state}};
+    };
+    #if {"$reload_why" == ""} {
+        #script {reload_ex} {test -f '$reload_p' && echo yes || echo no};
+        #if {"$reload_ex[1]" != "yes"} {#var reload_why {file not found}};
+    };
+    #if {"$reload_why" != ""} {
+        #showme {<179>reload <119>will not read $reload_p: $reload_why};
+    } {
+        _reload_run {path} {$reload_p};
+    };
+};
+
+#NOP -- _reload_run {areas} {path}: the work. Save first, then copy variables, read, put variables back, report.;
+#alias {_reload_run} {
+    #var reload_areas { %1 };
+    #var reload_onefile {%2};
+    #format reload_t0 {%U};
+    #var reload_n 0;
+    #var reload_err {};
+    #var reload_miss {};
+
+    #NOP -- 1. Save exactly like ld does (ld in chars/cable/commands.tin runs _variable_export then _cable_save);
+    _variable_export;
+    #if {"$user" == "cable"} {_cable_save};
+    #NOP -- Test hook: #var reload_trace <file> logs each step to that file (unset in normal use).;
+    #if {&{reload_trace}} {#line log {$reload_trace} {saved}};
+    #showme {<179>reload <129>variables saved (_variable_export to chars/$user/vars.tin like ld)};
+
+    #NOP -- A class left open (wrangler.tin used to end with open) would take every alias read below, and the next;
+    #NOP -- read of that file kills them, reload itself included. Close any open class first and again after the reads.;
+    #var reload_closed {};
+    _reload_close;
+
+    #NOP -- 2. Copy every variable (names with only letters, digits and _), leave out info and reload_*.;
+    #NOP -- #list copy moves the stored tree, values never pass through a command line (a big table there crashed tt++).;
+    _reload_snap;
+
+    #NOP -- 3. Read the files;
+    #var reload_q {};
+    #if {"$reload_onefile" != ""} {#var reload_q {$reload_onefile}};
+    #foreach {login;common;char;post;bots} reload_a {
+        #regexp {$reload_areas} {{ $reload_a }} {
+            #if {"$reload_a" == "login"} {
+                #gts {#read login.tin};
+                #if {"$reload_q" == ""} {#var reload_q {login.tin}} {#cat reload_q {;login.tin}};
+            } {
+                _reload_fill {$reload_list[$reload_a]};
+                #if {"$reload_q" == ""} {#var reload_q {$reload_tmp}} {#cat reload_q {;$reload_tmp}};
+            };
+        };
+    };
+    #NOP -- Block every line the reads would send to the game (a stray double semicolon or a blank top level line sends an empty line),;
+    #NOP -- and keep them to report. A 1 second delay removes the block even if something below fails.;
+    #list reload_sent clear;
+    #var reload_catching 1;
+    #delay {reload_safety} {#if {$reload_catching} {#var reload_catching 0;#line quiet #unevent {CATCH SEND OUTPUT}}} {1};
+    #event {CATCH SEND OUTPUT} {#list reload_sent add {%%0}};
+
+    #NOP -- Leave out files that do not exist (common/private.tin and chars/<name>/private.tin are optional);
+    #var reload_qs {$reload_q};
+    #replace reload_qs {;} { };
+    #script {reload_exist} {ls -1d $reload_qs 2>/dev/null};
+    #foreach {$reload_q} reload_f {
+        #list reload_exist find {$reload_f} reload_fi;
+        #if {$reload_fi == 0} {
+            #list reload_miss add {$reload_f};
+        } {
+            #if {"$reload_f" == "common/map/speedruns.tin"} {
+                #list speedruns_name clear;
+                #list speedruns_type clear;
+                #list speedruns_vnum clear;
+                #list speedruns_desc clear;
+            };
+            #if {&{reload_trace}} {#line log {$reload_trace} {read $reload_f}};
+            #unvar reload_cap;
+            #line capture reload_cap {#read $reload_f};
+            #math reload_n {$reload_n + 1};
+            #if {&reload_cap[] > 0} {#loop 1 &reload_cap[] reload_i {
+                #regexp {$reload_cap[$reload_i]} {{#ERROR|#WARNING|FILE NOT FOUND|INVALID|MISSING|UNKNOWN|UNMATCHED}} {#list reload_err add {$reload_f: $reload_cap[$reload_i]}};
+            }};
+        };
+    };
+    #NOP -- common/gags/gags.tin kills the toggled gag classes (gags_combat_guild), defaults_on puts them back with .update_gags;
+    #regexp {$reload_areas} {{ common }} {.update_gags};
+    #regexp {$reload_onefile} {{^common/gags/}} {.update_gags};
+    #var reload_catching 0;
+    #line quiet #unevent {CATCH SEND OUTPUT};
+    #undelay {reload_safety};
+    #NOP -- speedruns.tin opens map_speedruns and never closes it, close whatever the reads left open;
+    _reload_close;
+
+    #NOP -- 4. Put the variables back;
+    _reload_restore;
+
+    #NOP -- 5. Report;
+    #format reload_t1 {%U};
+    #math reload_ms {($reload_t1 - $reload_t0) / 1000};
+    #var reload_an {%1};
+    #var reload_sum {read $reload_n files ($reload_an) in $reload_ms ms, kept $reload_kept variables, $reload_fresh_n data tables fresh from the files};
+    #if {&reload_miss[] > 0} {#cat reload_sum {, not found: &reload_miss[]}};
+    #var reload_blank 0;
+    #var reload_cmds {};
+    #if {&reload_sent[] > 0} {#loop 1 &reload_sent[] reload_i {
+        #if {"$reload_sent[$reload_i]" == ""} {#math reload_blank {$reload_blank + 1}} {#list reload_cmds add {$reload_sent[$reload_i]}};
+    }};
+    #if {&reload_sent[] > 0} {#cat reload_sum {, blocked &reload_sent[] game sends ($reload_blank empty)}};
+    #if {&reload_err[] == 0} {
+        #showme {<179>reload <129>$reload_sum, no #ERROR or #WARNING};
+    } {
+        #showme {<179>reload <119>$reload_sum, &reload_err[] problem lines:};
+        #loop 1 &reload_err[] reload_i {#showme {<119>  $reload_err[$reload_i]}};
+    };
+    #if {&reload_miss[] > 0} {#loop 1 &reload_miss[] reload_i {#showme {<179>  not found (skipped): $reload_miss[$reload_i]}}};
+    #if {&reload_closed[] > 0} {#showme {<179>  closed classes left open: $reload_closed[%*]}};
+    #if {&reload_cmds[] > 0} {#loop 1 &reload_cmds[] reload_i {#showme {<179>  blocked, not sent: $reload_cmds[$reload_i]}}};
+    #if {&{reload_trace}} {
+        #line log {$reload_trace} {summary $reload_sum errors &reload_err[] closed $reload_closed[%*]};
+        #if {&reload_sent[] > 0} {#loop 1 &reload_sent[] reload_i {#line log {$reload_trace} {blocked [$reload_sent[$reload_i]]}}};
+        #if {&reload_err[] > 0} {#loop 1 &reload_err[] reload_i {#line log {$reload_trace} {error $reload_err[$reload_i]}}};
+    };
+    #unvar reload_snap;
+    #unvar reload_cap;
+};
+
+#alias {_reload_close} {
+    #info classes save;
+    #if {&info[CLASSES][] > 0} {#loop 1 &info[CLASSES][] reload_i {
+        #if {"$info[CLASSES][$reload_i][arg3]" == "-1"} {
+            #list reload_closed add {$info[CLASSES][$reload_i][arg1]};
+            #line quiet #class {$info[CLASSES][$reload_i][arg1]} close;
+        };
+    }};
+    #unvar info[CLASSES];
+};
+
+#alias {_reload_snap} {
+    #var reload_snap {};
+    #var reload_skip 0;
+    #info variables save;
+    #loop 1 &info[VARIABLES][] reload_i {
+        #var reload_nm {$info[VARIABLES][$reload_i][arg1]};
+        #regexp {$reload_nm} {{^(info|reload_.*)$}} {#nop} {
+            #regexp {$reload_nm} {{^[A-Za-z0-9_]+$}} {
+                #list {reload_snap[$reload_nm]} copy {$reload_nm};
+            } {
+                #math reload_skip {$reload_skip + 1};
+            };
+        };
+    };
+    #unvar info[VARIABLES];
+};
+
+#alias {_reload_restore} {
+    #var reload_kept 0;
+    #var reload_fresh_n 0;
+    #foreach {*reload_snap[]} reload_k {
+        #var reload_isfresh 0;
+        #if {&reload_fresh[$reload_k]} {
+            #regexp {$reload_areas} {{ $reload_fresh[$reload_k] }} {#var reload_isfresh 1};
+        };
+        #if {$reload_isfresh} {
+            #math reload_fresh_n {$reload_fresh_n + 1};
+        } {
+            #list {$reload_k} copy {reload_snap[$reload_k]};
+            #math reload_kept {$reload_kept + 1};
+        };
+    };
+};

@@ -82,3 +82,6 @@
 };
 
 #alias {um} {#unmacro {%d}};
+
+#NOP -- The reload command (re-read scripts into the running session), see reload.tin;
+#read reload.tin;
