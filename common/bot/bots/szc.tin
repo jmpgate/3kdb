@@ -73,8 +73,27 @@ touch angel rune;
     #var szc_kill[$szc_here] {1};
     #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
     #showme {<179>ks<088> room $szc_here marked kill (&szc_kill[] marked)};
-    #NOP -- Also attack every mob the room list has right now, by its auto name. #send skips the look only kill alias.;
-    #loop 1 &room[mobs][] szc_i {#send {kill $room[mobs][$szc_i][autoName]}};
+    #NOP -- Also attack the mobs the room list has right now, one at a time. The first goes now, the rest wait until the fight is over.;
+    #NOP -- #send skips the look only kill alias.;
+    #list szc_q clear;
+    #loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}};
+    #if {&szc_q[] > 0} {
+        #send {kill $szc_q[1]};
+        #list szc_q delete 1;
+        _szc_next;
+    };
+};
+#NOP -- Every 4 seconds: when no fight is on (mip round is 0) send the next queued kill, otherwise keep waiting.;
+#alias {_szc_next} {
+    #if {&szc_q[] > 0} {
+        #delay {szc_q} {
+            #if {$mip[round] > 0} {_szc_next} {
+                #send {kill $szc_q[1]};
+                #list szc_q delete 1;
+                _szc_next;
+            };
+        } {4};
+    };
 };
 #alias {ksx} {
     #map get roomvnum szc_here;
