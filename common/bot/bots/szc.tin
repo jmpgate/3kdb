@@ -73,6 +73,8 @@ touch angel rune;
     #var szc_kill[$szc_here] {1};
     #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
     #showme {<179>ks<088> room $szc_here marked kill (&szc_kill[] marked)};
+    #NOP -- Also attack every mob the room list has right now, by its auto name. #send skips the look only kill alias.;
+    #loop 1 &room[mobs][] szc_i {#send {kill $room[mobs][$szc_i][autoName]}};
 };
 #alias {ksx} {
     #map get roomvnum szc_here;
