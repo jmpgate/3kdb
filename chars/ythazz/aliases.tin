@@ -3,4 +3,7 @@
 
 #NOP -- Player specific aliases;
 
+#NOP -- ctc: take the circlet out of the cache, wear it, cast augur, put it back in the cache. Ported from the old mage.tin.;
+#alias {ctc} {cache remove circlet;get circlet;wear circlet;cast augur;cache circlet};
+
 #class {player_aliases} {close}
