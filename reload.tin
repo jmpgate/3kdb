@@ -202,17 +202,16 @@
             }};
         };
     };
-    #NOP -- common/gags/gags.tin kills the toggled gag classes (gags_combat_guild), defaults_on puts them back with .update_gags;
-    #regexp {$reload_areas} {{ common }} {.update_gags};
-    #regexp {$reload_onefile} {{^common/gags/}} {.update_gags};
-    #var reload_catching 0;
-    #line quiet #unevent {CATCH SEND OUTPUT};
-    #undelay {reload_safety};
     #NOP -- speedruns.tin opens map_speedruns and never closes it, close whatever the reads left open;
     _reload_close;
 
-    #NOP -- 4. Put the variables back;
+    #NOP -- 4. Put the variables back, then run the apply code again so it matches the live values;
+    #NOP -- (files call it at read time with their own defaults). Still inside the send block.;
     _reload_restore;
+    _reload_apply;
+    #var reload_catching 0;
+    #line quiet #unevent {CATCH SEND OUTPUT};
+    #undelay {reload_safety};
 
     #NOP -- 5. Report;
     #format reload_t1 {%U};
@@ -242,6 +241,28 @@
     };
     #unvar reload_snap;
     #unvar reload_cap;
+};
+
+#NOP -- Apply code that builds state from variables. Idempotent, client side only, run after every reload.;
+#NOP -- .update_gags puts back the toggled gag classes that common/gags/gags.tin kills, .theme_apply copies the live theme.;
+#NOP -- For cable: the cg shield gag, my[implants] from the maintained list, the installed power keys, and the CMC line watch.;
+#alias {_reload_apply} {
+    .update_gags;
+    .theme_apply;
+    #if {"$user" == "cable"} {
+        _cable_cg_gags;
+        _cable_sync;
+        _cable_gs_apply;
+        #if {&{cmc_loaded}} {
+            #info events save;
+            #if {&info[EVENTS][] > 0} {
+                #var cmc_watching 0;
+                #loop 1 &info[EVENTS][] reload_i {#if {"$info[EVENTS][$reload_i][arg1]" == "RECEIVED LINE"} {#var cmc_watching 1}};
+            };
+            #unvar info[EVENTS];
+            _cmc_watch;
+        };
+    };
 };
 
 #alias {_reload_close} {
