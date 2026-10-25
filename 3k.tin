@@ -52,7 +52,7 @@
     #if {"%1" != "" && ("%1" == "5" || "%1" == "$player5")} {#var char_pick $player5};
 };
 
-#NOP -- swt <number or name> saves, drops this session and logs in as another character, e.g. swt 2 or swt ythazz.;
+#NOP -- swt <number or name> saves, drops this session and logs in as another character, e.g. swt 2 or swt ythazz. The same character is allowed, swt cable is a full reload.;
 #NOP -- Same steps as ld and then charlogin, which is what the number keys run. The login happens in the global session;
 #NOP -- 2.5 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
 #alias {swt} {
@@ -65,15 +65,11 @@
             #showme {<179>swt <119>%1 is not in the character list.};
             charmenu;
         } {
-            #if {"$char_pick" == "$user"} {
-                #showme {<179>swt <119>you are already $user.};
-            } {
-                #var swt_cmd {charlogin $char_pick};
-                #showme {<179>swt <129>switching to $char_pick};
-                _variable_export;
-                #gts {#delay {swt_go} {$swt_cmd} {2.5}};
-                #delay 1 {#zap};
-            };
+            #var swt_cmd {charlogin $char_pick};
+            #showme {<179>swt <129>switching to $char_pick};
+            _variable_export;
+            #gts {#delay {swt_go} {$swt_cmd} {2.5}};
+            #delay 1 {#zap};
         };
     };
 };
