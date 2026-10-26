@@ -12,13 +12,15 @@
 #script {szc_chk2} {test -f chars/cable/private/szc_killmobs.tin && echo yes || echo no};
 #if {"$szc_chk2[1]" == "yes"} {#read chars/cable/private/szc_killmobs.tin};
 
+#NOP -- Before fighting in a kill room one look at bol, the first mob in the room, so adapt body is set for it.;
+#alias {_szc_looks} {look at $szc_tgt};
 #NOP -- kill attacks in a marked room or when the target matches a kill mob keyword, otherwise it looks and tries to push the mob (see _szc_push).;
 #alias {kill} {
     #map get roomvnum szc_here;
     #var szc_do 0;
     #if {&szc_kill[$szc_here]} {#var szc_do 1};
     #foreach {*szc_km[]} {szc_k} {#regexp {%0} {$szc_k} {#var szc_do 1}};
-    #if {$szc_do} {#send {kill %0}} {_szc_push %0};
+    #if {$szc_do} {_szc_looks;#send {kill %0}} {_szc_push %0};
 };
 #NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
 #NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
@@ -111,6 +113,7 @@
     #list szc_q clear;
     #loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}};
     #if {&szc_q[] > 0} {
+        _szc_looks;
         #send {kill $szc_q[1]};
         #list szc_q delete 1;
         _szc_next;
