@@ -56,10 +56,11 @@ touch angel rune;
     #if {$szc_do} {#send {kill %0}} {_szc_push %0};
 };
 #NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
-#NOP -- up to 4 casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
+#NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
 #NOP -- the bot stays paused until .. Results are appended to chars/cable/private/szc_push.log (room, mob, casts, result, mobs in the room).;
 #var szc_pm {};
 #var szc_pt 0;
+#var szc_cap 6;
 #undelay {szc_push};
 #alias {_szc_push} {
     #if {"$szc_pm" == ""} {
@@ -81,7 +82,7 @@ touch angel rune;
         #if {$szc_pct < 30} {
             _szc_done {lowstam};
         } {
-            #if {$szc_pt >= 4} {
+            #if {$szc_pt >= $szc_cap} {
                 _szc_done {failed};
             } {
                 #send {[su $szc_pm};
