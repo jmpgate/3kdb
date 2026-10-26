@@ -23,6 +23,9 @@
 #NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
 #NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
 #NOP -- the bot stays paused until .. Results are appended to chars/cable/private/szc_push.log (room, mob, casts, result, mobs in the room).;
+#NOP -- bol matches every mob in this area, so look and cast always hit the next mob in the room. After one leaves, the bot comes back,;
+#NOP -- looks at the next bol and tries to move that one. Each mob is looked at before it is moved.;
+#var szc_tgt {bol};
 #var szc_pm {};
 #var szc_pt 0;
 #var szc_cap 6;
@@ -34,10 +37,11 @@
         #var szc_pm {%0};
         #var szc_pt 0;
         #var szc_pmobs {};
+        #var szc_pmlist {%0};
         #if {&room[mobs][] > 0} {
-            #loop 1 &room[mobs][] szc_i {#var szc_pmobs {$szc_pmobs $room[mobs][$szc_i][autoName]}};
+            #loop 1 &room[mobs][] szc_i {#var szc_pmobs {$szc_pmobs $room[mobs][$szc_i][autoName]};#var szc_pmlist {$szc_pmlist;$room[mobs][$szc_i][autoName]}};
         };
-        look at %0;
+        look at $szc_tgt;
         _szc_cast;
     };
 };
@@ -50,8 +54,8 @@
             #if {$szc_pt >= $szc_cap} {
                 _szc_done {failed};
             } {
-                #send {[su $szc_pm};
-                #send {[su $szc_pm};
+                #send {[su $szc_tgt};
+                #send {[su $szc_tgt};
                 #math szc_pt {$szc_pt + 2};
                 #delay {szc_push} {_szc_cast} {2.5};
             };
@@ -66,20 +70,22 @@
         #delay {szc_go} {..} {1};
     } {
         #showme {<119>*** SZC ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
-        #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj $szc_pm). Then .. to continue ***<088>};
+        #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj). Then .. to continue ***<088>};
     };
     #var szc_pm {};
 };
 #NOP -- Success is the mob named in a leaves line. Players or other mobs leaving are ignored.;
 #action {%* leaves %w.} {
     #if {"$szc_pm" != ""} {
-        #regexp {%1} {%i$szc_pm} {_szc_done {moved}};
+        #var szc_hit 0;
+        #foreach {$szc_pmlist} {szc_w} {#regexp {%1} {%i$szc_w} {#var szc_hit 1}};
+        #if {$szc_hit} {_szc_done {moved}};
     };
 } {5};
 #NOP -- "You need a target" showed up while the mob was still there (two Gromas), so it is not treated as a result, the 4 cast cap ends it.;
-#NOP -- jj <mob> looks and casts twice in a row, by hand. With no name it uses the current bot target.;
+#NOP -- jj <mob> looks and casts twice in a row, by hand. With no name it uses bol, the next mob in the room.;
 #alias {jj} {
-    #if {"%0" == ""} {#var szc_jj {$mob[target]}} {#var szc_jj {%0}};
+    #if {"%0" == ""} {#var szc_jj {$szc_tgt}} {#var szc_jj {%0}};
     #2 {look at $szc_jj;[su $szc_jj};
 };
 #alias {km} {
