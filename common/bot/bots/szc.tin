@@ -108,3 +108,12 @@ touch angel rune;
 
 #class {bot} {close}
 #read common/bot/generic.tin;
+#NOP -- Report when the bot arrives in a ks marked room. Wraps .botStopWalking (runs on every arrival) after generic.tin defines it.;
+#class {bot} {open}
+#alias {.botStopWalking} {
+    #map get roomvnum bot[curVnum];
+    #var bot[walk] 0;
+    #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+    #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
+};
+#class {bot} {close}
