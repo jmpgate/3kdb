@@ -1,0 +1,154 @@
+#NOP -- szc: same path and mob list as sectionz-40, but kill only LOOKS at the mob. You move it yourself ([su <mob>) and continue with ..;
+#NOP -- ks marks the current room as a kill room (kill really attacks there). Marks are saved in chars/cable/private/szc_kill.tin;
+#NOP -- as lines like #var szc_kill[12345] {1}, last line wins, so the main bot can read that file later.;
+#if {!&szc_kill[]} {#var szc_kill {}};
+#script {szc_chk} {test -f chars/cable/private/szc_kill.tin && echo yes || echo no};
+#if {"$szc_chk[1]" == "yes"} {#read chars/cable/private/szc_kill.tin};
+
+#NOP -- Mobs that always die, by keyword. Defaults below, km adds, kmx removes, saved in chars/cable/private/szc_killmobs.tin the same way.;
+#var szc_km[galga] {1};
+#var szc_km[generator] {1};
+#var szc_km[brain] {1};
+#script {szc_chk2} {test -f chars/cable/private/szc_killmobs.tin && echo yes || echo no};
+#if {"$szc_chk2[1]" == "yes"} {#read chars/cable/private/szc_killmobs.tin};
+
+#NOP -- kill attacks in a marked room or when the target matches a kill mob keyword, otherwise it looks and tries to push the mob (see _szc_push).;
+#alias {kill} {
+    #map get roomvnum szc_here;
+    #var szc_do 0;
+    #if {&szc_kill[$szc_here]} {#var szc_do 1};
+    #foreach {*szc_km[]} {szc_k} {#regexp {%0} {$szc_k} {#var szc_do 1}};
+    #if {$szc_do} {#send {kill %0}} {_szc_push %0};
+};
+#NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
+#NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
+#NOP -- the bot stays paused until .. Results are appended to chars/cable/private/szc_push.log (room, mob, casts, result, mobs in the room).;
+#var szc_pm {};
+#var szc_pt 0;
+#var szc_cap 6;
+#undelay {szc_push};
+#alias {_szc_push} {
+    #if {"$szc_pm" == ""} {
+        .pause;
+        #map get roomvnum szc_here;
+        #var szc_pm {%0};
+        #var szc_pt 0;
+        #var szc_pmobs {};
+        #if {&room[mobs][] > 0} {
+            #loop 1 &room[mobs][] szc_i {#var szc_pmobs {$szc_pmobs $room[mobs][$szc_i][autoName]}};
+        };
+        look at %0;
+        _szc_cast;
+    };
+};
+#alias {_szc_cast} {
+    #if {"$szc_pm" != ""} {
+        #math szc_pct {$my[gp2][current] * 100 / $my[gp2][max]};
+        #if {$szc_pct < 30} {
+            _szc_done {lowstam};
+        } {
+            #if {$szc_pt >= $szc_cap} {
+                _szc_done {failed};
+            } {
+                #send {[su $szc_pm};
+                #send {[su $szc_pm};
+                #math szc_pt {$szc_pt + 2};
+                #delay {szc_push} {_szc_cast} {2.5};
+            };
+        };
+    };
+};
+#alias {_szc_done} {
+    #undelay {szc_push};
+    #line log {chars/cable/private/szc_push.log} {room $szc_here mob $szc_pm casts $szc_pt result %1 mobs$szc_pmobs};
+    #if {"%1" == "moved"} {
+        #showme {<119>szc<088> $szc_pm moved after $szc_pt casts};
+        #delay {szc_go} {..} {1};
+    } {
+        #showme {<119>*** SZC ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
+        #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj $szc_pm). Then .. to continue ***<088>};
+    };
+    #var szc_pm {};
+};
+#NOP -- Success is the mob named in a leaves line. Players or other mobs leaving are ignored.;
+#action {%* leaves %w.} {
+    #if {"$szc_pm" != ""} {
+        #regexp {%1} {%i$szc_pm} {_szc_done {moved}};
+    };
+} {5};
+#NOP -- "You need a target" showed up while the mob was still there (two Gromas), so it is not treated as a result, the 4 cast cap ends it.;
+#NOP -- jj <mob> looks and casts twice in a row, by hand. With no name it uses the current bot target.;
+#alias {jj} {
+    #if {"%0" == ""} {#var szc_jj {$mob[target]}} {#var szc_jj {%0}};
+    #2 {look at $szc_jj;[su $szc_jj};
+};
+#alias {km} {
+    #var szc_km[%1] {1};
+    #line log {chars/cable/private/szc_killmobs.tin} {#var szc_km[%1] {1}};
+    #showme {<179>km<088> %1 always dies};
+};
+#alias {kmx} {
+    #unvar szc_km[%1];
+    #line log {chars/cable/private/szc_killmobs.tin} {#unvar szc_km[%1]};
+    #showme {<179>kmx<088> %1 removed from the kill mobs};
+};
+#alias {kml} {
+    #showme {<179>kml<088> kill mobs: *szc_km[]};
+};
+#alias {ks} {
+    #map get roomvnum szc_here;
+    #var szc_kill[$szc_here] {1};
+    #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
+    #showme {<179>ks<088> room $szc_here marked kill (&szc_kill[] marked)};
+    #NOP -- Also attack the mobs the room list has right now, one at a time. The first goes now, the rest wait until the fight is over.;
+    #NOP -- #send skips the look only kill alias.;
+    #list szc_q clear;
+    #loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}};
+    #if {&szc_q[] > 0} {
+        #send {kill $szc_q[1]};
+        #list szc_q delete 1;
+        _szc_next;
+    };
+};
+#NOP -- Every 4 seconds: when no fight is on (mip round is 0) send the next queued kill, otherwise keep waiting.;
+#alias {_szc_next} {
+    #if {&szc_q[] > 0} {
+        #delay {szc_q} {
+            #if {$mip[round] > 0} {_szc_next} {
+                #send {kill $szc_q[1]};
+                #list szc_q delete 1;
+                _szc_next;
+            };
+        } {4};
+    };
+};
+#alias {ksx} {
+    #map get roomvnum szc_here;
+    #unvar szc_kill[$szc_here];
+    #line log {chars/cable/private/szc_kill.tin} {#unvar szc_kill[$szc_here]};
+    #showme {<179>ksx<088> room $szc_here unmarked};
+};
+#alias {ksl} {
+    #showme {<179>ksl<088> kill rooms: *szc_kill[]};
+};
+#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. km kmx kml do the same for kill mob names};
+
+#class {bot} {close}
+#read common/bot/generic.tin;
+#NOP -- Report when the bot arrives in a ks marked room. Wraps .botStopWalking (runs on every arrival) after generic.tin defines it.;
+#class {bot} {open}
+#alias {.botStopWalking} {
+    #map get roomvnum bot[curVnum];
+    #var bot[walk] 0;
+    #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+    #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
+};
+#class {bot} {close}
+
+#NOP -- Pause when any white capsule (bright, dimly glowing or plain) shows up on the ground, on a mob we look at, or in a keep or take message. Continue with .. after dealing with it.;
+#class {bot} {open}
+#action {%*white capsule%*} {
+    .pause;
+    #showme {<119>*** SZC: PAUSED, capsule seen. Handle it, then .. to continue ***<088>};
+} {3};
+#class {bot} {close}
