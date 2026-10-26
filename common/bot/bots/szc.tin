@@ -109,9 +109,7 @@ touch angel rune;
         #regexp {%1} {%i$szc_pm} {_szc_done {moved}};
     };
 } {5};
-#action {You need a target for this ability.} {
-    #if {"$szc_pm" != ""} {_szc_done {notarget}};
-} {5};
+#NOP -- "You need a target" showed up while the mob was still there (two Gromas), so it is not treated as a result, the 4 cast cap ends it.;
 #NOP -- jj <mob> looks and casts twice in a row, by hand. With no name it uses the current bot target.;
 #alias {jj} {
     #if {"%0" == ""} {#var szc_jj {$mob[target]}} {#var szc_jj {%0}};
