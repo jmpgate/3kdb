@@ -117,3 +117,11 @@ touch angel rune;
     #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
 };
 #class {bot} {close}
+
+#NOP -- Pause when A bright white capsule shows up on the ground or on a mob we look at. Continue with .. after dealing with it.;
+#class {bot} {open}
+#action {%*A bright white capsule%*} {
+    .pause;
+    #showme {<119>*** SZC: PAUSED, capsule seen. Handle it, then .. to continue ***<088>};
+} {3};
+#class {bot} {close}

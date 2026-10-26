@@ -532,6 +532,6 @@
 .add_speedrun {satchel} {item} {24379} {TMT Satchel/Bag};
 .add_speedrun {cha-desert} {item} {20056} {Stats: Cha/Int Scrolls};
 
-
+.add_speedrun {home} {area} {152} {Cable's House}
 
 #class map_speedruns {close}
