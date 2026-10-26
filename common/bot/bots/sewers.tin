@@ -31,5 +31,27 @@
     #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now kill then [sc (no look)};
 };
 
+#NOP -- From the old sewer bot: a slip ("flat on your butt") walks one step back along the path and tries that step again.;
+#NOP -- bot[step] is already one past the step just taken, so the step to undo is bot[step] - 1.;
+#action {You lose your footing and wind up flat on your butt!} {
+    #math sew_last {$bot[step] - 1};
+    #if {$sew_last >= 1} {
+        #var sew_dir {$bot[steps][$sew_last]};
+        #var sew_back {};
+        #switch {"$sew_dir"} {
+            #case {"n"} {#var sew_back s};
+            #case {"s"} {#var sew_back n};
+            #case {"e"} {#var sew_back w};
+            #case {"w"} {#var sew_back e};
+            #case {"u"} {#var sew_back d};
+            #case {"d"} {#var sew_back u};
+        };
+        #if {"$sew_back" != ""} {
+            #var bot[step] $sew_last;
+            #send {$sew_back};
+        };
+    };
+} {5};
+
 #class {bot} {close}
 #read common/bot/generic.tin;
