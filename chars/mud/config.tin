@@ -1,0 +1,11 @@
+#class {player_config} {kill}
+#class {player_config} {open}
+
+#NOP -- Set various levels to use spells/powers;
+#NOP #var dmg_spell_sp 2000;
+#NOP #var karma_heal 300;
+
+#NOP -- Bot Config;
+#alias {.pre_fight_check} {#nop};
+
+#class {player_config} {close}

@@ -1,0 +1,16 @@
+#class {player_aliases} {kill}
+#class {player_aliases} {open}
+
+#NOP -- examining & searching;
+#alias {x} {
+    exa %0
+};
+
+
+#alias {_player_deadmanActions} {
+    #if $bot[active] {.pause;#echo {paused from deadman}};
+};
+
+.add_speedrun {home} {area} {54239} {Mud's House};
+
+#class {player_aliases} {close}

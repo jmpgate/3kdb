@@ -133,6 +133,9 @@
     #unvar xdoorcombos;
     #unvar xboot;
     #if {"$boot_number" == ""} {#NOP} {#var xboot_number $boot_number};
+    #NOP -- Only once this session has read them (_get_boot), so a save before that keeps the saved times;
+    #if {&boot_start} {#var xboot_start $boot_start};
+    #if {&boot_next} {#var xboot_next $boot_next};
     #if {"$rolm" == ""} {#NOP} {#var xrolm $rolm};
     #if {"$doorcombos" == ""} {#NOP} {#var xdoorcombos $doorcombos};
     #class bootVars close;
@@ -204,6 +207,9 @@
     #var theme $xtheme;
     #var gags $xgags;
     #var my $xmy;
+    #NOP -- Effects the guild line doesn't show can wear off while you're away, so they start off;
+    #var my[status][laugh] 0;
+    #var my[bard][dharm] 0;
     #var whitelist $xwhitelist;
     #var chat[log][emotes] $xchat[log][emotes];
     #var dReportList $xdReportList;
@@ -250,7 +256,7 @@
     #if {"$xdiscordPost" == "0" || "$xdiscordPost" == "1"} {
         #var discordPost $xdiscordPost;
     } {
-        #if {"&webhook[url][general]" == "1"} {#var discordPost 1} {#var discordPost 0};
+        #if {&webhook[url][general]} {#var discordPost 1} {#var discordPost 0};
     };
     #var toggles[discord_post] $discordPost;
     #if {"$deadmanTimeoutActions" == "$xdeadmanTimeoutActions"} {#list deadmanTimeoutActions clear};
@@ -276,6 +282,9 @@
 
 #action {As the energies swirl around you, you feel heartier and more robust.} {
     #var my[status][laugh] 1;
+} {1};
+#action {^Heartening Laugh fades from you.$} {
+    #var my[status][laugh] 0;
 } {1};
 
 
@@ -384,9 +393,32 @@
     #delay 10 {reset_gxp};
 };
 
+#NOP -- Also save when this boot started and when the next is due (boot_start, boot_next, epoch seconds) in;
+#NOP -- vars/boot.tin, for the startup menu's reboot and linkdeath timers;
 #alias _get_boot {
     #send {!uptime};
     #line oneshot #action {|  Current Reboot : \#%d %*} {#var boot_number %%1} {1};
+    #line oneshot #action {^ |  Current Uptime : %* (} {
+        _boot_secs {%%1};
+        #format boot_now {%T};
+        #math boot_start {$boot_now - $boot_secs};
+    } {1};
+    #line oneshot #action {^ |  Next Reboot in : %*|} {
+        _boot_secs {%%1};
+        #format boot_now {%T};
+        #math boot_next {$boot_now + $boot_secs};
+        _bootVar_export;
+    } {1};
+};
+
+#NOP -- _boot_secs <time>: boot_secs set to the seconds in e.g. "1 week 1 day 21 hours 23 minutes 55 seconds";
+#alias _boot_secs {
+    #var boot_secs 0;
+    #regex {%1} {{[0-9]+} week} {#math boot_secs {$boot_secs + &1 * 604800}};
+    #regex {%1} {{[0-9]+} day} {#math boot_secs {$boot_secs + &1 * 86400}};
+    #regex {%1} {{[0-9]+} hour} {#math boot_secs {$boot_secs + &1 * 3600}};
+    #regex {%1} {{[0-9]+} minute} {#math boot_secs {$boot_secs + &1 * 60}};
+    #regex {%1} {{[0-9]+} second} {#math boot_secs {$boot_secs + &1}};
 };
 
 #class player_status close
