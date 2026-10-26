@@ -269,7 +269,7 @@
 .add_bot {colors_all} {colors-all} {NOC 2.0 - All Mobs} {16530} {1} {1} {chaos};
 .add_bot {colors_high} {colors-high} {NOC 2.0 - High Value Targets} {16530} {1} {1} {chaos};
 .add_bot {colors_safe} {colors-safe} {NOC 2.0 - Safe Mode / No hitarounds} {16530} {1} {1} {chaos};
-.add_bot {sewers} {sewers} {Chaos Sewers} {18906} {1} {1} {chaos};
+.add_bot {sewers} {sewers} {Chaos Sewers} {18960} {1} {1} {chaos};
 .add_bot {simpsons-plant} {simpsons-plant} {Simpsons Power Plant} {8227} {0} {1} {chaos};
 .add_bot {simpsons-plant-short} {simpsons-plant-short} {Simpsons Power Plant: Monkey Start} {17464} {0} {1} {chaos};
 .add_bot {carebears} {carebears} {Carebears - good align mobs only} {36038} {1} {0} {chaos, dungeon};
