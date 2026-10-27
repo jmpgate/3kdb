@@ -42,6 +42,8 @@
     #var xcable_bbmode $cable_bbmode;
     #var xcable_rosemode $cable_rosemode;
     #var xcable_installed $cable_installed;
+    #var xpf_from $pf_from;
+    #var xpf_to $pf_to;
     #class cable_state close;
     #class cable_state write chars/cable/private/maintain.tin;
 };
@@ -60,6 +62,10 @@
     #if {"$cable_boost_auto" == "$xcable_boost_auto"} {#var cable_boost_auto 0};
     #var cable_installed $xcable_installed;
     #if {"$cable_installed" == "$xcable_installed"} {#list cable_installed clear};
+    #var pf_from $xpf_from;
+    #if {"$pf_from" != "int" && "$pf_from" != "cha" && "$pf_from" != "wis"} {#var pf_from wis};
+    #var pf_to $xpf_to;
+    #if {"$pf_to" != "str" && "$pf_to" != "con" && "$pf_to" != "dex"} {#var pf_to con};
     #NOP -- No melee damage line seen yet this session, the panel shows none until one arrives.;
     #var cable_dmg_seen 0;
     #var cable_blanks_done 0;
@@ -182,6 +188,7 @@
 #list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};
 #list cable_tp_map add {{{name} {fs} {kind} {strategy} {key} {} {strategy} {fshroud} {desc} {flaming shroud once per fight}}};
 #list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per target, after demoralize. Cycles off, single (one mob in the room), always (once per room)}}};
+#list cable_tp_map add {{{name} {pf} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pf shows them, pf int str changes them)}}};
 #list cable_tp_map indexate name;
 
 #NOP -- _cable_tp_lookup <name> finds the row for a tp name. Sets cable_tp_found and the table cable_tp_e (name kind key strategy desc).;
@@ -242,7 +249,7 @@
     _cable_tp_lookup {%1};
     #if {$cable_tp_found} {
         #switch {"$cable_tp_e[kind]"} {
-            #case {"power"} {_cable_tp_flip {$cable_tp_e[key]}};
+            #case {"power"} {_cable_tp_flip {$cable_tp_e[key]};#if {"$cable_tp_e[key]" == "pf" && $cable_tp_state} {_cable_pf_show}};
             #case {"pair"} {_cable_tp_pair {$cable_tp_e[key]} {$cable_tp_e[strategy]}};
             #case {"strategy"} {_cable_tp_strategy {$cable_tp_e[strategy]}};
         };
@@ -762,6 +769,7 @@
         #case {"Bl"} {#NOP};
         #case {"ab"} {#var cable_boost_cmd {adapt body $_adapt_body}};
         #case {"Vg"} {#var cable_boost_cmd {$vigor_power}};
+        #case {"pf"} {#var cable_boost_cmd {psychofeedback $pf_from for $pf_to}};
         #default {
             #list psi_powers indexate key;
             #list psi_powers find {%1} cable_bi;
@@ -826,6 +834,42 @@
         #showme {<179>boostauto <129>ON! boostup runs after the implants power up, when not in combat.};
     };
     _cable_save;
+};
+
+#NOP -- Psychofeedback (old tinix pp): the maintained list key pf. tp.pf turns it on, the beat casts psychofeedback <from> for <to> whenever;
+#NOP -- the bar does not show pf (at most once every 10 seconds). pf_from is int, cha or wis (default wis), pf_to is str, con or dex (default con).;
+#NOP -- pf shows both, pf int str changes them (and recasts if it is up). The values are saved with the maintained list.;
+#var cable_pf_wait 0;
+#alias {_cable_pf_show} {
+    #showme {<179>pf<088> psychofeedback $pf_from for $pf_to  (takes from $pf_from, gives to $pf_to. From: int cha wis. To: str con dex. Change: pf <from> <to>)};
+    #if {"$cable_maintain[pf]" == "1"} {#showme {<179>pf<088> is <129>ON<088> (kept up by the beat)}} {#showme {<179>pf<088> is <138>off<088> (tp.pf turns it on)}};
+};
+#alias {_cable_pf_beat} {
+    #if {"$cable_maintain[pf]" == "1" && !$cable_pf_wait} {
+        _cable_up {pf};
+        #if {!$cable_up && $action_round < $mip[round]} {
+            #var cable_pf_wait 1;
+            #delay {cable_pf_wait} {#var cable_pf_wait 0} {10};
+            #send {psychofeedback $pf_from for $pf_to};
+        };
+    };
+};
+#alias {pf} {
+    #if {"%0" == ""} {_cable_pf_show} {
+        #if {("%1" == "int" || "%1" == "cha" || "%1" == "wis") && ("%2" == "str" || "%2" == "con" || "%2" == "dex")} {
+            #var pf_from {%1};
+            #var pf_to {%2};
+            _cable_save;
+            _cable_up {pf};
+            #if {$cable_up} {
+                #send {psychofeedback off};
+                #delay {cable_pf_swap} {#send {psychofeedback $pf_from for $pf_to}} {2.5};
+            };
+            _cable_pf_show;
+        } {
+            #showme {<179>pf <119>usage: pf <int|cha|wis> <str|con|dex>, for example pf wis con};
+        };
+    };
 };
 
 #NOP -- Improved Vigor is cast with the command vigor and shows as Vg on the bar, so the cast name is plain vigor.;
