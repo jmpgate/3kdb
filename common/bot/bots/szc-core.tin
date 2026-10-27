@@ -25,6 +25,7 @@
     #map get roomvnum szc_here;
     #var szc_do 0;
     #if {&szc_kill[$szc_here]} {#var szc_do 1};
+    #if {"$szc_capr" == "$szc_here"} {#var szc_do 1};
     #foreach {*szc_km[]} {szc_k} {#regexp {%0} {$szc_k} {#var szc_do 1}};
     #if {$szc_do} {#if {$szc_fresh} {#var szc_fresh 0} {_szc_looks};#send {kill %0}} {_szc_push %0};
 };
@@ -170,10 +171,17 @@
 };
 #class {bot} {close}
 
-#NOP -- Pause when any white capsule (bright, dimly glowing or plain) shows up on the ground, on a mob we look at, or in a keep or take message. Continue with .. after dealing with it.;
+#NOP -- A white capsule (bright, dimly glowing or plain) on the ground or on a mob we look at: kill in this room instead of pushing. The bot does not pause.;
+#NOP -- szc_capr holds the room, kill treats it like a ks marked room (not saved). A push already running is cancelled and the mob is killed.;
 #class {bot} {open}
 #action {%*white capsule%*} {
-    .pause;
-    #showme {<119>*** SZC: PAUSED, capsule seen. Handle it, then .. to continue ***<088>};
+    #map get roomvnum szc_capr;
+    #showme {<119>*** SZC: capsule seen in room $szc_capr, killing here ***<088>};
+    #if {"$szc_pm" != ""} {
+        #undelay {szc_push};
+        #var szc_fresh 1;
+        #send {kill $szc_pm};
+        #var szc_pm {};
+    };
 } {3};
 #class {bot} {close}
