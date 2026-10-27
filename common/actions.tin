@@ -241,6 +241,11 @@
 #NOP -- Jasmine reconnects: rejoin and start the cult game.;
 #action {^[Jasmine reconnects]$} {cult join;cstart} {2};
 
+#NOP -- Freeway the bear: when he looks at you adoringly the buff is ready to reapply. bear love (str), cuddle (int) or hug (hp/sp heal) picks the action.;
+#if {!&bear_action} {#var bear_action {love bear}};
+#alias {bear} {#if {"%1" == "love" || "%1" == "cuddle" || "%1" == "hug"} {#var bear_action {%1 bear}};#showme {<179>bear<088> reapply action: $bear_action}};
+#action {%*Freeway looks at you%*adoringly%*} {#if {!$idle_flag} {$bear_action}} {2};
+
 #NOP -- Mythic Knight Shield: wearing it reminds you to train bash, so set the game repeat to bash in every fight, and clear it on removal.;
 #action {Your training from the Grand Master Knight reminds you to train 'bash'} {repeat combat/bash} {2};
 #action {You carefully remove the shield.} {repeat combat/off} {2};
