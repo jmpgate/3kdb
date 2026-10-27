@@ -36,6 +36,11 @@
 #NOP -- looks at the next bol and tries to move that one. Each mob is looked at before it is moved.;
 #var szc_tgt {bol};
 #var szc_fresh 0;
+#NOP -- Test toggle ksauto: after the cap of failed casts the room is killed (ks) instead of an alert. Off unless ksauto was typed before the bot started;
+#NOP -- (szc_auto_next, set outside the bot, is used up by this load) or while it runs. Every bot run starts off.;
+#if {!&szc_auto_next} {#var szc_auto_next 0};
+#var szc_auto $szc_auto_next;
+#var szc_auto_next 0;
 #var szc_pm {};
 #var szc_pt 0;
 #var szc_cap 6;
@@ -76,12 +81,19 @@
 #alias {_szc_done} {
     #undelay {szc_push};
     #line log {chars/cable/private/szc_push.log} {room $szc_here mob $szc_pm casts $szc_pt result %1 mobs$szc_pmobs};
+    #if {"%1" == "failed" && $szc_auto} {
+        #showme {<119>szc<088> $szc_pm failed after $szc_pt casts, ksauto: killing the room};
+        #var szc_pm {};
+        .unpause;
+        ks;
+    } {
     #if {"%1" == "moved"} {
         #showme {<119>szc<088> $szc_pm moved after $szc_pt casts};
         #delay {szc_go} {..} {1};
     } {
         #showme {<119>*** SZC ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
         #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj). Then .. to continue ***<088>};
+    };
     };
     #var szc_pm {};
 };

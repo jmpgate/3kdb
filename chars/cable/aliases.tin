@@ -259,3 +259,14 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
         #map run $cgh_target
     }
 };
+
+#NOP -- ksauto: toggle for the szc test, kill the room after the cap of failed pushes. Before the bot starts it applies to the next run only, while it runs it applies now.;
+#alias {ksauto} {
+    #if {"$szc_tgt" == ""} {
+        #if {$szc_auto_next} {#var szc_auto_next 0} {#var szc_auto_next 1};
+        #showme {<179>ksauto<088> next bot run: $szc_auto_next};
+    } {
+        #if {$szc_auto} {#var szc_auto 0} {#var szc_auto 1};
+        #showme {<179>ksauto<088> this run: $szc_auto};
+    };
+};
