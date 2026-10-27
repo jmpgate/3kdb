@@ -33,4 +33,6 @@ touch angel rune;
 
 
 
+#var szc_cap 8;
+#var szc_review 1;
 #read common/bot/bots/szc-core.tin;

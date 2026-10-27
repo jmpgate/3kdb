@@ -43,7 +43,9 @@
 #var szc_auto_next 0;
 #var szc_pm {};
 #var szc_pt 0;
-#var szc_cap 6;
+#NOP -- szc_cap is the cast cap per mob, szc-full sets 8 before reading this file. szc_review 1 (szc-full): after the cap the room and its exits are logged for review and the mobs are killed, the room is not marked.;
+#if {"$szc_cap" == ""} {#var szc_cap 6};
+#if {"$szc_review" == ""} {#var szc_review 0};
 #undelay {szc_push};
 #alias {_szc_push} {
     #if {"$szc_pm" == ""} {
@@ -81,6 +83,16 @@
 #alias {_szc_done} {
     #undelay {szc_push};
     #line log {chars/cable/private/szc_push.log} {room $szc_here mob $szc_pm casts $szc_pt result %1 mobs$szc_pmobs};
+    #if {"%1" == "failed" && $szc_review} {
+        #map get roomexits szc_ex;
+        #var szc_exl {};
+        #foreach {*szc_ex[]} {szc_e} {#var szc_exl {$szc_exl $szc_e}};
+        #line log {chars/cable/private/szc_review.log} {room $szc_here exits$szc_exl mob $szc_pm casts $szc_pt mobs$szc_pmobs};
+        #showme {<119>szc<088> $szc_pm failed after $szc_pt casts, room $szc_here (exits$szc_exl) logged to szc_review.log, killing the mobs, room not marked};
+        #var szc_pm {};
+        .unpause;
+        _szc_killq;
+    } {
     #if {"%1" == "failed" && $szc_auto} {
         #showme {<119>szc<088> $szc_pm failed after $szc_pt casts, ksauto: killing the room};
         #var szc_pm {};
@@ -93,6 +105,7 @@
     } {
         #showme {<119>*** SZC ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
         #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj). Then .. to continue ***<088>};
+    };
     };
     };
     #var szc_pm {};
@@ -132,8 +145,11 @@
     #var szc_kill[$szc_here] {1};
     #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
     #showme {<179>ks<088> room $szc_here marked kill (&szc_kill[] marked)};
-    #NOP -- Also attack the mobs the room list has right now, one at a time. The first goes now, the rest wait until the fight is over.;
-    #NOP -- #send skips the look only kill alias.;
+    _szc_killq;
+};
+#NOP -- Attack the mobs the room list has right now, one at a time. The first goes now, the rest wait until the fight is over.;
+#NOP -- #send skips the look only kill alias. Used by ks and by the review fail.;
+#alias {_szc_killq} {
     #list szc_q clear;
     #if {&room[mobs][] > 0} {#loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}}};
     #if {&szc_q[] > 0} {
