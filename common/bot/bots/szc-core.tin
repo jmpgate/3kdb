@@ -179,6 +179,7 @@
     #showme {<119>*** SZC: capsule seen in room $szc_capr, killing here ***<088>};
     #if {"$szc_pm" != ""} {
         #undelay {szc_push};
+        .unpause;
         #var szc_fresh 1;
         #send {kill $szc_pm};
         #var szc_pm {};
