@@ -49,7 +49,8 @@
         #if {&room[mobs][] > 0} {
             #loop 1 &room[mobs][] szc_i {#var szc_pmobs {$szc_pmobs $room[mobs][$szc_i][autoName]};#var szc_pmlist {$szc_pmlist;$room[mobs][$szc_i][autoName]}};
         };
-        look at $szc_tgt;
+        #NOP -- arrival already looked at every mob (see .botStopWalking), only look again if this room was not looked at;
+        #if {"$szc_looked" != "$szc_here"} {_szc_looksall; #var szc_looked {$szc_here}};
         _szc_cast;
     };
 };
@@ -160,6 +161,11 @@
     #var bot[walk] 0;
     #if {"$draw[status][active]" == "on"} {_caption_data_bot};
     #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
+    #NOP -- Look at every mob in the room once on arrival, before any push or kill, bol 2 and up first and bol last. Not while a push is running.;
+    #if {"$szc_looked" != "$bot[curVnum]" && "$szc_pm" == ""} {
+        #var szc_looked {$bot[curVnum]};
+        #if {&room[mobs][] > 0} {_szc_looksall};
+    };
 };
 #class {bot} {close}
 
