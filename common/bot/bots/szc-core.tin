@@ -14,6 +14,12 @@
 
 #NOP -- Before fighting in a kill room one look at bol, the first mob in the room, so adapt body is set for it.;
 #alias {_szc_looks} {look at $szc_tgt};
+#NOP -- ks looks at every mob in the room, 2.bol and up first and plain bol last, so adapt body ends on the first mob.;
+#alias {_szc_looksall} {
+    #math szc_ln {&room[mobs][]};
+    #if {$szc_ln > 1} {#loop $szc_ln 2 szc_li {look at ${szc_li}.${szc_tgt}}};
+    look at $szc_tgt;
+};
 #NOP -- kill attacks in a marked room or when the target matches a kill mob keyword, otherwise it looks and tries to push the mob (see _szc_push).;
 #alias {kill} {
     #map get roomvnum szc_here;
@@ -116,7 +122,7 @@
     #list szc_q clear;
     #if {&room[mobs][] > 0} {#loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}}};
     #if {&szc_q[] > 0} {
-        _szc_looks;
+        _szc_looksall;
         #send {kill $szc_q[1]};
         #list szc_q delete 1;
         _szc_next;
