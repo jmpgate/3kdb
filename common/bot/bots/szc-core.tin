@@ -26,7 +26,7 @@
     #var szc_do 0;
     #if {&szc_kill[$szc_here]} {#var szc_do 1};
     #foreach {*szc_km[]} {szc_k} {#regexp {%0} {$szc_k} {#var szc_do 1}};
-    #if {$szc_do} {_szc_looks;#send {kill %0}} {_szc_push %0};
+    #if {$szc_do} {#if {$szc_fresh} {#var szc_fresh 0} {_szc_looks};#send {kill %0}} {_szc_push %0};
 };
 #NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
 #NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
@@ -34,6 +34,7 @@
 #NOP -- bol matches every mob in this area, so look and cast always hit the next mob in the room. After one leaves, the bot comes back,;
 #NOP -- looks at the next bol and tries to move that one. Each mob is looked at before it is moved.;
 #var szc_tgt {bol};
+#var szc_fresh 0;
 #var szc_pm {};
 #var szc_pt 0;
 #var szc_cap 6;
@@ -164,7 +165,7 @@
     #NOP -- Look at every mob in the room once on arrival, before any push or kill, bol 2 and up first and bol last. Not while a push is running.;
     #if {"$szc_looked" != "$bot[curVnum]" && "$szc_pm" == ""} {
         #var szc_looked {$bot[curVnum]};
-        #if {&room[mobs][] > 0} {_szc_looksall};
+        #if {&room[mobs][] > 0} {_szc_looksall; #var szc_fresh 1};
     };
 };
 #class {bot} {close}
