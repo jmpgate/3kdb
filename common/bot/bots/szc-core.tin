@@ -104,6 +104,9 @@
     #showme {<179>kml<088> kill mobs: *szc_km[]};
 };
 #alias {ks} {
+    #NOP -- ks ends a push in progress: no more [su casts, the queued kills take over;
+    #undelay {szc_push};
+    #var szc_pm {};
     #map get roomvnum szc_here;
     #var szc_kill[$szc_here] {1};
     #line log {chars/cable/private/szc_kill.tin} {#var szc_kill[$szc_here] {1}};
@@ -111,7 +114,7 @@
     #NOP -- Also attack the mobs the room list has right now, one at a time. The first goes now, the rest wait until the fight is over.;
     #NOP -- #send skips the look only kill alias.;
     #list szc_q clear;
-    #loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}};
+    #if {&room[mobs][] > 0} {#loop 1 &room[mobs][] szc_i {#list szc_q add {$room[mobs][$szc_i][autoName]}}};
     #if {&szc_q[] > 0} {
         _szc_looks;
         #send {kill $szc_q[1]};
