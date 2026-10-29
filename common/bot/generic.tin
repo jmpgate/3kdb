@@ -175,8 +175,12 @@
                 #if $room_tome {get tome};
             };
             
-            #if {$bot[foundmob]} {
+            #NOP -- Stack mode (common/bot/stack.tin) takes over when 2 or more listed mobs are in the room;
+            #var stack_handled 0;
+            #if {"$bot[stack]" == "1" && "$stack_loaded" == "1"} {.stack_action};
+            #if {$bot[foundmob] || $stack_handled} {
                 #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Mob in the list has been found<088>}};
+                #if {!$stack_handled} {
                 .pre_fight_check;
                 #if {$pre_fight_actions} {
                     .pre_fight_actions;
@@ -188,6 +192,7 @@
                     } {
                         kill $mob[target];
                     };
+                };
                 };
             } {
                 #if {$bot[foundobject]} {
@@ -389,3 +394,6 @@
 
 
 #class {bot} {close};
+
+#NOP -- Stack mode flag and logic, read after the bot class is closed so stackmode survives .stop. A missing file is harmless;
+#line quiet #read common/bot/stack.tin;

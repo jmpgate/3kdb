@@ -1,0 +1,287 @@
+#NOP ======================================================================;
+#NOP Stack mode for the generic bot engine (flag bot[stack], default 0).;
+#NOP Read at the very end of common/bot/generic.tin (after the bot class is closed), so it also survives .stop.;
+#NOP Commands: stackmode on|off|status. A bot file may also set  #var bot[stack] 1  itself.;
+#NOP With the flag 0 nothing here runs: no commands, no events, no tickers (the hook below is only registered during a stack fight).;
+#NOP Settings (bot[...], defaults filled in when empty): stack_hyst 5, stack_ww 33, stack_glance 10, stack_tt 1.;
+#NOP bot[stack] is wiped by .stop (#unvar bot), so stackmode also keeps the top level mirror botstack_pref.;
+#NOP It is copied into bot[stack] only when that key is absent, so a bot file that sets it itself wins.;
+#NOP Runtime state is top level (botstack_*) on purpose: a #unvar bot must not forget that tt is still off.;
+#NOP .determineBotAction calls .stack_action at the foundmob point. It sets stack_handled to 1 only for 2 or more valid mobs.;
+#NOP A valid mob is a room[mobs] entry matching the bot's own target list (bot[mobs], same regexp as room.tin).;
+#NOP Keyword and ordinal: kill <target keyword of the first matching list entry> <n>, n = how many mobs up to and including;
+#NOP this one (room display order, listed or not) have that keyword in their name. n 1 sends plain  kill <keyword>.;
+#NOP The room[mobs] index field is not used (its name keeps the (NN%) suffix, so equal names with different hp both get 1).;
+#NOP The hook is  VARIABLE UPDATED mip  (fightlog owns VARIABLE UPDATE mip, one handler per event name).;
+#NOP ======================================================================;
+
+#class {bot_stack} {kill};
+#class {bot_stack} {open};
+
+#NOP -- Fill in missing settings (also after a #unvar bot);
+#alias {.stack_defaults} {
+    #if {"$bot[stack_hyst]" == ""} {#var bot[stack_hyst] 5};
+    #if {"$bot[stack_ww]" == ""} {#var bot[stack_ww] 33};
+    #if {"$bot[stack_glance]" == ""} {#var bot[stack_glance] 10};
+    #if {"$bot[stack_tt]" == ""} {#var bot[stack_tt] 1};
+};
+
+#NOP -- botstack_rd = current mip round as a number, 0 when out of combat or unknown;
+#alias {.stack_rd} {
+    #var botstack_rd 0;
+    #var botstack_mr {$mip[round]};
+    #if {"$botstack_mr" != ""} {
+        #NOP -- %d also matches the empty string, hence the check above;
+        #regexp {$botstack_mr} {^%d$} {#var botstack_rd {$botstack_mr}};
+    };
+};
+
+#NOP -- Forget the fight (not the tt state);
+#alias {.stack_reset} {
+    #var botstack_fight 0;
+    #var botstack_cur {};
+    #var botstack_curord 0;
+    #var botstack_n 0;
+    #var botstack_lastn 0;
+    #var botstack_pend {};
+    #var botstack_cmdround -1;
+    #var botstack_lastround -1;
+    #var botstack_gn 0;
+};
+
+#NOP -- Register the per round hook (once, only while a stack fight is on);
+#alias {.stack_hook_on} {
+    #if {"$botstack_hook" != "1"} {
+        #class {bot_stack} {open};
+        #event {VARIABLE UPDATED mip} {#delay {stack_round} {.stack_round} {0}};
+        #class {bot_stack} {close};
+        #var botstack_hook 1;
+        #var botstack_lastround -1;
+    };
+};
+
+#NOP -- End of the stack fight: restore tt once, drop the hook;
+#alias {.stack_end} {
+    #if {"$botstack_ttoff" == "1"} {
+        #var botstack_ttoff 0;
+        #send {tt};
+    };
+    #if {"$botstack_hook" == "1"} {
+        #unevent {VARIABLE UPDATED mip};
+        #undelay {stack_round};
+        #var botstack_hook 0;
+    };
+    .stack_reset;
+};
+
+#NOP -- Called from .determineBotAction (flag on). Sets stack_handled 1 only when it took over the fight (2 or more valid mobs).;
+#alias {.stack_action} {
+    .stack_defaults;
+    .stack_rd;
+    #var stack_handled 0;
+    #var botstack_vn 0;
+    #unvar botstack_vkw;
+    #unvar botstack_vhp;
+    #unvar botstack_vord;
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] botstack_i {
+            #var botstack_kw {};
+            #foreach $bot[mobs][%*] botstack_bm {
+                #if {"$botstack_kw" == ""} {
+                    #regexp {$room[mobs][$botstack_i][name]} {%i$botstack_bm[long]} {#var botstack_kw {$botstack_bm[target]}};
+                };
+            };
+            #NOP -- Lost Souls of the easy zodiac bots are skipped on purpose;
+            #if {"$botstack_kw" == "soul"} {
+                #if {"$bot[alias]" == "zodiacs-easy" || "$bot[alias]" == "zodiacs2-easy"} {#var botstack_kw {}};
+            };
+            #if {"$botstack_kw" != ""} {
+                #math botstack_vn {$botstack_vn + 1};
+                #var botstack_ord 0;
+                #var botstack_own 0;
+                #loop 1 $botstack_i botstack_j {
+                    #regexp {$room[mobs][$botstack_j][name]} {%i$botstack_kw} {
+                        #math botstack_ord {$botstack_ord + 1};
+                        #if {$botstack_j == $botstack_i} {#var botstack_own 1};
+                    };
+                };
+                #if {$botstack_own == 0} {#var botstack_ord {$room[mobs][$botstack_i][index]}};
+                #var botstack_vkw[$botstack_vn] {$botstack_kw};
+                #var botstack_vhp[$botstack_vn] {$room[mobs][$botstack_i][health]};
+                #var botstack_vord[$botstack_vn] {$botstack_ord};
+            };
+        };
+    };
+
+    #if {$botstack_vn < 2} {
+        #NOP -- 0 or 1 valid mob: normal flow, give tt back and drop the hook;
+        .stack_end;
+    } {
+        #var stack_handled 1;
+        #NOP -- best = highest hp, a tie goes to the later position;
+        #var botstack_best 1;
+        #loop 2 $botstack_vn botstack_k {
+            #if {$botstack_vhp[$botstack_k] >= $botstack_vhp[$botstack_best]} {#var botstack_best $botstack_k};
+        };
+        #var botstack_bkw {$botstack_vkw[$botstack_best]};
+        #var botstack_bord {$botstack_vord[$botstack_best]};
+        #var botstack_bhp {$botstack_vhp[$botstack_best]};
+        #var botstack_tgt {$botstack_bkw};
+        #if {$botstack_bord > 1} {#var botstack_tgt {$botstack_bkw $botstack_bord}};
+        #var botstack_do 0;
+        #var botstack_why {};
+        #var botstack_chp na;
+
+        #if {"$botstack_fight" != "1"} {
+            #NOP -- first pick of a fight;
+            #var botstack_fight 1;
+            #var botstack_do 1;
+            #var botstack_why first;
+            #if {"$bot[stack_tt]" == "1" && "$botstack_ttoff" != "1"} {
+                #var botstack_ttoff 1;
+                #send {tt off};
+            };
+            .pre_fight_check;
+            #if {$pre_fight_actions} {
+                .pre_fight_actions;
+            };
+        } {
+            #NOP -- hp of the current target in this parse, none when it is gone;
+            #var botstack_curfound 0;
+            #loop 1 $botstack_vn botstack_k {
+                #if {"$botstack_vkw[$botstack_k]" == "$botstack_cur" && $botstack_vord[$botstack_k] == $botstack_curord} {
+                    #var botstack_curfound 1;
+                    #var botstack_chp {$botstack_vhp[$botstack_k]};
+                };
+            };
+            #if {$botstack_curfound == 0 || $botstack_vn < $botstack_lastn} {
+                #NOP -- target gone or a mob died: ordinals moved, pick again without hysteresis;
+                #var botstack_do 1;
+                #var botstack_why lost;
+            } {
+                #math botstack_gap {$botstack_bhp - $botstack_chp};
+                #if {$botstack_gap >= $bot[stack_hyst]} {
+                    #var botstack_do 1;
+                    #var botstack_why switch;
+                } {
+                    #var botstack_why keep;
+                };
+            };
+        };
+
+        #var botstack_last {round=$botstack_rd pick=$botstack_tgt hp=$botstack_bhp cur=$botstack_chp valid=$botstack_vn why=$botstack_why};
+        #var botstack_n $botstack_vn;
+        #var botstack_lastn $botstack_vn;
+
+        #if {$botstack_do == 1} {
+            #var botstack_cur {$botstack_bkw};
+            #var botstack_curord $botstack_bord;
+            #if {"$botstack_why" == "first"} {
+                #NOP -- same command as the normal flow, mka only for the first pick (it re-runs the queued kill actions);
+                #if {$mob_kill_action} {
+                    mka $botstack_tgt;
+                } {
+                    kill $botstack_tgt;
+                };
+                #var botstack_cmdround $botstack_rd;
+            } {
+                #NOP -- retarget: at most one command per round, else the hook sends it next round;
+                #if {$botstack_rd > 0 && $botstack_cmdround == $botstack_rd} {
+                    #var botstack_pend {$botstack_tgt};
+                } {
+                    #var botstack_pend {};
+                    kill $botstack_tgt;
+                    #var botstack_cmdround $botstack_rd;
+                };
+            };
+        };
+        .stack_hook_on;
+    };
+};
+
+#NOP -- Per round hook. One command per round at most: pending retarget, else glance, else ww.;
+#alias {.stack_round} {
+    .stack_defaults;
+    .stack_rd;
+    #var botstack_ok 1;
+    #if {"$bot[stack]" != "1"} {#var botstack_ok 0};
+    #if {"$bot[active]" != "1"} {#var botstack_ok 0};
+    #if {$botstack_rd == 0} {#var botstack_ok 0};
+    #if {$botstack_ok == 0} {
+        .stack_end;
+    } {
+        #if {"$bot[paused]" != "1" && $botstack_rd != $botstack_lastround} {
+            #var botstack_lastround $botstack_rd;
+            #math botstack_gn {$botstack_gn + 1};
+            #if {$botstack_n < 2} {
+                .stack_end;
+            } {
+                #if {$botstack_cmdround != $botstack_rd} {
+                    #if {"$botstack_pend" != ""} {
+                        kill $botstack_pend;
+                        #var botstack_pend {};
+                        #var botstack_cmdround $botstack_rd;
+                    } {
+                        #if {$botstack_gn >= $bot[stack_glance]} {
+                            glance;
+                            #var botstack_gn 0;
+                            #var botstack_cmdround $botstack_rd;
+                        } {
+                            #var botstack_pct 0;
+                            #if {&{my[gp2][max]} > 0} {
+                                #if {$my[gp2][max] > 0} {
+                                    #math botstack_pct {$my[gp2][current] * 100 / $my[gp2][max]};
+                                };
+                            };
+                            #if {$botstack_pct > $bot[stack_ww]} {
+                                ww;
+                                #var botstack_cmdround $botstack_rd;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
+
+#alias {stackmode} {
+    #switch {"%1"} {
+        #case {"on"} {
+            #var botstack_pref 1;
+            #var bot[stack] 1;
+            .stack_defaults;
+            #showme {stackmode: ON (hyst $bot[stack_hyst], ww above $bot[stack_ww] percent stamina, glance every $bot[stack_glance] rounds)};
+        };
+        #case {"off"} {
+            #var botstack_pref 0;
+            #var bot[stack] 0;
+            .stack_end;
+            #showme {stackmode: OFF};
+        };
+        #case {"status"} {
+            .stack_defaults;
+            #showme {stackmode: flag=$bot[stack] pref=$botstack_pref hook=$botstack_hook tt_off=$botstack_ttoff fight=$botstack_fight valid=$botstack_n target=$botstack_cur $botstack_curord};
+            #showme {stackmode: hyst=$bot[stack_hyst] ww=$bot[stack_ww] glance=$bot[stack_glance] tt=$bot[stack_tt]};
+            #showme {stackmode: last decision: $botstack_last};
+        };
+        #default {#showme {usage: stackmode on|off|status}};
+    };
+};
+
+#class {bot_stack} {close};
+
+#NOP -- State, created once and kept over a re-read;
+#if {&{botstack_pref} == 0} {#var botstack_pref 0};
+#if {&{botstack_hook} == 0} {#var botstack_hook 0};
+#if {&{botstack_ttoff} == 0} {#var botstack_ttoff 0};
+#if {&{botstack_fight} == 0} {.stack_reset};
+#if {&{botstack_last} == 0} {#var botstack_last {none}};
+#if {&{bot[stack]} == 0} {#var bot[stack] $botstack_pref};
+.stack_defaults;
+#NOP -- Re-read while a stack fight was on: the class kill removed the event, put it back;
+#if {"$botstack_hook" == "1"} {
+    #var botstack_hook 0;
+    .stack_hook_on;
+};
+#var stack_loaded 1;
