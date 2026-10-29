@@ -1,7 +1,7 @@
 #NOP ======================================================================;
 #NOP TEMPORARY fight logger for whirlwind and soul crush data (Mahjongg herds).;
 #NOP To remove: delete this file and its one #read line in chars/cable/config.tin.;
-#NOP Commands: fightlog on|off|status|clear and fightmark <text>. Always OFF after a login.;
+#NOP Commands: fightlog on|off|status|clear, fightlog glance on|off|every <n> and fightmark <text>. All OFF after a login.;
 #NOP Log: chars/cable/private/majherd_fight.log (appended, stops at about 2 MB, see fl_max).;
 #NOP Every line starts with HH:MM:SS and epoch seconds. Round line (R): mip round, gp2, room vnum, target keyword and hp from MIP (live), then every mob of;
 #NOP room[mobs] as pos:autoName#index:health. The health in room[mobs] is the (NN%) of the room look lines, so it is only as;
@@ -9,6 +9,12 @@
 #NOP Game lines (L) come from a temporary RECEIVED LINE event, commands (C) from a temporary SEND OUTPUT event.;
 #NOP Both exist only while on. cmc.tin also uses RECEIVED LINE while a scan or swap runs: fightlog then leaves the;
 #NOP event to cmc (it never replaces it) and takes it back on the next round. debugoff or echo_on use SEND OUTPUT too.;
+#NOP Optional glance refresh (fightlog glance on, default off): the per mob hp in room[mobs] is only parsed from the room display.;
+#NOP The round hook (no new ticker or event) sends glance on the first round of a fight, then every fl_glance_every rounds.;
+#NOP Only while fightlog is on, in combat, and no bot is running (a bot that is not paused would act on the room display,;
+#NOP see .determineBotAction). Logs G lines. R lines carry hpage=N (rounds since the last glance, unk before the first one, na when off).;
+#NOP A second command in the same game round costs 15 stamina. The glance is skipped when a logged ww or soul crush was already sent in;
+#NOP this round, but the usual ww comes after the round hook, so one glance can still share a round with a ww.;
 #NOP ======================================================================;
 
 #class {fl_mod} {kill};
@@ -20,6 +26,12 @@
 #if {&{fl_on} == 0} {#var fl_on 0};
 #if {&{fl_last} == 0} {#var fl_last -1};
 #if {&{fl_ev} == 0} {#var fl_ev 0};
+#if {&{fl_glance} == 0} {#var fl_glance 0};
+#if {&{fl_glance_every} == 0} {#var fl_glance_every 10};
+#if {&{fl_glance_n} == 0} {#var fl_glance_n 0};
+#if {&{fl_gseen} == 0} {#var fl_gseen 0};
+#if {&{fl_gcount} == 0} {#var fl_gcount 0};
+#if {&{fl_cmdround} == 0} {#var fl_cmdround -1};
 #var fl_file {chars/cable/private/majherd_fight.log};
 #var fl_pat {(?i)whirlwind|soul crush|^You (hit|miss)|dies|is dead|killed};
 #var fl_cmdpat {^(ww$|soul crush|\[sc)};
@@ -54,8 +66,13 @@
     #if {$fl_on == 1} {
         #if {&{mip[round]} == 0 || "$mip[round]" == "0" || "$mip[round]" == ""} {
             #var fl_last -1;
+            #NOP -- Out of combat: arm the baseline glance for the next fight;
+            #var fl_glance_n $fl_glance_every;
+            #var fl_gseen 0;
+            #var fl_cmdround -1;
         } {
             #if {"$mip[round]" != "$fl_last"} {
+                #math fl_glance_n {$fl_glance_n + 1};
                 #var fl_last {$mip[round]};
                 #NOP -- Take the line event back if cmc.tin released it (once per round);
                 _fl_regline;
@@ -78,7 +95,32 @@
                         #var fl_mobs {$fl_mobs $fl_i:$room[mobs][$fl_i][autoName]#$room[mobs][$fl_i][index]:$room[mobs][$fl_i][health]};
                     };
                 };
-                #var fl_txt {R round=$mip[round] $fl_gp room=$fl_vn $fl_tg nmobs=$fl_nm mobs[pos:name#idx:hp]=$fl_mobs};
+                #var fl_age na;
+                #if {$fl_glance == 1} {#var fl_age unk};
+                #if {$fl_glance == 1 && $fl_gseen == 1} {#var fl_age $fl_glance_n};
+                #var fl_txt {R round=$mip[round] $fl_gp room=$fl_vn $fl_tg nmobs=$fl_nm hpage=$fl_age mobs[pos:name#idx:hp]=$fl_mobs};
+                _fl_write;
+                _fl_glance;
+            };
+        };
+    };
+};
+
+#NOP -- Optional glance refresh, called from _fl_round after the R line (fl_on is 1 and mip round > 0 there).;
+#NOP -- A bot that is active and not paused would act on the room display, so then never glance.;
+#alias {_fl_glance} {
+    #if {$fl_glance == 1 && $fl_glance_n >= $fl_glance_every} {
+        #var fl_bot 0;
+        #if {&{bot[active]} > 0} {
+            #if {"$bot[active]" == "1" && "$bot[paused]" != "1"} {#var fl_bot 1};
+        };
+        #if {$fl_bot == 0 && "$fl_cmdround" != "$mip[round]"} {
+            #if {"$incombat" == "1" || $fl_gseen == 0} {
+                glance;
+                #var fl_glance_n 0;
+                #var fl_gseen 1;
+                #math fl_gcount {$fl_gcount + 1};
+                #var fl_txt {G sent round=$mip[round]};
                 _fl_write;
             };
         };
@@ -101,6 +143,7 @@
         #regexp {$fl_sent} {{^\s*(.*?)\s*$}} {#var fl_sent {&2}};
         #regexp {$fl_sent} {{$fl_cmdpat}} {
             #var fl_txt {C $fl_sent};
+            #var fl_cmdround {$mip[round]};
             _fl_write;
         };
     };
@@ -149,6 +192,9 @@
                 } {
                     #var fl_on 1;
                     #var fl_last -1;
+                    #var fl_glance_n $fl_glance_every;
+                    #var fl_gseen 0;
+                    #var fl_cmdround -1;
                     _fl_reg;
                     #showme {<118>fightlog: ON, writing to $fl_file ($fl_bytes bytes so far)};
                 };
@@ -168,10 +214,37 @@
             #var fl_bytes 0;
             #showme {<118>fightlog: log file emptied};
         };
+        #case {"glance"} {
+            #switch {"%2"} {
+                #case {"on"} {
+                    #var fl_glance 1;
+                    #var fl_glance_n $fl_glance_every;
+                    #var fl_gseen 0;
+                    #showme {<118>fightlog: glance refresh ON (first round of a fight, then every $fl_glance_every rounds, only while fightlog is on, in combat, no bot running)};
+                };
+                #case {"off"} {
+                    #var fl_glance 0;
+                    #showme {<118>fightlog: glance refresh OFF};
+                };
+                #case {"every"} {
+                    #var fl_ok 0;
+                    #regexp {%3} {^%d$} {#var fl_ok 1};
+                    #if {$fl_ok == 1 && %3 < 1} {#var fl_ok 0};
+                    #if {$fl_ok == 1} {
+                        #var fl_glance_every {%3};
+                        #showme {<118>fightlog: glance interval is $fl_glance_every rounds};
+                    } {
+                        #showme {<118>usage: fightlog glance every <rounds, 1 or more>};
+                    };
+                };
+                #default {#showme {<118>usage: fightlog glance on|off|every <n> (now glance=$fl_glance every=$fl_glance_every)}};
+            };
+        };
         #case {"status"} {
             #showme {<118>fightlog: on=$fl_on bytes=$fl_bytes max=$fl_max linewatch=$fl_ev last_round=$fl_last file=$fl_file};
+            #showme {<118>fightlog: glance=$fl_glance every=$fl_glance_every since_last=$fl_glance_n sent=$fl_gcount};
         };
-        #default {#showme {<118>usage: fightlog on|off|status|clear, fightmark <text>}};
+        #default {#showme {<118>usage: fightlog on|off|status|clear, fightlog glance on|off|every <n>, fightmark <text>}};
     };
 };
 
@@ -187,6 +260,6 @@
 };
 
 #NOP -- Reloaded while on (reload keeps variables): put the events back, else start off.;
-#if {$fl_on == 1} {_fl_reg} {#var fl_on 0};
+#if {$fl_on == 1} {_fl_reg} {#var fl_on 0;#var fl_glance 0};
 
 #class {fl_mod} {close};
