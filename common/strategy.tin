@@ -121,7 +121,8 @@
         #if {$action_round < $mip[round]} {
 
             #NOP -- Mob Tickler/Leave them at 3%;
-            #if {$bot[active] && $incombat} {
+            #NOP -- Not while stack mode (common/bot/stack.tin) is holding a stack fight, stepping would walk out of it;
+            #if {$bot[active] && $incombat && "$botstack_fight" != "1"} {
                 checkStrategy {tickler} {
                     #if {$enemy[hp] < 4 && $botTickler} {
                         #var botTickler 0;
