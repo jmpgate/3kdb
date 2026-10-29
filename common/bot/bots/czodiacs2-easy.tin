@@ -150,7 +150,7 @@ touch angel rune;
 #list botmobs add {{{long} {%*, the Abomination} {target} {abomination}}};
 
 #list botmobs add {{{long} {Mimic} {target} {mimic}}};
-#list botmobs add {{{long} {Lost Soul of the Zodiac} {target} {soul}}};
+#NOP Lost Soul skipped on purpose, uncomment to kill souls: #list botmobs add {{{long} {Lost Soul of the Zodiac} {target} {soul}}};
 
 #action {Zephyrak, the Void Sunderer} {
     #var bot[zodiac_aeonos_seen] 1;
