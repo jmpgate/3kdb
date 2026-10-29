@@ -223,6 +223,8 @@
         #if {"$deadmanIdleTimeout" == "" || "$deadmanIdleTimeout" == "xdeadmanIdleTimeout"} {#var deadmanIdleTimeout 900};
         #format {_dm_init_int} {%d} {$deadmanIdleTimeout};
         #if {$_dm_init_int <= 0} {#var deadmanIdleTimeout 900};
+        #NOP -- On login or reconnect the idle limit is capped at 60 minutes, a longer saved value is not kept (a shorter one is);
+        #if {$_dm_init_int > 3600} {#var deadmanIdleTimeout 3600};
         #if {"$deadman_armed" == "" || "$deadman_armed" == "xdeadman_armed"} {#var deadman_armed 1};
         #var deadManTimeLeft $deadmanIdleTimeout;
         #if {"$deadman_armed" != "0"} {
