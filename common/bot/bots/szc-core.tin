@@ -30,7 +30,7 @@
     #if {$szc_do} {#if {$szc_fresh} {#var szc_fresh 0} {_szc_looks};#send {kill %0}} {_szc_push %0};
 };
 #NOP -- Push: kill in a room that is not marked (and for a mob that is not a kill mob) looks at the mob once, then casts [su twice per round;
-#NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 30 percent): an alert,;
+#NOP -- up to szc_cap (6) casts, until the mob leaves. Moved: the bot continues by itself. Failed, no target or low stamina (under 10 percent): an alert,;
 #NOP -- the bot stays paused until .. Results are appended to chars/cable/private/szc_push.log (room, mob, casts, result, mobs in the room).;
 #NOP -- bol matches every mob in this area, so look and cast always hit the next mob in the room. After one leaves, the bot comes back,;
 #NOP -- looks at the next bol and tries to move that one. Each mob is looked at before it is moved.;
@@ -66,7 +66,7 @@
 #alias {_szc_cast} {
     #if {"$szc_pm" != ""} {
         #math szc_pct {$my[gp2][current] * 100 / $my[gp2][max]};
-        #if {$szc_pct < 30} {
+        #if {$szc_pct < 10} {
             _szc_done {lowstam};
         } {
             #if {$szc_pt >= $szc_cap} {
@@ -214,3 +214,21 @@
     };
 } {3};
 #class {bot} {close}
+#NOP -- Stamina ticker: every 10 seconds, under 10 percent stamina pauses the bot with an alert (once, until stamina is back at 10 or more).;
+#NOP -- While a push is running (szc_pm set) _szc_cast does its own check and ends it with lowstam.;
+#var szc_stwarn 0;
+#unticker {szc_stam};
+#ticker {szc_stam} {
+    #if {$my[gp2][max] > 0} {
+        #math szc_stpct {$my[gp2][current] * 100 / $my[gp2][max]};
+        #if {$szc_stpct < 10} {
+            #if {!$szc_stwarn && "$szc_pm" == ""} {
+                #var szc_stwarn 1;
+                .pause;
+                #showme {<119>*** SZC ALERT: stamina $szc_stpct percent, bot paused. Rest, then .. to continue ***<088>};
+            };
+        } {
+            #var szc_stwarn 0;
+        };
+    };
+} {10};
