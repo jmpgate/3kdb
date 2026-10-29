@@ -1,6 +1,7 @@
 #NOP ======================================================================;
 #NOP Stack mode for the generic bot engine (flag bot[stack], default 0).;
 #NOP Read at the very end of common/bot/generic.tin (after the bot class is closed), so it also survives .stop.;
+#NOP tt off and tt are sent as plain commands so the client alias tt expands them.;
 #NOP Commands: stackmode on|off|status. A bot file may also set  #var bot[stack] 1  itself.;
 #NOP With the flag 0 nothing here runs: no commands, no events, no tickers (the hook below is only registered during a stack fight).;
 #NOP Settings (bot[...], defaults filled in when empty): stack_hyst 5, stack_ww 33, stack_glance 10, stack_tt 1.;
@@ -64,7 +65,7 @@
 #alias {.stack_end} {
     #if {"$botstack_ttoff" == "1"} {
         #var botstack_ttoff 0;
-        #send {tt};
+        tt;
     };
     #if {"$botstack_hook" == "1"} {
         #unevent {VARIABLE UPDATED mip};
@@ -139,7 +140,7 @@
             #var botstack_why first;
             #if {"$bot[stack_tt]" == "1" && "$botstack_ttoff" != "1"} {
                 #var botstack_ttoff 1;
-                #send {tt off};
+                tt off;
             };
             .pre_fight_check;
             #if {$pre_fight_actions} {
