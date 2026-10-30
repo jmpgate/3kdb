@@ -7,6 +7,8 @@
 
 #NOP -- Travel and quest routes;
 #alias .b1 {scaler 125;go erah;s;s;e;e;clear debris;enter;enter;scaler 150;s;s;e;e;[pd field;dispel;d;sw;se;e;#3 {[su elf}};
+#NOP Erah: shared erah.tin stores the word in guyahicode; this walks east 3 on top of it;
+#action {Your mind is filled with the word '%*'.} {#3 e} {3};
 #alias .b2 {d;sw;sw;e;smash boulder;d;sw;sw;w;w;w;k elf;};
 #alias .b3 {d;#3 {[su elf};s;w;w;getphy};
 #alias .huri {mapgo serinth;go raric2;enter city;#5 s;sw;sw;s;e;up;search boards;up;unlock door;open door;w;look at huri};
