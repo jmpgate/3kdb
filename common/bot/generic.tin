@@ -113,6 +113,8 @@
 #nop kill the bot;
 #alias {.stop} {
     .backupBot;
+    #NOP -- A stack fight (common/bot/stack.tin) gives tt back before the bot state is wiped;
+    #if {"$botstack_fight" == "1"} {.stack_end};
     #unvar bot;
     #unalias {..};
     #class {bot} {kill};
