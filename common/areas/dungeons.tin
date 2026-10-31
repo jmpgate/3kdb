@@ -82,6 +82,16 @@
 
 #NOP -- Parameters are %1 = key %2 = scaler;
 #alias .set_scaler {
+    #NOP -- key all applies the scaler to every dungeon row, 0 clears them all;
+    #if {"%1" == "all"} {
+        #if {&dungeon[scalers][] == 0} {.dg_init_vars};
+        #format tmpScaler {%d} {%2};
+        #if {$tmpScaler > 150} {#var tmpScaler 150};
+        #if {$tmpScaler < 0} {#var tmpScaler 0};
+        #loop 1 &dungeon[scalers][] tmpIx {#var dungeon[scalers][$tmpIx][scaler] $tmpScaler};
+        #echo {  $dgName All dungeons$dgHint preferred scaler is now $dgSet$tmpScaler<088>};
+        #return
+    };
     #list dungeon[scalers] indexate key;
     #format tmpKey {%p} {%1};
     #var tmpIx 0;
@@ -165,13 +175,13 @@
         #echo {$dpLine};
     };
     .dg_rule;
-    #echo {  ${dgHint}.set_scaler $dgSet<key> <scaler>$dgHint to update dungeon scaler.<088>};
+    #echo {  ${dgHint}.set_scaler $dgSet<key|all> <scaler>$dgHint to update dungeon scaler.<088>};
     #echo {  ${dgHint}ddata $dgSet<key>$dgHint for the class table behind the dungeon.<088>};
     .dg_rule;
 };
 
 .add_library {.scalers} {misc} {table of your preferred scaler for every scaling dungeon} {.scalers} {common/areas/dungeons.tin};
-.add_library {.set_scaler} {misc} {set your preferred scaler for one dungeon for the session, 0 clears it} {.set_scaler <key> <scaler>} {common/areas/dungeons.tin};
+.add_library {.set_scaler} {misc} {set your preferred scaler for one dungeon for the session, 0 clears it} {.set_scaler <key|all> <scaler>} {common/areas/dungeons.tin};
 
 
 
