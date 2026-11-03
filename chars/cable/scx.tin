@@ -7,6 +7,8 @@
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent). Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP A burst costs about 95 stamina net and each rest round gives back about 25, so it settles into about 1 burst round in 4. Replayed on a real log: about +39 percent damage.;
 #NOP STEADY mode is the older points and stamina tier rule below.;
+#NOP PSI GUARD (both modes): each [sc costs scx_pcost (320) psi and a fighting round costs about scx_pres (130) more. The extras are cut to what current psi pays for,;
+#NOP after the scx_base reflex casts. A cut burst under scx_pmin (2) casts is skipped so the guild body fuel can refill first. scx psi off turns the guard off.;
 #NOP Rule: each active profession boost is worth points (tenths: BGH 20, DM 20, assassin 10, tactician 0), +1 [sc per 1.0 points. Ratio 2:2:1 set from the user's play.;
 #NOP Tactician (penetrate) is 0 for now, scx set wtac to change. Stamina tiers: above scx_t1 (70%) any points count, above scx_t2 (50%) needs scx_m2 tenths (20), above scx_sta (33%) needs scx_m3 (30), below that none.;
 #NOP scx_max caps the total (default 4). Marshal and magician are not counted.;
@@ -37,6 +39,10 @@
 #if {&{scx_life} == 0} {#var scx_life 6};
 #if {&{scx_bgh_at} == 0} {#var scx_bgh_at 0};
 #if {&{scx_dm_at} == 0} {#var scx_dm_at 0};
+#if {&{scx_pon} == 0} {#var scx_pon 1};
+#if {&{scx_pcost} == 0} {#var scx_pcost 320};
+#if {&{scx_pres} == 0} {#var scx_pres 130};
+#if {&{scx_pmin} == 0} {#var scx_pmin 2};
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
 
@@ -86,6 +92,23 @@
 #alias {_scx_count} {
     _scx_pct;
     #if {"$scx_mode" == "cycle"} {_scx_cycle} {_scx_steady};
+    _scx_psicap;
+};
+
+#NOP -- Cut scx_n to what the current psi pays for, after the reflex casts. Skip a cut burst smaller than scx_pmin;
+#alias {_scx_psicap} {
+    #var scx_pk $scx_n;
+    #if {$scx_pon == 1 && $scx_n > 0 && &{my[gp1][max]}} {
+        #if {$my[gp1][max] > 0} {
+            #if {$scx_pct > $scx_rx} {#var scx_pb 2} {#var scx_pb 1};
+            #math scx_av {$my[gp1][current] - $scx_pb * $scx_pcost - $scx_pres};
+            #var scx_pk 0;
+            #while {$scx_av >= $scx_pcost && $scx_pk < $scx_n} {#math scx_av {$scx_av - $scx_pcost}; #math scx_pk {$scx_pk + 1}};
+            #if {$scx_pk < $scx_n} {
+                #if {$scx_pk < $scx_pmin} {#var scx_n 0} {#var scx_n $scx_pk};
+            };
+        };
+    };
 };
 #alias {_scx_steady} {
     _scx_profs;
@@ -115,6 +138,13 @@
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
         };
         #case {"off"} {#var scx_on 0; #showme {<178>scx: off}};
+        #case {"psi"} {
+            #switch {"%2"} {
+                #case {"on"} {#var scx_pon 1; #showme {<178>scx psi guard: on}};
+                #case {"off"} {#var scx_pon 0; #showme {<178>scx psi guard: off}};
+                #default {#showme {<118>usage: scx psi <on|off>}};
+            };
+        };
         #case {"mode"} {
             #switch {"%2"} {
                 #case {"cycle"} {#var scx_mode cycle; scx};
@@ -125,6 +155,9 @@
         #case {"set"} {
             #regexp {%3} {^{\d+}$} {
                 #switch {"%2"} {
+                    #case {"pcost"} {#var scx_pcost %3; scx};
+                    #case {"pres"} {#var scx_pres %3; scx};
+                    #case {"pmin"} {#var scx_pmin %3; scx};
                     #case {"u"} {#var scx_u %3; scx};
                     #case {"d"} {#var scx_d %3; scx};
                     #case {"b"} {#var scx_b %3; scx};
@@ -141,10 +174,10 @@
                     #case {"wdm"} {#var scx_w_dm %3; scx};
                     #case {"wass"} {#var scx_w_ass %3; scx};
                     #case {"wtac"} {#var scx_w_tac %3; scx};
-                    #default {#showme {<118>scx set: name is one of u d b cap rx life (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
+                    #default {#showme {<118>scx set: name is one of u d b cap rx life pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
                 };
             } {
-                #showme {<118>usage: scx set <u|d|b|cap|rx|life|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
+                #showme {<118>usage: scx set <u|d|b|cap|rx|life|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
             };
         };
         #default {
@@ -160,6 +193,7 @@
                 #showme {<178>tiers: > $scx_t1% any points, > $scx_t2% needs $scx_m2, > $scx_sta% needs $scx_m3, below that none};
                 #showme {<178>scx now: stamina $scx_pct% points $scx_pts (tenths) -> $scx_n [sc, last round sent $scx_last};
             };
+            #if {&{my[gp1][max]}} {#showme {<178>psi guard $scx_pon: psi $my[gp1][current]/$my[gp1][max], each [sc $scx_pcost, round upkeep $scx_pres, skip a cut burst under $scx_pmin. Pays for $scx_pk [sc now.}} {#showme {<178>psi guard $scx_pon: psi not known yet}};
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
         };
     };
