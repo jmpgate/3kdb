@@ -1,7 +1,12 @@
 #NOP ======================================================================;
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
-#NOP Commands: scx on|off|status|set <name> <value>. OFF after every login.;
+#NOP Commands: scx on|off|status|mode <cycle|steady>|set <name> <value>. OFF after every login.;
+#NOP CYCLE mode (default): burst to scx_cap commands (8) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
+#NOP Threshold: scx_u (80) when nothing is lit, scx_d (60) while DM is lit, scx_b (40) while BGH is lit, the lowest of those that apply.;
+#NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent). Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
+#NOP A burst costs about 95 stamina net and each rest round gives back about 25, so it settles into about 1 burst round in 4. Replayed on a real log: about +39 percent damage.;
+#NOP STEADY mode is the older points and stamina tier rule below.;
 #NOP Rule: each active profession boost is worth points (tenths: BGH 20, DM 20, assassin 10, tactician 0), +1 [sc per 1.0 points. Ratio 2:2:1 set from the user's play.;
 #NOP Tactician (penetrate) is 0 for now, scx set wtac to change. Stamina tiers: above scx_t1 (70%) any points count, above scx_t2 (50%) needs scx_m2 tenths (20), above scx_sta (33%) needs scx_m3 (30), below that none.;
 #NOP scx_max caps the total (default 4). Marshal and magician are not counted.;
@@ -23,11 +28,44 @@
 #if {&{scx_w_ass} == 0} {#var scx_w_ass 10};
 #if {&{scx_w_tac} == 0} {#var scx_w_tac 0};
 #if {&{scx_max} == 0} {#var scx_max 4};
+#if {&{scx_mode} == 0} {#var scx_mode cycle};
+#if {&{scx_u} == 0} {#var scx_u 80};
+#if {&{scx_d} == 0} {#var scx_d 60};
+#if {&{scx_b} == 0} {#var scx_b 40};
+#if {&{scx_cap} == 0} {#var scx_cap 8};
+#if {&{scx_rx} == 0} {#var scx_rx 88};
+#if {&{scx_life} == 0} {#var scx_life 6};
+#if {&{scx_bgh_at} == 0} {#var scx_bgh_at 0};
+#if {&{scx_dm_at} == 0} {#var scx_dm_at 0};
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
 
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
+
+#NOP -- Remember the game round each lit-flag started. Different patterns from dmgtracker's own actions (no anchors) so both run;
+#action {Your crazed ambition overflows!} {#var scx_bgh_at $mip[round]} {4};
+#action {wave of alcohol induced fury} {#var scx_dm_at $mip[round]} {4};
+
+#NOP -- Is each of BGH and DM lit right now, into scx_bgh_lit and scx_dm_lit. A flag older than scx_life rounds or never timed counts as off;
+#alias {_scx_lit} {
+    #var scx_bgh_lit 0;
+    #var scx_dm_lit 0;
+    #if {"$cmbt[affects][BGH]" == "1" && $scx_bgh_at > 0 && $mip[round] >= $scx_bgh_at && $mip[round] - $scx_bgh_at < $scx_life} {#var scx_bgh_lit 1};
+    #if {"$cmbt[affects][DM]" == "1" && $scx_dm_at > 0 && $mip[round] >= $scx_dm_at && $mip[round] - $scx_dm_at < $scx_life} {#var scx_dm_lit 1};
+};
+
+#NOP -- Cycle mode count into scx_n (scx_thr is the threshold used, scx_base the reflex slots);
+#alias {_scx_cycle} {
+    _scx_lit;
+    #var scx_n 0;
+    #var scx_thr $scx_u;
+    #if {$scx_dm_lit && $scx_d < $scx_thr} {#var scx_thr $scx_d};
+    #if {$scx_bgh_lit && $scx_b < $scx_thr} {#var scx_thr $scx_b};
+    #if {$scx_pct > $scx_rx} {#var scx_base 2} {#var scx_base 1};
+    #if {$scx_pct > $scx_thr} {#math scx_n {$scx_cap - $scx_base}};
+    #if {$scx_n < 0} {#var scx_n 0};
+};
 
 #NOP -- Add up the active profession boosts into scx_pts (tenths of a point);
 #alias {_scx_profs} {
@@ -47,6 +85,9 @@
 #NOP -- How many manual [sc this round would get, into scx_n (whole points, scx_left is the leftover tenths);
 #alias {_scx_count} {
     _scx_pct;
+    #if {"$scx_mode" == "cycle"} {_scx_cycle} {_scx_steady};
+};
+#alias {_scx_steady} {
     _scx_profs;
     #var scx_n 0;
     #var scx_left $scx_pts;
@@ -74,9 +115,22 @@
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
         };
         #case {"off"} {#var scx_on 0; #showme {<178>scx: off}};
+        #case {"mode"} {
+            #switch {"%2"} {
+                #case {"cycle"} {#var scx_mode cycle; scx};
+                #case {"steady"} {#var scx_mode steady; scx};
+                #default {#showme {<118>usage: scx mode <cycle|steady>}};
+            };
+        };
         #case {"set"} {
             #regexp {%3} {^{\d+}$} {
                 #switch {"%2"} {
+                    #case {"u"} {#var scx_u %3; scx};
+                    #case {"d"} {#var scx_d %3; scx};
+                    #case {"b"} {#var scx_b %3; scx};
+                    #case {"cap"} {#var scx_cap %3; scx};
+                    #case {"rx"} {#var scx_rx %3; scx};
+                    #case {"life"} {#var scx_life %3; scx};
                     #case {"sta"} {#var scx_sta %3; scx};
                     #case {"t1"} {#var scx_t1 %3; scx};
                     #case {"t2"} {#var scx_t2 %3; scx};
@@ -87,20 +141,25 @@
                     #case {"wdm"} {#var scx_w_dm %3; scx};
                     #case {"wass"} {#var scx_w_ass %3; scx};
                     #case {"wtac"} {#var scx_w_tac %3; scx};
-                    #default {#showme {<118>scx set: name is one of sta t1 t2 m2 m3 max wbgh wdm wass wtac}};
+                    #default {#showme {<118>scx set: name is one of u d b cap rx life (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
                 };
             } {
-                #showme {<118>usage: scx set <sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
+                #showme {<118>usage: scx set <u|d|b|cap|rx|life|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
             };
         };
         #default {
             _scx_pct;
             _scx_count;
             #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
-            #showme {<178>scx: $scx_txt. one [sc per 1.0 profession points. max $scx_max.};
-            #showme {<178>weights (tenths): BGH $scx_w_bgh DM $scx_w_dm ASS $scx_w_ass TAC $scx_w_tac};
-            #showme {<178>tiers: > $scx_t1% any points, > $scx_t2% needs $scx_m2, > $scx_sta% needs $scx_m3, below that none};
-            #showme {<178>scx now: stamina $scx_pct% points $scx_pts (tenths) -> $scx_n [sc, last round sent $scx_last};
+            #if {"$scx_mode" == "cycle"} {
+                #showme {<178>scx: $scx_txt, mode cycle. Burst to $scx_cap commands when stamina > threshold: nothing lit $scx_u%, DM lit $scx_d%, BGH lit $scx_b%. Reflex second slot above $scx_rx%.};
+                #showme {<178>scx now: stamina $scx_pct% BGH lit $scx_bgh_lit DM lit $scx_dm_lit threshold $scx_thr% -> $scx_n [sc, last round sent $scx_last};
+            } {
+                #showme {<178>scx: $scx_txt, mode steady. one [sc per 1.0 profession points. max $scx_max.};
+                #showme {<178>weights (tenths): BGH $scx_w_bgh DM $scx_w_dm ASS $scx_w_ass TAC $scx_w_tac};
+                #showme {<178>tiers: > $scx_t1% any points, > $scx_t2% needs $scx_m2, > $scx_sta% needs $scx_m3, below that none};
+                #showme {<178>scx now: stamina $scx_pct% points $scx_pts (tenths) -> $scx_n [sc, last round sent $scx_last};
+            };
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
         };
     };
