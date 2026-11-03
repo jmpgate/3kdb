@@ -174,37 +174,37 @@ dreset;
 #action {^>>%* howls in extreme pain from the titanic blast of energy!!$} {#var cmbt[affects][double_invoke] 1} {2};
 
 
-#NOP -- Toggles for profession boosts;
+#NOP -- Toggles for profession boosts. The message is hidden with the combat gags unless gag_profession_show is 1 (flags are set either way);
 #action {^Your crazed ambition overflows!$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][BGH] 1;
 } {2};
 #action {^Your wild ambition takes a back seat to prudence.$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][BGH] 0;
 } {2};
 #action {^You feel a sudden wave of alcohol induced fury overcome you!$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][DM] 1;
 } {2};
 #action {^Your alcohol fueled strength dissipates.} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][DM] 0;
 } {2};
 #action {^A flash of insidious insight strikes you!$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][assassin] 1;
 } {2};
 #action {^Your insidious inspiration fades.$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][assassin] 0;
 } {2};
 #action {^You outfox your opponent and take advantage of it!$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][tactician] 1;
 } {2};
 #action {^Your tactical advantage ends.$} {
-    #if $gags[combat_generic] {#line gag};
+    #if {$gags[combat_generic] && "$gag_profession_show" != "1"} {#line gag};
     #var cmbt[affects][tactician] 0;
 } {2};
 #action {^The rallying cry inspires you!  You leap to the attack!$} {
