@@ -506,6 +506,7 @@
 .add_library {gxp_reset} {guild} {reset psicorps gxp tracker} {'gxp_reset'} {common/guilds/psicorps/actions.tin};
 .add_library {reset_pw_tracking} {guild} {reset power word tracking} {'reset_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
 .add_library {start_pw_tracking} {guild} {start power word tracking} {'start_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
+.add_library {hpline} {guild} {show or hide the graph, powers and gxp hpbar lines} {hpline <graph|powers|gxp> <on|off|toggle>} {common/guilds/psicorps/miphp.tin};
 .add_library {stop_pw_tracking} {guild} {stop power word tracking} {'stop_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
 .add_library {gs_powers} {guild} {after gs add tracker entries for powers you already have} {'gs_powers'} {common/guilds/psicorps/actions.tin};
 .add_library {aa_swap} {guild} {swap animal affinity implant to named affinity} {aa_swap affinity name} {common/guilds/psicorps/heartbeat.tin};
