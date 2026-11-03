@@ -36,9 +36,7 @@
     _profbar_item {assassin} {ASS};
     _profbar_item {BGH} {BGH};
     _profbar_item {DM} {DM};
-    _profbar_item {magician} {MAG};
     _profbar_item {tactician} {TAC};
-    _profbar_item {marshal} {MAR} {nocount};
     #cat profbar_str { <eeb>($profbar_n)<088>};
 };
 
