@@ -19,19 +19,54 @@
     #showme {<179>cg sends<088> on: $cable_cg_on   off: $cable_cg_off};
 };
 #alias {cg} {
-    #if {$cable_cg == 1} {
-        #var cable_cg 0;
-        $cable_cg_off;
-        _cable_cg_gags;
-        _cable_cg_groups;
-        #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
+    #if {"%1" == "prof"} {
+        _cable_cg_prof %2
     } {
-        #var cable_cg 1;
-        $cable_cg_on;
-        _cable_cg_gags;
-        _cable_cg_groups;
-        #showme {<179>cg <129>on<088> (game brief mode on)};
+        #if {$cable_cg == 1} {
+            #var cable_cg 0;
+            $cable_cg_off;
+            _cable_cg_gags;
+            _cable_cg_groups;
+            #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
+        } {
+            #var cable_cg 1;
+            $cable_cg_on;
+            _cable_cg_gags;
+            _cable_cg_groups;
+            #showme {<179>cg <129>on<088> (game brief mode on)};
+        };
     };
+};
+
+#NOP -- cg prof toggles the profession proc messages (BGH, Drunken Master, Assassin, Tactician, Lumberjack) that the combat_generic gags hide. cg prof status only reports.;
+#NOP -- Off (hidden) by default. gag_profession_show is a plain variable, not saved, so each login starts hidden. The shared gags_combat.tin and dmgtracker.tin read it,;
+#NOP -- so cg, gag+, gag- and .update_gags respect it when they rebuild the class. Only the profession gags change, dodges, blocks and the rest stay gagged.;
+#if {&gag_profession_show == 0} {#var gag_profession_show 0};
+#alias {_cable_cg_prof} {
+    #if {"%1" != "status"} {
+        #if {"$gag_profession_show" == "1"} {#var gag_profession_show 0} {#var gag_profession_show 1};
+        #NOP -- Kill first, _gag_combat_generic only adds gags and would keep the old profession ones. Nothing to rebuild while the group is off.;
+        #if {"$gags[combat_generic]" == "1"} {
+            #class gags_combat_generic kill;
+            _gag_combat_generic;
+        };
+    };
+    #local cp_line {};
+    #foreach {combat_generic;combat_guild;combat_items} {cp_g} {
+        #if {"$gags[$cp_g]" == "1"} {#cat cp_line { $cp_g=on}} {#cat cp_line { $cp_g=off}};
+    };
+    #local cp_fl {};
+    #foreach {BGH;DM;assassin;magician;tactician;marshal} {cp_f} {
+        #if {"$cmbt[affects][$cp_f]" == "1"} {#cat cp_fl { $cp_f=1}} {#cat cp_fl { $cp_f=0}};
+    };
+    #if {"$gag_profession_show" == "1"} {
+        #showme {<179>cg prof <129>SHOWN<088> (profession messages are displayed)};
+    } {
+        #showme {<179>cg prof <119>HIDDEN<088> (profession messages hidden with the combat gags)};
+    };
+    #showme {<179>groups:<088>$cp_line  cg brief mode: $cable_cg};
+    #if {&dmgtracker && "$dmgtracker" == "1"} {#local cp_dt loaded} {#local cp_dt {not loaded}};
+    #showme {<179>flags:<088>$cp_fl  (damage tracker $cp_dt)};
 };
 
 #NOP -- Set one 3kdb gag group quietly (the same steps as gag+ and gag- without the echo). %1 is the group name, %2 is 1 or 0.;
