@@ -245,7 +245,10 @@
             $cable_cmd_cur;
             #var action_round $mip[round];
         };
+        #NOP -- scx (scx.tin): extra manual soul crush by stamina and profession boosts, own last-round tracking;
+        #if {$scx_on} {_scx_beat};
     } {
+        #if {$scx_on} {#var scx_last 0};
         #var cable_opener_fired 0;
         #unvar cable_rune_done;
         #var cable_stun_last 0;

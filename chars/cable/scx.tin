@@ -1,0 +1,94 @@
+#NOP ======================================================================;
+#NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
+#NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
+#NOP Commands: scx on|off|status|set <name> <value>. OFF after every login.;
+#NOP Rule 1: +1 [sc when stamina % > scx_r1_sta and profession boosts >= scx_r1_prof (default 33, 3).;
+#NOP Rule 2: +1 [sc when stamina % > scx_r2_sta and profession boosts >= scx_r2_prof (default 44, 2). scx_max caps the total (default 2).;
+#NOP Profession boosts counted: BGH DM assassin magician tactician in cmbt[affects] (marshal is not counted).;
+#NOP Those flags are only set while dmgtracker is loaded (common/config.tin reads it on the first numbers damage line).;
+#NOP Names for scx set: r1sta r1prof r2sta r2prof max. The extra commands cost stamina (about 15 for the 2nd, 30 for the 3rd).;
+#NOP Hook: _scx_beat from _cable_beat in combat.tin, one flag check when off. No action_round change, no events.;
+#NOP To remove: delete this file, its #read line in config.tin and the two scx lines in _cable_beat.;
+#NOP ======================================================================;
+
+#NOP -- Settings and state (outside the class so a reload keeps them);
+#if {&{scx_on} == 0} {#var scx_on 0};
+#if {&{scx_r1_sta} == 0} {#var scx_r1_sta 33};
+#if {&{scx_r1_prof} == 0} {#var scx_r1_prof 3};
+#if {&{scx_r2_sta} == 0} {#var scx_r2_sta 44};
+#if {&{scx_r2_prof} == 0} {#var scx_r2_prof 2};
+#if {&{scx_max} == 0} {#var scx_max 2};
+#if {&{scx_last} == 0} {#var scx_last 0};
+#if {&{scx_n} == 0} {#var scx_n 0};
+
+#class {scx_mod} {kill};
+#class {scx_mod} {open};
+
+#NOP -- Count the active profession boosts into scx_profs;
+#alias {_scx_profs} {
+    #var scx_profs 0;
+    #foreach {BGH;DM;assassin;magician;tactician} {scx_f} {
+        #if {"$cmbt[affects][$scx_f]" == "1"} {#math scx_profs {$scx_profs + 1}};
+    };
+};
+
+#NOP -- Stamina percent into scx_pct (0 when the max is not known);
+#alias {_scx_pct} {
+    #var scx_pct 0;
+    #if {$my[gp2][max] > 0} {#math scx_pct {$my[gp2][current] * 100 / $my[gp2][max]}};
+};
+
+#NOP -- How many manual [sc this round would get, into scx_n;
+#alias {_scx_count} {
+    _scx_pct;
+    _scx_profs;
+    #var scx_n 0;
+    #if {$scx_pct > $scx_r1_sta && $scx_profs >= $scx_r1_prof} {#math scx_n {$scx_n + 1}};
+    #if {$scx_pct > $scx_r2_sta && $scx_profs >= $scx_r2_prof} {#math scx_n {$scx_n + 1}};
+    #if {$scx_n > $scx_max} {#var scx_n $scx_max};
+};
+
+#NOP -- Called every beat from _cable_beat while in combat and scx is on. Once per game round, never in a stack mode fight.;
+#alias {_scx_beat} {
+    #if {$mip[round] > 0 && $mip[round] != $scx_last && !$idle_flag && "$botstack_fight" != "1"} {
+        #var scx_last $mip[round];
+        _scx_count;
+        #if {$scx_n > 0} {#loop 1 $scx_n scx_i {[sc}};
+    };
+};
+
+#alias {scx} {
+    #switch {"%1"} {
+        #case {"on"} {
+            #var scx_on 1;
+            #var scx_last 0;
+            #showme {<178>scx: on};
+            #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
+        };
+        #case {"off"} {#var scx_on 0; #showme {<178>scx: off}};
+        #case {"set"} {
+            #regexp {%3} {^{\d+}$} {
+                #switch {"%2"} {
+                    #case {"r1sta"} {#var scx_r1_sta %3; scx};
+                    #case {"r1prof"} {#var scx_r1_prof %3; scx};
+                    #case {"r2sta"} {#var scx_r2_sta %3; scx};
+                    #case {"r2prof"} {#var scx_r2_prof %3; scx};
+                    #case {"max"} {#var scx_max %3; scx};
+                    #default {#showme {<118>scx set: name is one of r1sta r1prof r2sta r2prof max}};
+                };
+            } {
+                #showme {<118>usage: scx set <r1sta|r1prof|r2sta|r2prof|max> <whole number>};
+            };
+        };
+        #default {
+            _scx_pct;
+            _scx_profs;
+            #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
+            #showme {<178>scx: $scx_txt. r1: stamina > $scx_r1_sta and profs >= $scx_r1_prof. r2: stamina > $scx_r2_sta and profs >= $scx_r2_prof. max $scx_max.};
+            #showme {<178>scx now: stamina $scx_pct% profs $scx_profs, last round sent $scx_last};
+            #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
+        };
+    };
+};
+
+#class {scx_mod} {close};
