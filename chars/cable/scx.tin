@@ -2,9 +2,8 @@
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
 #NOP Commands: scx on|off|status|set <name> <value>. OFF after every login.;
-#NOP Rule: each active profession boost is worth points (tenths: BGH 20, DM 10, assassin 0, tactician 0), +1 [sc per 1.0 points.;
-#NOP Assassin and tactician are 0 because their crit and penetrate bonuses do not show up in crush damage in the logs (scx set wass / wtac to change).;
-#NOP Stamina tiers: above scx_t1 (70%) any points count, above scx_t2 (50%) needs scx_m2 tenths (20), above scx_sta (33%) needs scx_m3 (30), below that none.;
+#NOP Rule: each active profession boost is worth points (tenths: BGH 20, DM 20, assassin 10, tactician 0), +1 [sc per 1.0 points. Ratio 2:2:1 set from the user's play.;
+#NOP Tactician (penetrate) is 0 for now, scx set wtac to change. Stamina tiers: above scx_t1 (70%) any points count, above scx_t2 (50%) needs scx_m2 tenths (20), above scx_sta (33%) needs scx_m3 (30), below that none.;
 #NOP scx_max caps the total (default 4). Marshal and magician are not counted.;
 #NOP Those flags are only set while dmgtracker is loaded (common/config.tin reads it on the first numbers damage line).;
 #NOP Names for scx set: sta t1 t2 m2 m3 max wbgh wdm wass wtac. The extra commands cost stamina (about 15 for the 2nd, 30 for the 3rd).;
@@ -20,8 +19,8 @@
 #if {&{scx_m2} == 0} {#var scx_m2 20};
 #if {&{scx_m3} == 0} {#var scx_m3 30};
 #if {&{scx_w_bgh} == 0} {#var scx_w_bgh 20};
-#if {&{scx_w_dm} == 0} {#var scx_w_dm 10};
-#if {&{scx_w_ass} == 0} {#var scx_w_ass 0};
+#if {&{scx_w_dm} == 0} {#var scx_w_dm 20};
+#if {&{scx_w_ass} == 0} {#var scx_w_ass 10};
 #if {&{scx_w_tac} == 0} {#var scx_w_tac 0};
 #if {&{scx_max} == 0} {#var scx_max 4};
 #if {&{scx_last} == 0} {#var scx_last 0};
