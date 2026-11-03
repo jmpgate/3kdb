@@ -154,6 +154,9 @@
         #var hpbar[height] 0;
     };
 
+    #NOP -- Rows a private module reserves under the hpbar (draw_extra_bottom, 0 = standard layout);
+    #if {&{draw_extra_bottom} == 0} {#var draw_extra_bottom 0};
+
     #NOP -- Ticker goes right under the chatlog;
     #if {"$draw[chat][active]" == "on"} {
         #math chat[height] {$chat[rows] + 1};
@@ -175,7 +178,7 @@
     #NOP -- The caption goes right below the map;
     #if {"$draw[caption][active]" == "on"} {
         #math caption[top] {$map[bottom] + 2};
-        #math caption[bottom] {-3 - $hpbar[height]};
+        #math caption[bottom] {-3 - $hpbar[height] - $draw_extra_bottom};
         #var caption[left] $map[left];
     } {
         #var caption[top] 0;
@@ -196,7 +199,7 @@
     #NOP -- If there is a ticker, then adjust the split;
     #if {"$draw[ticker][active]" == "on"} {#math split[top] {$split[top] + @max{&ticker_data[];3} + 1}};
     
-    #math 	split[bottom]	{$hpbar[height] + 1};
+    #math 	split[bottom]	{$hpbar[height] + 1 + $draw_extra_bottom};
     #var split[bottom] {@max{2;$split[bottom]}};
     
     #var    split[left]     0;
@@ -391,11 +394,14 @@
 
 #NOP calculate hpbar size and draws initial line above hpbar area;
 #alias {init_hpbar} {
+    #if {&{draw_extra_bottom} == 0} {#var draw_extra_bottom 0};
     #if {"$draw[hpbar][active]" == "on"} {
-        #math hpbar[top] {$screen[height] - $hpbar[height]};
+        #math hpbar[top] {$screen[height] - $hpbar[height] - $draw_extra_bottom};
         #math hpbar[bottom] {$hpbar[top] + $hpbar[height] - 1};
         #math hpbar[right] {$screen[width]}; 
-    	#draw {line} -$hpbar[height]-2 1 -$hpbar[height]-2 -1;
+    	#draw {line} -$hpbar[height]-2-$draw_extra_bottom 1 -$hpbar[height]-2-$draw_extra_bottom -1;
+        #NOP -- A private module draws its own rows under the hpbar here (alias draw_extra);
+        #if {$draw_extra_bottom > 0} {draw_extra};
     } {
         #var hpbar[height] 0;
     };
