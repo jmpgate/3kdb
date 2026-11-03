@@ -2,10 +2,11 @@
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
 #NOP Commands: scx on|off|status|set <name> <value>. OFF after every login.;
-#NOP Rule: +1 [sc for each active profession boost while stamina % > scx_sta (default 33). scx_max caps the total (default 4).;
-#NOP Profession boosts counted: BGH DM assassin tactician in cmbt[affects] (marshal and magician are not counted).;
+#NOP Rule: each active profession boost is worth points (tenths: BGH 20, DM 10, assassin 5, tactician 5, from the damage logs), +1 [sc per 1.0 points.;
+#NOP Stamina tiers: above scx_t1 (70%) any points count; above scx_t2 (50%) needs scx_m2 tenths (20); above scx_sta (33%) needs scx_m3 (30); below that none.;
+#NOP scx_max caps the total (default 4). Marshal and magician are not counted.;
 #NOP Those flags are only set while dmgtracker is loaded (common/config.tin reads it on the first numbers damage line).;
-#NOP Names for scx set: sta max. The extra commands cost stamina (about 15 for the 2nd, 30 for the 3rd).;
+#NOP Names for scx set: sta t1 t2 m2 m3 max wbgh wdm wass wtac. The extra commands cost stamina (about 15 for the 2nd, 30 for the 3rd).;
 #NOP Hook: _scx_beat from _cable_beat in combat.tin, one flag check when off. No action_round change, no events.;
 #NOP To remove: delete this file, its #read line in config.tin and the two scx lines in _cable_beat.;
 #NOP ======================================================================;
@@ -13,6 +14,14 @@
 #NOP -- Settings and state (outside the class so a reload keeps them);
 #if {&{scx_on} == 0} {#var scx_on 0};
 #if {&{scx_sta} == 0} {#var scx_sta 33};
+#if {&{scx_t1} == 0} {#var scx_t1 70};
+#if {&{scx_t2} == 0} {#var scx_t2 50};
+#if {&{scx_m2} == 0} {#var scx_m2 20};
+#if {&{scx_m3} == 0} {#var scx_m3 30};
+#if {&{scx_w_bgh} == 0} {#var scx_w_bgh 20};
+#if {&{scx_w_dm} == 0} {#var scx_w_dm 10};
+#if {&{scx_w_ass} == 0} {#var scx_w_ass 5};
+#if {&{scx_w_tac} == 0} {#var scx_w_tac 5};
 #if {&{scx_max} == 0} {#var scx_max 4};
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
@@ -20,12 +29,13 @@
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
 
-#NOP -- Count the active profession boosts into scx_profs;
+#NOP -- Add up the active profession boosts into scx_pts (tenths of a point);
 #alias {_scx_profs} {
-    #var scx_profs 0;
-    #foreach {BGH;DM;assassin;tactician} {scx_f} {
-        #if {"$cmbt[affects][$scx_f]" == "1"} {#math scx_profs {$scx_profs + 1}};
-    };
+    #var scx_pts 0;
+    #if {"$cmbt[affects][BGH]" == "1"} {#math scx_pts {$scx_pts + $scx_w_bgh}};
+    #if {"$cmbt[affects][DM]" == "1"} {#math scx_pts {$scx_pts + $scx_w_dm}};
+    #if {"$cmbt[affects][assassin]" == "1"} {#math scx_pts {$scx_pts + $scx_w_ass}};
+    #if {"$cmbt[affects][tactician]" == "1"} {#math scx_pts {$scx_pts + $scx_w_tac}};
 };
 
 #NOP -- Stamina percent into scx_pct (0 when the max is not known);
@@ -34,12 +44,15 @@
     #if {$my[gp2][max] > 0} {#math scx_pct {$my[gp2][current] * 100 / $my[gp2][max]}};
 };
 
-#NOP -- How many manual [sc this round would get, into scx_n;
+#NOP -- How many manual [sc this round would get, into scx_n (whole points, scx_left is the leftover tenths);
 #alias {_scx_count} {
     _scx_pct;
     _scx_profs;
     #var scx_n 0;
-    #if {$scx_pct > $scx_sta} {#var scx_n $scx_profs};
+    #var scx_left $scx_pts;
+    #while {$scx_left >= 10} {#math scx_left {$scx_left - 10}; #math scx_n {$scx_n + 1}};
+    #if {$scx_pct > $scx_t1} {#var scx_min 0} {#if {$scx_pct > $scx_t2} {#var scx_min $scx_m2} {#if {$scx_pct > $scx_sta} {#var scx_min $scx_m3} {#var scx_min 99999}}};
+    #if {$scx_pts < $scx_min} {#var scx_n 0};
     #if {$scx_n > $scx_max} {#var scx_n $scx_max};
 };
 
@@ -65,19 +78,29 @@
             #regexp {%3} {^{\d+}$} {
                 #switch {"%2"} {
                     #case {"sta"} {#var scx_sta %3; scx};
+                    #case {"t1"} {#var scx_t1 %3; scx};
+                    #case {"t2"} {#var scx_t2 %3; scx};
+                    #case {"m2"} {#var scx_m2 %3; scx};
+                    #case {"m3"} {#var scx_m3 %3; scx};
                     #case {"max"} {#var scx_max %3; scx};
-                    #default {#showme {<118>scx set: name is one of sta max}};
+                    #case {"wbgh"} {#var scx_w_bgh %3; scx};
+                    #case {"wdm"} {#var scx_w_dm %3; scx};
+                    #case {"wass"} {#var scx_w_ass %3; scx};
+                    #case {"wtac"} {#var scx_w_tac %3; scx};
+                    #default {#showme {<118>scx set: name is one of sta t1 t2 m2 m3 max wbgh wdm wass wtac}};
                 };
             } {
-                #showme {<118>usage: scx set <sta|max> <whole number>};
+                #showme {<118>usage: scx set <sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
             };
         };
         #default {
             _scx_pct;
-            _scx_profs;
+            _scx_count;
             #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
-            #showme {<178>scx: $scx_txt. one [sc per active profession while stamina > $scx_sta%. max $scx_max.};
-            #showme {<178>scx now: stamina $scx_pct% profs $scx_profs, last round sent $scx_last};
+            #showme {<178>scx: $scx_txt. one [sc per 1.0 profession points. max $scx_max.};
+            #showme {<178>weights (tenths): BGH $scx_w_bgh DM $scx_w_dm ASS $scx_w_ass TAC $scx_w_tac};
+            #showme {<178>tiers: > $scx_t1% any points, > $scx_t2% needs $scx_m2, > $scx_sta% needs $scx_m3, below that none};
+            #showme {<178>scx now: stamina $scx_pct% points $scx_pts (tenths) -> $scx_n [sc, last round sent $scx_last};
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
         };
     };
