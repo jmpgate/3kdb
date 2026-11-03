@@ -38,7 +38,7 @@
     };
 };
 
-#NOP -- cg prof toggles the profession proc messages (BGH, Drunken Master, Assassin, Tactician, Lumberjack) that the combat_generic gags hide. cg prof status only reports.;
+#NOP -- cg prof toggles the profession proc messages (BGH, Drunken Master, Assassin, Tactician, Lumberjack) and the critical hit and penetrate lines that the combat_generic gags hide. cg prof status only reports.;
 #NOP -- Off (hidden) by default. gag_profession_show is a plain variable, not saved, so each login starts hidden. The shared gags_combat.tin and dmgtracker.tin read it,;
 #NOP -- so cg, gag+, gag- and .update_gags respect it when they rebuild the class. Only the profession gags change, dodges, blocks and the rest stay gagged.;
 #if {&gag_profession_show == 0} {#var gag_profession_show 0};

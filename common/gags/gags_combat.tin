@@ -2,9 +2,6 @@
 #alias _gag_combat_generic {
     #if $gags[combat_generic] {
         #class gags_combat_generic open;
-        #gag {^***THAWHACK*** You critically hit %*!$};
-        #gag {^**THWACK** You critically hit %*!$};
-        #gag {^You drive your attack past %* resistances!$};
 
         #NOP -- Eternal Gags;
         #gag {^A bolt of pure energy flies out of the sky striking %*!$};
@@ -13,8 +10,13 @@
         #NOP -- Mskill Gags;
         #gag {^Your great speed allows you to attack again!$};
 
-        #NOP -- Profession Gags, skipped while gag_profession_show is 1;
+        #NOP -- Profession, crit and penetrate gags, skipped while gag_profession_show is 1;
         #if {"$gag_profession_show" != "1"} {
+            #NOP Critical hits and penetrates;
+            #gag {^***THAWHACK*** You critically hit %*!$};
+            #gag {^**THWACK** You critically hit %*!$};
+            #gag {^You drive your attack past %* resistances!$};
+
             #NOP Assassin;
             #gag {Your insidious inspiration flows through you as you make the most of each attack!};
             #gag {Your insidious inspiration fades.};
