@@ -1,0 +1,4 @@
+#NOP -- Cable only: the Total GXP line of the psicorps hpbar starts OFF. Switch it with hpline gxp on|off|toggle (common/guilds/psicorps/miphp.tin).;
+#NOP -- hpline_cable_init is set once, so reading this file again (reload) never undoes a later hpline gxp on.;
+#NOP -- Read from config.tin, which loads before the first hpbar build and before the init_screen that sizes the bar.;
+#if {&{hpline_cable_init} == 0} {#var hpline_cable_init 1; #var hpline_gxp 0};
