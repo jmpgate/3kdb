@@ -14,6 +14,8 @@
     #if !$idle_flag {
         #NOP -- Actions that timing does not matter;
         _cable_beat;
+        #NOP -- Professions row (profbar.tin), redraws only when the active set changed;
+        #if {&{profbar_loaded}} {_profbar_beat};
 
 
         #NOP -- Actions to only attempt once/round go in this section;

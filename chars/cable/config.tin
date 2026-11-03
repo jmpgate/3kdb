@@ -35,6 +35,9 @@
 #read chars/cable/cmc.tin;
 #NOP -- Extra manual soul crush by stamina and profession boosts (scx on|off|status|set), off by default;
 #read chars/cable/scx.tin;
+
+#NOP -- Professions status row under the hpbar (profbar on|off|toggle), on by default;
+#read chars/cable/profbar.tin;
 #NOP -- TEMPORARY fight logger (fightlog on|off|status|clear, fightmark). Remove this line and chars/cable/fightlog.tin to uninstall;
 #line quiet #read chars/cable/fightlog.tin;
 
