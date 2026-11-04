@@ -350,7 +350,7 @@
 .add_bot {longshadow-orc} {longshadow-orc} {Longshadow: Orcs} {9019} {1} {1};
 .add_bot {derthalas} {derthalas} {Derthalas} {4690} {1} {1};
 .add_bot {derthalas-easy} {derthalas-easy} {Derthalas: No Vampires} {4690} {1} {1};
-.add_bot {dur} {dur} {Derthalas: vampires + undead elves, no wildlife (cable)} {4690} {1} {1};
+.add_bot {dur} {dur} {Derthalas: vampires + undead elves, no wildlife (cable)} {4690} {0} {1};
 .add_bot {chapel} {chapel} {Chapel \(Warning: Mobs Steal Items\)} {37362} {1} {1};
 .add_bot {elven-woods} {elven-woods} {Elven Woods} {16276} {1} {1};
 .add_bot {enchanted-spring} {enchanted-spring} {Enchanted Spring} {24440} {1} {1};
