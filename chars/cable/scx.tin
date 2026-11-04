@@ -5,6 +5,8 @@
 #NOP CYCLE mode (default): top up to scx_cap actions (6) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
 #NOP Every action counts: soul crush, body fuel, convert, demoralize, adapt body. The game charges 15 stamina per action up to 6 a round, then it climbs steeply (7 about 180, 8 about 255).;
 #NOP The guild heartbeat uses at most one power per round and runs after this, so scx_rsv (1) actions are held back for it.;
+#NOP LEAD: commands take about a round to run and the beat sees the flag up to a round late, so a send in the last rounds of a 5 round window runs after the boost ended.;
+#NOP A flag counts as lit for sending only for the first (scx_life minus scx_lead) rounds, 6 minus 1 = 5, scx set lead 2 trims one more round. The flag itself is cleared at scx_life. Measured on the live log.;
 #NOP A pump that has run out leaves the game bar, so the pump guard just watches the bar (scx ap reset is kept but the empty flag is no longer set from the game line).;
 #NOP Threshold: scx_u (70) when nothing is lit, scx_d (55) while DM is lit, scx_b (40) while BGH is lit, the lowest of those that apply.;
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus scx_rsv. Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
@@ -42,6 +44,7 @@
 #if {&{scx_rsv} == 0} {#var scx_rsv 1};
 #if {&{scx_rx} == 0} {#var scx_rx 88};
 #if {&{scx_life} == 0} {#var scx_life 6};
+#if {&{scx_lead} == 0} {#var scx_lead 1};
 #if {&{scx_bgh_at} == 0} {#var scx_bgh_at 0};
 #if {&{scx_dm_at} == 0} {#var scx_dm_at 0};
 #if {&{scx_pon} == 0} {#var scx_pon 1};
@@ -64,11 +67,15 @@
     #var scx_dm_lit 0;
     #if {"$cmbt[affects][BGH]" == "1"} {
         #if {$scx_bgh_at == 0 || $mip[round] < $scx_bgh_at} {#var scx_bgh_at $mip[round]};
-        #if {$mip[round] - $scx_bgh_at < $scx_life} {#var scx_bgh_lit 1} {#var cmbt[affects][BGH] 0};
+        #if {$mip[round] - $scx_bgh_at < $scx_life} {
+            #if {$mip[round] - $scx_bgh_at < $scx_life - $scx_lead} {#var scx_bgh_lit 1};
+        } {#var cmbt[affects][BGH] 0};
     } {#var scx_bgh_at 0};
     #if {"$cmbt[affects][DM]" == "1"} {
         #if {$scx_dm_at == 0 || $mip[round] < $scx_dm_at} {#var scx_dm_at $mip[round]};
-        #if {$mip[round] - $scx_dm_at < $scx_life} {#var scx_dm_lit 1} {#var cmbt[affects][DM] 0};
+        #if {$mip[round] - $scx_dm_at < $scx_life} {
+            #if {$mip[round] - $scx_dm_at < $scx_life - $scx_lead} {#var scx_dm_lit 1};
+        } {#var cmbt[affects][DM] 0};
     } {#var scx_dm_at 0};
 };
 
@@ -207,6 +214,7 @@
                     #case {"rsv"} {#var scx_rsv %3; scx};
                     #case {"rx"} {#var scx_rx %3; scx};
                     #case {"life"} {#var scx_life %3; scx};
+                    #case {"lead"} {#var scx_lead %3; scx};
                     #case {"sta"} {#var scx_sta %3; scx};
                     #case {"t1"} {#var scx_t1 %3; scx};
                     #case {"t2"} {#var scx_t2 %3; scx};
@@ -217,10 +225,10 @@
                     #case {"wdm"} {#var scx_w_dm %3; scx};
                     #case {"wass"} {#var scx_w_ass %3; scx};
                     #case {"wtac"} {#var scx_w_tac %3; scx};
-                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
+                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life lead pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
                 };
             } {
-                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
+                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|lead|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
             };
         };
         #default {
@@ -228,7 +236,7 @@
             _scx_count;
             #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
             #if {"$scx_mode" == "cycle"} {
-                #showme {<178>scx: $scx_txt, mode cycle. Up to $scx_cap actions ($scx_rsv held for the guild power) when stamina > threshold: nothing lit $scx_u%, DM lit $scx_d%, BGH lit $scx_b%. Reflex second slot above $scx_rx%.};
+                #showme {<178>scx: $scx_txt, mode cycle. Up to $scx_cap actions ($scx_rsv held for the guild power, proc sends stop $scx_lead rounds before it ends) when stamina > threshold: nothing lit $scx_u%, DM lit $scx_d%, BGH lit $scx_b%. Reflex second slot above $scx_rx%.};
                 #showme {<178>scx now: stamina $scx_pct% BGH lit $scx_bgh_lit DM lit $scx_dm_lit threshold $scx_thr% -> $scx_n [sc, last round sent $scx_last};
             } {
                 #showme {<178>scx: $scx_txt, mode steady. one [sc per 1.0 profession points. max $scx_max.};
