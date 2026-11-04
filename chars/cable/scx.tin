@@ -5,6 +5,7 @@
 #NOP CYCLE mode (default): top up to scx_cap actions (6) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
 #NOP Every action counts: soul crush, body fuel, convert, demoralize, adapt body. The game charges 15 stamina per action up to 6 a round, then it climbs steeply (7 about 180, 8 about 255).;
 #NOP The guild heartbeat uses at most one power per round and runs after this, so scx_rsv (1) actions are held back for it.;
+#NOP A pump that has run out leaves the game bar, so the pump guard just watches the bar (scx ap reset is kept but the empty flag is no longer set from the game line).;
 #NOP Threshold: scx_u (70) when nothing is lit, scx_d (55) while DM is lit, scx_b (40) while BGH is lit, the lowest of those that apply.;
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus scx_rsv. Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
@@ -56,18 +57,19 @@
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
 
-#NOP -- Remember the game round each lit-flag started. Different patterns from dmgtracker's own actions (no anchors) so both run;
-#action {Your crazed ambition overflows!} {#var scx_bgh_at $mip[round]} {4};
-#action {wave of alcohol induced fury} {#var scx_dm_at $mip[round]} {4};
-#NOP -- A shorter pattern than react.tin's own pump warning so both fire;
-#action {Your pump has run out of adrenaline} {#var scx_ap_empty 1; #var scx_ap_down 0} {4};
-
-#NOP -- Is each of BGH and DM lit right now, into scx_bgh_lit and scx_dm_lit. A flag older than scx_life rounds or never timed counts as off;
+#NOP -- Is each of BGH and DM lit right now, into scx_bgh_lit and scx_dm_lit. The damage tracker sets the flags, this times them from the first beat that sees one.;
+#NOP -- (tt++ runs only ONE action per line, the damage tracker's own, so scx cannot add a start-line action of its own.) A flag older than scx_life rounds counts as off and is cleared.;
 #alias {_scx_lit} {
     #var scx_bgh_lit 0;
     #var scx_dm_lit 0;
-    #if {"$cmbt[affects][BGH]" == "1" && $scx_bgh_at > 0 && $mip[round] >= $scx_bgh_at && $mip[round] - $scx_bgh_at < $scx_life} {#var scx_bgh_lit 1};
-    #if {"$cmbt[affects][DM]" == "1" && $scx_dm_at > 0 && $mip[round] >= $scx_dm_at && $mip[round] - $scx_dm_at < $scx_life} {#var scx_dm_lit 1};
+    #if {"$cmbt[affects][BGH]" == "1"} {
+        #if {$scx_bgh_at == 0 || $mip[round] < $scx_bgh_at} {#var scx_bgh_at $mip[round]};
+        #if {$mip[round] - $scx_bgh_at < $scx_life} {#var scx_bgh_lit 1} {#var cmbt[affects][BGH] 0};
+    } {#var scx_bgh_at 0};
+    #if {"$cmbt[affects][DM]" == "1"} {
+        #if {$scx_dm_at == 0 || $mip[round] < $scx_dm_at} {#var scx_dm_at $mip[round]};
+        #if {$mip[round] - $scx_dm_at < $scx_life} {#var scx_dm_lit 1} {#var cmbt[affects][DM] 0};
+    } {#var scx_dm_at 0};
 };
 
 #NOP -- Cycle mode count into scx_n (scx_thr is the threshold used, scx_base the reflex slots);
@@ -150,6 +152,8 @@
 
 #NOP -- Called every beat from _cable_beat while in combat and scx is on. Once per game round, never in a stack mode fight.;
 #alias {_scx_beat} {
+    #NOP -- Time the lit flags every beat, the rest once per game round;
+    _scx_lit;
     #if {$mip[round] > 0 && $mip[round] != $scx_last && !$idle_flag && "$botstack_fight" != "1"} {
         #var scx_last $mip[round];
         _scx_count;
