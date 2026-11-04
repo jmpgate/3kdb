@@ -32,12 +32,48 @@
 };
 
 #NOP -- Slip ("flat on your butt"): you stay in the room. Same idea as the old sewer bot (map undo, then send the same exit again), but the exit is sent straight away. Priority 1 so it runs instead of the maphelper mapUndo action (one action per line). bot[step] is already one past the exit just sent, so that exit is step - 1 and bot[step] stays as it is.;
-#NOP -- The showme line is a trace for the session log (step, direction sent) until slips are confirmed good.;
+#NOP -- Slip steps: the path is fixed, so a slippery exit is a step number. Those steps get a hold (_sew_hold) after the exit, so the next step is not sent before a slip message can arrive. Known ones are below, new ones are learned on the first slip and saved in chars/cable/private/sewer_slips.tin (gitignored).;
+#NOP -- The showme lines are a trace for the session log (step, direction, room vnum).;
+#var sew_slip {{s457}{1}{s473}{1}{s567}{1}{s841}{1}};
+#script {sew_has} {test -f chars/cable/private/sewer_slips.tin && echo yes};
+#if {"$sew_has[1]" == "yes"} {#read chars/cable/private/sewer_slips.tin};
+
+#NOP -- Holds the bot for 1.5 seconds, then glances so the next step is sent from the room we are really in. Each new slip restarts the hold;
+#alias {_sew_hold} {
+    #var bot[paused] 1;
+    #var sew_holding 1;
+    #delay {sew_hold} {
+        #if {&{bot[step]} && $sew_holding == 1} {
+            #var sew_holding 0;
+            .unpause;
+            glance;
+        };
+    } {1.5};
+};
+
+#NOP -- Adds the hold to every known slip step in bot[steps]. Safe to run again;
+#alias {_sew_patch} {
+    #foreach {*sew_slip[]} {sew_k} {
+        #regexp {$sew_k} {^s{\d+}$} {
+            #var sew_n &1;
+            #var sew_cur {$bot[steps][$sew_n]};
+            #regexp {$sew_cur} {_sew_hold} {#nop} {#list bot[steps] set $sew_n {$sew_cur;_sew_hold}};
+        };
+    };
+};
+
 #action {You lose your footing and wind up flat on your butt!} {
     #if {$bot[active] && $bot[step] > 1} {
         #map undo;
         #math sew_last {$bot[step] - 1};
         #map get roomvnum sew_vnum;
+        #var sew_key s$sew_last;
+        #if {&sew_slip[$sew_key] == 0} {
+            #var sew_slip[$sew_key] 1;
+            _sew_patch;
+            #line log {chars/cable/private/sewer_slips.tin} {#var sew_slip[$sew_key] 1;};
+            #showme {<179>sewers<088> new slip step $sew_last in room $sew_vnum, saved. The hold applies from now on};
+        };
         #showme {<179>sewers<088> slip: resending step $sew_last ($bot[steps][$sew_last]) in room $sew_vnum, next step stays $bot[step]};
         ${bot[steps][$sew_last]};
     };
@@ -45,3 +81,4 @@
 
 #class {bot} {close}
 #read common/bot/generic.tin;
+_sew_patch;
