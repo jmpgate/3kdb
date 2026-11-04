@@ -34,7 +34,7 @@
 #NOP -- Slip ("flat on your butt"): you stay in the room. Same idea as the old sewer bot (map undo, then send the same exit again), but the exit is sent straight away. Priority 1 so it runs instead of the maphelper mapUndo action (one action per line). bot[step] is already one past the exit just sent, so that exit is step - 1 and bot[step] stays as it is.;
 #NOP -- Slip steps: the path is fixed, so a slippery exit is a step number. Those steps get a hold (_sew_hold) after the exit, so the next step is not sent before a slip message can arrive. Known ones are below, new ones are learned on the first slip and saved in chars/cable/private/sewer_slips.tin (gitignored).;
 #NOP -- The showme lines are a trace for the session log (step, direction, room vnum).;
-#var sew_slip {{s457}{1}{s473}{1}{s567}{1}{s841}{1}};
+#var sew_slip {{s457}{1}{s472}{1}{s473}{1}{s567}{1}{s841}{1}};
 #script {sew_has} {test -f chars/cable/private/sewer_slips.tin && echo yes};
 #if {"$sew_has[1]" == "yes"} {#read chars/cable/private/sewer_slips.tin};
 
