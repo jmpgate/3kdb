@@ -13,7 +13,7 @@
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
 #NOP STEADY mode is the older points and stamina tier rule below.;
 #NOP A/B TEST (scxab start [blocks] [rounds], scxab stop|status): alternates scx paused and scx on in ABBA blocks and compares the damage tracker's own average damage per round.;
-#NOP It samples cmbt[dmg] and cmbt[rnd] at block edges, so it adds no triggers. It runs from this beat only while a test is on, and scx ends up OFF when it finishes.;
+#NOP It samples the tracker totals cmbt[category][total][dmg] and [rnd] at block edges, so it adds no triggers. It runs from this beat only while a test is on, and scx ends up OFF when it finishes.;
 #NOP PUMP GUARD (both modes): no extras unless the adrenaline pump (Ap) is on the game bar and has not run out. Its refill clears it. scx ap off ignores the pump.;
 #NOP PSI GUARD (both modes): each [sc costs scx_pcost (320) psi and a fighting round costs about scx_pres (130) more. The extras are cut to what current psi pays for,;
 #NOP after the scx_base reflex casts. A cut burst under scx_pmin (2) casts is skipped so the guild body fuel can refill first. scx psi off turns the guard off.;
@@ -174,25 +174,25 @@
     };
 };
 
-#NOP -- A/B test. Plan is ABBA repeated. Each block skips scxab_skip rounds to settle, then measures scxab_len rounds of the tracker (cmbt[rnd]);
+#NOP -- A/B test. Plan is ABBA repeated. Each block skips scxab_skip rounds to settle, then measures scxab_len rounds of the tracker (cmbt[category][total][rnd]);
 #alias {_scxab_arm} {
     #var scxab_a $scxab_arm[b$scxab_i];
     #if {"$scxab_a" == "A"} {#var scx_pause 1; #var scxab_word {paused}} {#var scx_pause 0; #var scx_cap $scxab_cap; #var scxab_word {on, cap $scxab_cap}};
-    #var scxab_rs $cmbt[rnd];
+    #var scxab_rs $cmbt[category][total][rnd];
     #var scxab_warm 1;
     #showme {<178>scxab: block $scxab_i of $scxab_n is $scxab_a (scx $scxab_word), settling $scxab_skip rounds then measuring $scxab_len};
 };
 #alias {_scxab_beat} {
-    #if {$cmbt[rnd] < $scxab_rs} {
+    #if {$cmbt[category][total][rnd] < $scxab_rs} {
         #showme {<118>scxab: the damage tracker was reset (dreset), test aborted};
         _scxab_end abort;
     } {
         #if {$scxab_warm == 1} {
-            #if {$cmbt[rnd] - $scxab_rs >= $scxab_skip} {#var scxab_warm 0; #var scxab_r0 $cmbt[rnd]; #var scxab_d0 $cmbt[dmg]};
+            #if {$cmbt[category][total][rnd] - $scxab_rs >= $scxab_skip} {#var scxab_warm 0; #var scxab_r0 $cmbt[category][total][rnd]; #var scxab_d0 $cmbt[category][total][dmg]};
         } {
-            #if {$cmbt[rnd] - $scxab_r0 >= $scxab_len} {
-                #math scxab_rd {$cmbt[rnd] - $scxab_r0};
-                #math scxab_dm {$cmbt[dmg] - $scxab_d0};
+            #if {$cmbt[category][total][rnd] - $scxab_r0 >= $scxab_len} {
+                #math scxab_rd {$cmbt[category][total][rnd] - $scxab_r0};
+                #math scxab_dm {$cmbt[category][total][dmg] - $scxab_d0};
                 #math scxab_av {$scxab_dm / $scxab_rd};
                 #var scxab_rds[b$scxab_i] $scxab_rd;
                 #var scxab_dmg[b$scxab_i] $scxab_dm;
@@ -251,7 +251,7 @@
 #alias {scxab} {
     #switch {"%1"} {
         #case {"start"} {
-            #if {!&{cmbt[rnd]}} {
+            #if {!&{cmbt[category][total][rnd]}} {
                 #showme {<118>scxab: the damage tracker is not loaded yet (it loads on the first damage line), fight once then try again};
             } {
                 #var scxab_n 8;
@@ -277,7 +277,7 @@
         };
         #default {
             #if {$scxab_on == 1} {
-                #showme {<178>scxab running: block $scxab_i of $scxab_n ($scxab_a), tracker rounds $cmbt[rnd], block started at $scxab_rs, B cap $scxab_cap};
+                #showme {<178>scxab running: block $scxab_i of $scxab_n ($scxab_a), tracker rounds $cmbt[category][total][rnd], block started at $scxab_rs, B cap $scxab_cap};
             } {#showme {<178>scxab idle. scxab start [blocks=8] [rounds per block=100] [cap=5]  (blocks are ABBA ABBA: A is scx paused, B is scx on at that cap). Needs the damage tracker loaded and you fighting.}};
         };
     };
