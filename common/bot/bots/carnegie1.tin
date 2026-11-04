@@ -1,0 +1,37 @@
+#class {bot} {kill}
+#class {bot} {open}
+
+#var {area} {Carnegie Hall};
+
+#var bot_message_1 '---- CARNEGIE STEPPER 1.0 ----';
+#var bot_message_2 '---- NO CELEBS, NOT THE DUNGEON ----';
+#show $bot_message_1;#show $bot_message_2;
+
+
+#var {bot[path]} {w;w;w;nw;ne;e;e;e;se;nw;n;e;e;enter stall2;leave;out;w;w;w;w;w;nw;nw;n;e;s;se;e;e;e;e;e;ne;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;s;sw;sw;ne;ne;n;w;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;ne;sw;w;w;w;w;w;w;w;nw;se;s;s;s;s;s;s;se;e;s;s;sw;se;e;e;e};
+
+
+#list botmobs clear;
+
+#list botmobs add {{{long} {A New Yorker \(waiting in line\)} {target} {human}}};
+#list botmobs add {{{long} {An Usher} {target} {human}}};
+#list botmobs add {{{long} {A Large Usher} {target} {human}}};
+#list botmobs add {{{long} {A bodyguard \(ex-mafia\)} {target} {human}}};
+#list botmobs add {{{long} {A Lady \(waiting to use the toilet\)} {target} {human}}};
+#list botmobs add {{{long} {A polite audience member} {target} {human}}};
+#list botmobs add {{{long} {An angry audience member} {target} {human}}};
+#list botmobs add {{{long} {A sleeping audience member} {target} {human}}};
+#list botmobs add {{{long} {A New Yorker trying to find his seat} {target} {human}}};
+#list botmobs add {{{long} {A New Yorker trying to find her seat} {target} {human}}};
+#list botmobs add {{{long} {A member of the audience hurrying to her seat} {target} {human}}};
+#list botmobs add {{{long} {A member of the audience hurrying to his seat} {target} {human}}};
+#list botmobs add {{{long} {An audience member rushing to get to his seat} {target} {human}}};
+#list botmobs add {{{long} {An audience member rushing to get to her seat} {target} {human}}};
+#list botmobs add {{{long} {A lady in a hurry to find her seat} {target} {human}}};
+#list botmobs add {{{long} {A man in a hurry to find his seat} {target} {human}}};
+
+#list botmobs add {{{long} {Michael Rudolph Guilioomberg} {target} {human}}};
+#list botmobs add {{{long} {Rudolph Guiliani} {target} {human}}};
+
+#class {bot} {close}
+#read common/bot/generic.tin;
