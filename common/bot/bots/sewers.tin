@@ -31,7 +31,16 @@
     #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now [sc target then kill target};
 };
 
-#NOP -- Slip ("flat on your butt"): handled by modules/map/maphelper.tin (mapUndo, priority 2), the same fix as the old sewer bot: map undo, bot[step] back one, bot[walk] 0, .bot resends the same exit. No action here, since tt++ fires only one action per line and a second one would never run.;
+#NOP -- Slip ("flat on your butt"): you stay in the room. Same idea as the old sewer bot (map undo, then send the same exit again), but the exit is sent straight away. Priority 1 so it runs instead of the maphelper mapUndo action (one action per line). bot[step] is already one past the exit just sent, so that exit is step - 1 and bot[step] stays as it is.;
+#NOP -- The showme line is a trace for the session log (step, direction sent) until slips are confirmed good.;
+#action {You lose your footing and wind up flat on your butt!} {
+    #if {$bot[active] && $bot[step] > 1} {
+        #map undo;
+        #math sew_last {$bot[step] - 1};
+        #showme {<179>sewers<088> slip: resending step $sew_last ($bot[steps][$sew_last]), next step stays $bot[step]};
+        ${bot[steps][$sew_last]};
+    };
+} {1};
 
 #class {bot} {close}
 #read common/bot/generic.tin;
