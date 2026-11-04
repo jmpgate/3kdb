@@ -354,6 +354,7 @@
 .add_bot {elven-woods} {elven-woods} {Elven Woods} {16276} {1} {1};
 .add_bot {enchanted-spring} {enchanted-spring} {Enchanted Spring} {24440} {1} {1};
 .add_bot {fire-giants} {fire-giants} {Fire Giant Lair + Plane of Fire} {8965} {1} {1};
+.add_bot {fire} {fire} {Fire (cable): focused, skips the giant nests} {8965} {0} {1};
 .add_bot {larem-cemetery} {larem-cemetery} {Larem Cemetery} {30237} {1} {1};
 .add_bot {lost-woods} {lost-woods} {Lost Woods} {19854} {1} {1};
 .add_bot {wsea-box} {wsea-box} {Westersea: Iron Lockbox Hunter} {6016} {1} {1};

@@ -1,0 +1,27 @@
+#class {bot} {kill}
+#class {bot} {open}
+
+#var check_room 0;
+
+#echo {<afb>----            Fire (cable): giants, portal stacks, Plane of Fire            ----<088>};
+
+#NOP -- Cable's focused fire bot. Starts at the Cave Mouth and loops back to it. Walks the entrance corridor (giants), the Obsidian Path spine and the two rich dead ends off it, then the portal and the full Plane of Fire sweep.;
+#NOP -- Compared with fire-giants it skips the giant nests (bed chambers, nursery, guard rooms, throne room), which had no mobs in the old logs, and the empty Obsidian stubs.;
+
+#var {bot[path]} {n;nw;se;ne;n;w;portal;e;n;e;e;s;s;w;s;n;w;sw;ne;e;e;n;w;portal;nw;nw;nw;nw;nw;nw;nw;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;nw;nw;nw;nw;nw;nw;nw;portal;e;s;w;w;n;w;portal;e;s;sw;s};
+
+#list botmobs clear;
+
+#list botmobs add {{{long} {Large fire elemental} {target} {elemental}}};
+#list botmobs add {{{long} {Huge fire elemental} {target} {elemental}}};
+#list botmobs add {{{long} {Fire elemental} {target} {elemental}}};
+#list botmobs add {{{long} {Salamander Leader} {target} {leader}}};
+#list botmobs add {{{long} {Salamander Guard} {target} {guard}}};
+#list botmobs add {{{long} {Salamander} {target} {salamander}}};
+#list botmobs add {{{long} {Efreet} {target} {efreet}}};
+#list botmobs add {{{long} {Male fire giant} {target} {giant}}};
+#list botmobs add {{{long} {Fire snake} {target} {snake}}};
+
+
+#class {bot} {close}
+#read common/bot/generic.tin
