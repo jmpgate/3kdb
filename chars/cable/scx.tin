@@ -12,6 +12,8 @@
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus scx_rsv. Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
 #NOP STEADY mode is the older points and stamina tier rule below.;
+#NOP A/B TEST (scxab start [blocks] [rounds], scxab stop|status): alternates scx paused and scx on in ABBA blocks and compares the damage tracker's own average damage per round.;
+#NOP It samples cmbt[dmg] and cmbt[rnd] at block edges, so it adds no triggers. It runs from this beat only while a test is on, and scx ends up OFF when it finishes.;
 #NOP PUMP GUARD (both modes): no extras unless the adrenaline pump (Ap) is on the game bar and has not run out. Its refill clears it. scx ap off ignores the pump.;
 #NOP PSI GUARD (both modes): each [sc costs scx_pcost (320) psi and a fighting round costs about scx_pres (130) more. The extras are cut to what current psi pays for,;
 #NOP after the scx_base reflex casts. A cut burst under scx_pmin (2) casts is skipped so the guild body fuel can refill first. scx psi off turns the guard off.;
@@ -54,6 +56,9 @@
 #if {&{scx_ap} == 0} {#var scx_ap 1};
 #if {&{scx_ap_empty} == 0} {#var scx_ap_empty 0};
 #if {&{scx_ap_down} == 0} {#var scx_ap_down 0};
+#if {&{scx_pause} == 0} {#var scx_pause 0};
+#if {&{scxab_on} == 0} {#var scxab_on 0};
+#if {&{scxab_cap} == 0} {#var scxab_cap 5};
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
 
@@ -161,10 +166,120 @@
 #alias {_scx_beat} {
     #NOP -- Time the lit flags every beat, the rest once per game round;
     _scx_lit;
+    #if {$scxab_on == 1} {_scxab_beat};
     #if {$mip[round] > 0 && $mip[round] != $scx_last && !$idle_flag && "$botstack_fight" != "1"} {
         #var scx_last $mip[round];
         _scx_count;
-        #if {$scx_n > 0} {#loop 1 $scx_n scx_i {[sc}};
+        #if {$scx_n > 0 && $scx_pause != 1} {#loop 1 $scx_n scx_i {[sc}};
+    };
+};
+
+#NOP -- A/B test. Plan is ABBA repeated. Each block skips scxab_skip rounds to settle, then measures scxab_len rounds of the tracker (cmbt[rnd]);
+#alias {_scxab_arm} {
+    #var scxab_a $scxab_arm[b$scxab_i];
+    #if {"$scxab_a" == "A"} {#var scx_pause 1; #var scxab_word {paused}} {#var scx_pause 0; #var scx_cap $scxab_cap; #var scxab_word {on, cap $scxab_cap}};
+    #var scxab_rs $cmbt[rnd];
+    #var scxab_warm 1;
+    #showme {<178>scxab: block $scxab_i of $scxab_n is $scxab_a (scx $scxab_word), settling $scxab_skip rounds then measuring $scxab_len};
+};
+#alias {_scxab_beat} {
+    #if {$cmbt[rnd] < $scxab_rs} {
+        #showme {<118>scxab: the damage tracker was reset (dreset), test aborted};
+        _scxab_end abort;
+    } {
+        #if {$scxab_warm == 1} {
+            #if {$cmbt[rnd] - $scxab_rs >= $scxab_skip} {#var scxab_warm 0; #var scxab_r0 $cmbt[rnd]; #var scxab_d0 $cmbt[dmg]};
+        } {
+            #if {$cmbt[rnd] - $scxab_r0 >= $scxab_len} {
+                #math scxab_rd {$cmbt[rnd] - $scxab_r0};
+                #math scxab_dm {$cmbt[dmg] - $scxab_d0};
+                #math scxab_av {$scxab_dm / $scxab_rd};
+                #var scxab_rds[b$scxab_i] $scxab_rd;
+                #var scxab_dmg[b$scxab_i] $scxab_dm;
+                #var scxab_avg[b$scxab_i] $scxab_av;
+                #format scxab_f {%d} {$scxab_av};
+                #showme {<178>scxab: block $scxab_i ($scxab_a) done, $scxab_rd rounds, average damage $scxab_f per round};
+                #math scxab_i {$scxab_i + 1};
+                #if {$scxab_i > $scxab_n} {_scxab_end done} {_scxab_arm};
+            };
+        };
+    };
+};
+#alias {_scxab_end} {
+    #var scxab_on 0;
+    #var scx_pause 0;
+    #var scx_cap $scxab_oldcap;
+    #var scx_on 0;
+    #var scxab_rA 0; #var scxab_dA 0; #var scxab_rB 0; #var scxab_dB 0;
+    #loop 1 $scxab_n scxab_k {
+        #if {&scxab_rds[b$scxab_k]} {
+            #if {"$scxab_arm[b$scxab_k]" == "A"} {
+                #math scxab_rA {$scxab_rA + $scxab_rds[b$scxab_k]};
+                #math scxab_dA {$scxab_dA + $scxab_dmg[b$scxab_k]};
+            } {
+                #math scxab_rB {$scxab_rB + $scxab_rds[b$scxab_k]};
+                #math scxab_dB {$scxab_dB + $scxab_dmg[b$scxab_k]};
+            };
+        };
+    };
+    #if {$scxab_rA > 0 && $scxab_rB > 0} {
+        #math scxab_aA {$scxab_dA / $scxab_rA};
+        #math scxab_aB {$scxab_dB / $scxab_rB};
+        #math scxab_pc {($scxab_aB - $scxab_aA) * 100 / $scxab_aA};
+        #format scxab_fA {%d} {$scxab_aA};
+        #format scxab_fB {%d} {$scxab_aB};
+        #format scxab_fp {%d} {$scxab_pc};
+        #var scxab_win 0; #var scxab_pairs 0;
+        #loop 0 $scxab_n scxab_k {
+            #math scxab_p1 {$scxab_k * 4 + 1};
+            #math scxab_p2 {$scxab_k * 4 + 2};
+            #math scxab_p3 {$scxab_k * 4 + 3};
+            #math scxab_p4 {$scxab_k * 4 + 4};
+            #if {&scxab_avg[b$scxab_p1] && &scxab_avg[b$scxab_p2]} {
+                #math scxab_pairs {$scxab_pairs + 1};
+                #if {$scxab_avg[b$scxab_p2] > $scxab_avg[b$scxab_p1]} {#math scxab_win {$scxab_win + 1}};
+            };
+            #if {&scxab_avg[b$scxab_p4] && &scxab_avg[b$scxab_p3]} {
+                #math scxab_pairs {$scxab_pairs + 1};
+                #if {$scxab_avg[b$scxab_p3] > $scxab_avg[b$scxab_p4]} {#math scxab_win {$scxab_win + 1}};
+            };
+        };
+        #showme {<178>scxab RESULT (%0): scx paused (A) $scxab_fA per round over $scxab_rA rounds, scx on cap $scxab_cap (B) $scxab_fB per round over $scxab_rB rounds};
+        #showme {<178>scxab: B vs A is $scxab_fp% , B beat its neighbouring A block in $scxab_win of $scxab_pairs pairs. scx is now OFF (scx on to resume)};
+    } {#showme {<178>scxab: stopped (%0) before both arms had data. scx is now OFF}};
+};
+#alias {scxab} {
+    #switch {"%1"} {
+        #case {"start"} {
+            #if {!&{cmbt[rnd]}} {
+                #showme {<118>scxab: the damage tracker is not loaded yet (it loads on the first damage line), fight once then try again};
+            } {
+                #var scxab_n 8;
+                #var scxab_len 100;
+                #if {"%2" != ""} {#var scxab_n %2};
+                #if {"%3" != ""} {#var scxab_len %3};
+                #if {"%4" != ""} {#var scxab_cap %4};
+                #var scxab_skip 10;
+                #unvar scxab_arm; #unvar scxab_rds; #unvar scxab_dmg; #unvar scxab_avg;
+                #loop 1 $scxab_n scxab_k {
+                    #math scxab_m {($scxab_k - 1) % 4};
+                    #if {$scxab_m == 0 || $scxab_m == 3} {#var scxab_arm[b$scxab_k] A} {#var scxab_arm[b$scxab_k] B};
+                };
+                #var scxab_oldcap $scx_cap;
+                #var scxab_i 1;
+                #var scx_on 1;
+                #var scxab_on 1;
+                _scxab_arm;
+            };
+        };
+        #case {"stop"} {
+            #if {$scxab_on == 1} {_scxab_end {stopped by hand}} {#showme {<178>scxab: no test running}};
+        };
+        #default {
+            #if {$scxab_on == 1} {
+                #showme {<178>scxab running: block $scxab_i of $scxab_n ($scxab_a), tracker rounds $cmbt[rnd], block started at $scxab_rs, B cap $scxab_cap};
+            } {#showme {<178>scxab idle. scxab start [blocks=8] [rounds per block=100] [cap=5]  (blocks are ABBA ABBA: A is scx paused, B is scx on at that cap). Needs the damage tracker loaded and you fighting.}};
+        };
     };
 };
 
