@@ -196,50 +196,22 @@ _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
 _cable_speedrun {fire} {8965} {Fire Giant Lair: Cave Mouth};
 _cable_speedrun {dur} {4690} {Derthalas: start of the dur bot};
 
-#NOP -- botrun: walk the rest of the loaded bot's path in one go and skip every fight. The normal bot is paused, so nothing is attacked or picked up.;
-#NOP -- botrun starts it from the current step, botrun stop halts it where it is (the bot stays paused, .. resumes the normal bot), botrun delay 0.3 sets the seconds between steps.;
-#NOP -- When the last step is sent it calls .botComplete like the normal bot does. The sewers hold (_sew_hold) is stripped from steps.;
-#var botrun_on 0;
-#var botrun_delay 0.3;
-#alias {_botrun_next} {
-    #if {$botrun_on == 1 && &bot[steps][] > 0} {
-        #var botrun_cmd {$bot[steps][$bot[step]]};
-        #replace botrun_cmd {;_sew_hold} {};
-        $botrun_cmd;
-        #if {$bot[step] >= &bot[steps][]} {
-            #var botrun_on 0;
-            #showme {<179>botrun<088> last step sent};
-            .botComplete;
-        } {
-            #math bot[step] {$bot[step] + 1};
-            #delay {botrun} {_botrun_next} {$botrun_delay};
-        };
-    } {
-        #var botrun_on 0;
-    };
-};
+#NOP -- botrun: send every remaining step of the loaded bot's path at once and skip every fight. The normal bot is paused first, so nothing is attacked or picked up.;
+#NOP -- It starts from the current step, then calls .botComplete like the normal bot does after its last step. .. resumes the normal bot if you want it back.;
 #alias {botrun} {
-    #switch {"%1"} {
-        #case {"stop"} {
-            #undelay {botrun};
-            #var botrun_on 0;
-            #showme {<179>botrun<088> stopped at step $bot[step], the bot is still paused (.. resumes it)};
+    #if {&bot[steps][] == 0} {
+        #showme {<118>botrun: no bot is loaded};
+    } {
+        #var bot[paused] 1;
+        #undelay {bot_kick};
+        #undelay {bot_restart};
+        #showme {<179>botrun<088> sending steps $bot[step] to &bot[steps][] with no fights};
+        #loop {$bot[step]} {&bot[steps][]} {botrun_i} {
+            #var botrun_cmd {$bot[steps][$botrun_i]};
+            $botrun_cmd;
         };
-        #case {"delay"} {
-            #regexp {%2} {^{[0-9.]+}$} {#var botrun_delay %2;#showme {<179>botrun<088> delay $botrun_delay seconds}} {#showme {<118>usage: botrun delay <seconds>}};
-        };
-        #default {
-            #if {&bot[steps][] == 0} {
-                #showme {<118>botrun: no bot is loaded};
-            } {
-                #var bot[paused] 1;
-                #undelay {bot_kick};
-                #undelay {bot_restart};
-                #var botrun_on 1;
-                #showme {<179>botrun<088> running steps $bot[step] to &bot[steps][] with no fights, botrun stop to halt};
-                _botrun_next;
-            };
-        };
+        #var bot[step] &bot[steps][];
+        .botComplete;
     };
 };
 
