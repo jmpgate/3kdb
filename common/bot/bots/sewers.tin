@@ -37,7 +37,8 @@
     #if {$bot[active] && $bot[step] > 1} {
         #map undo;
         #math sew_last {$bot[step] - 1};
-        #showme {<179>sewers<088> slip: resending step $sew_last ($bot[steps][$sew_last]), next step stays $bot[step]};
+        #map get roomvnum sew_vnum;
+        #showme {<179>sewers<088> slip: resending step $sew_last ($bot[steps][$sew_last]) in room $sew_vnum, next step stays $bot[step]};
         ${bot[steps][$sew_last]};
     };
 } {1};
