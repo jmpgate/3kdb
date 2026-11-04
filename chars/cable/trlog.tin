@@ -70,6 +70,11 @@
             #var trl_d_pe na;
             #var trl_d_st na;
         };
+        #var trl_lab {-};
+        #var trl_kk {-};
+        #if {&{trt_loaded}} {
+            #if {$trt_on == 1} {#var trl_lab $trt_label; #var trl_kk $trt_n};
+        };
         #var trl_sd {};
         #loop 5 0 trl_j {
             #math trl_a {$mip[round] - $trl_j};
@@ -77,10 +82,11 @@
             #if {&trl_hst[r$trl_a] && &trl_hst[r$trl_b]} {#math trl_x {$trl_hst[r$trl_a] - $trl_hst[r$trl_b]}} {#var trl_x na};
             #cat trl_sd {$trl_x,};
         };
-        #line log {$trl_file} {$trl_now e=$trl_epoch r=$mip[round] res=%1 n=$trl_n dr=$trl_dr dt=$trl_dt sr=$trl_sr st=$my[gp2][current]/$my[gp2][max] pe=$my[gp1][current]/$my[gp1][max] hp=$my[hp][percent] sd=$trl_sd d5hp=$trl_d_hp d5sp=$trl_d_sp d5pe=$trl_d_pe d5st=$trl_d_st idle=$idle_flag};
+        #line log {$trl_file} {$trl_now e=$trl_epoch r=$mip[round] res=%1 n=$trl_n dr=$trl_dr dt=$trl_dt sr=$trl_sr st=$my[gp2][current]/$my[gp2][max] pe=$my[gp1][current]/$my[gp1][max] hp=$my[hp][percent] lab=$trl_lab k=$trl_kk sd=$trl_sd d5hp=$trl_d_hp d5sp=$trl_d_sp d5pe=$trl_d_pe d5st=$trl_d_st idle=$idle_flag};
         #var trl_prev_r $mip[round];
         #var trl_prev_e $trl_epoch;
         #if {"%1" == "S"} {#var trl_n 0; #var trl_succ_r $mip[round]};
+        #if {&{trt_loaded}} {_trt_reply %1};
     };
 };
 

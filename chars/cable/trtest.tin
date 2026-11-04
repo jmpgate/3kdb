@@ -1,0 +1,199 @@
+#NOP ======================================================================;
+#NOP trtest: send [tr (time regression) on a schedule to test what limits it, private to cable. Pairs with trlog.tin (every reply is logged there).;
+#NOP Found so far: no success inside about 30 rounds of the last one, then roughly 6 percent a try. So it only tries when the cooldown gate has passed.;
+#NOP Commands: trtest start <label> <tries> [dose], trtest stop, trtest (status), trtest dry,;
+#NOP trtest dose <n>, trtest gate <rounds>, trtest max <actions>, trtest where <out|any>, trtest acts <cmd,cmd,...>, trtest regen <n>.;
+#NOP A try is [tr preceded by dose extra actions in the same tick (harmless defense power recasts, never greater valor). Total actions per tick never pass trtest max (5).;
+#NOP Hustle check: each tick after a try, trtest reads the stamina change and logs the actions it implies (1 free, 2 cost 30, 3 cost 45, then 15 each, up to 6).;
+#NOP That shows how many actions really went out, including anything else your scripts sent. A COST line is written for every try.;
+#NOP It stops on idle (deadman), death, or hp under 50 percent. where out (default) only tries out of combat. scx adds actions in combat, so turn scx off for a clean dose.;
+#NOP Log lines go to the same file as trlog (chars/cable/private/trlog.log): SENT and COST lines from here, reply lines (with lab and k) from trlog.;
+#NOP To remove: delete this file and its #read line in config.tin.;
+#NOP ======================================================================;
+
+#if {&{trt_on} == 0} {#var trt_on 0};
+#if {&{trt_label} == 0} {#var trt_label {-}};
+#if {&{trt_tries} == 0} {#var trt_tries 0};
+#if {&{trt_sent} == 0} {#var trt_sent 0};
+#if {&{trt_succ} == 0} {#var trt_succ 0};
+#if {&{trt_fail} == 0} {#var trt_fail 0};
+#if {&{trt_noreply} == 0} {#var trt_noreply 0};
+#if {&{trt_dose} == 0} {#var trt_dose 0};
+#if {&{trt_gate} == 0} {#var trt_gate 31};
+#if {&{trt_max} == 0} {#var trt_max 5};
+#if {&{trt_where} == 0} {#var trt_where out};
+#if {&{trt_regen} == 0} {#var trt_regen 30};
+#if {&{trt_acts} == 0} {#var trt_acts {valor;combat precognition;biofeedback;verve}};
+#if {&{trt_tick} == 0} {#var trt_tick 0};
+#if {&{trt_ok_tick} == 0} {#var trt_ok_tick 0};
+#if {&{trt_pending} == 0} {#var trt_pending 0};
+#if {&{trt_pend_tick} == 0} {#var trt_pend_tick 0};
+#if {&{trt_sent_tick} == 0} {#var trt_sent_tick -9};
+#if {&{trt_prev_st} == 0} {#var trt_prev_st 0};
+#if {&{trt_file} == 0} {#var trt_file {chars/cable/private/trlog.log}};
+
+#class {trtest_mod} {kill};
+#class {trtest_mod} {open};
+
+#NOP -- One tick every 2 seconds (about one game round). The tick counter always runs so the gate also covers a success you sent by hand;
+#ticker {trt_ticker} {_trt_beat} {2};
+
+#NOP -- Actions implied by a stamina cost: 1 free, 2 cost 30, 3 cost 45, then 15 each to 6, above that it climbs;
+#alias {_trt_acts} {
+    #math trt_cost {$trt_regen - $trt_dst};
+    #if {$trt_cost < 15} {#var trt_act 1} {
+    #if {$trt_cost < 37} {#var trt_act 2} {
+    #if {$trt_cost < 52} {#var trt_act 3} {
+    #if {$trt_cost < 67} {#var trt_act 4} {
+    #if {$trt_cost < 82} {#var trt_act 5} {
+    #if {$trt_cost < 135} {#var trt_act 6} {#var trt_act 7}}}}}};
+};
+
+#alias {_trt_stamp} {
+    #format {trt_now} {%t} {%Y-%m-%d %H:%M:%S};
+    #format {trt_epoch} {%T};
+};
+
+#alias {_trt_stop} {
+    #if {$trt_on == 1} {
+        #var trt_on 0;
+        #var trt_pending 0;
+        _trt_stamp;
+        #line log {$trt_file} {$trt_now STOP lab=$trt_label sent=$trt_sent succ=$trt_succ fail=$trt_fail noreply=$trt_noreply why=%0};
+        #if {$trt_sent > 0} {#math trt_rate {$trt_succ * 100 / $trt_sent}} {#var trt_rate 0};
+        #showme {<178>trtest stopped (%0): block $trt_label, $trt_sent tries, $trt_succ successes, $trt_fail too weak, $trt_noreply no reply, about $trt_rate%};
+    };
+};
+
+#alias {_trt_beat} {
+    #math trt_tick {$trt_tick + 1};
+    #if {$trt_on == 1} {
+        #if {$trt_prev_st > 0} {#math trt_dst {$my[gp2][current] - $trt_prev_st}} {#var trt_dst 0};
+        #var trt_prev_st $my[gp2][current];
+        #var trt_go 1;
+        #NOP -- Hustle check for the tick after a try;
+        #if {$trt_sent_tick == $trt_tick - 1} {
+            _trt_acts;
+            _trt_stamp;
+            #line log {$trt_file} {$trt_now COST lab=$trt_label k=$trt_n dst=$trt_dst cost=$trt_cost acts_est=$trt_act sent_acts=$trt_total tick=$trt_tick};
+        };
+        #NOP -- Safety;
+        #if {$idle_flag == 1} {_trt_stop idle; #var trt_go 0};
+        #if {$trt_go == 1 && "$my[dead]" == "1"} {_trt_stop dead; #var trt_go 0};
+        #if {$trt_go == 1 && $my[hp][percent] < 0.5} {_trt_stop {hp under 50 percent}; #var trt_go 0};
+        #NOP -- Block finished once the last reply is in;
+        #if {$trt_go == 1 && $trt_sent >= $trt_tries && $trt_pending == 0} {_trt_stop {all tries done}; #var trt_go 0};
+        #NOP -- A reply that never came;
+        #if {$trt_go == 1 && $trt_pending == 1 && $trt_tick - $trt_pend_tick >= 3} {
+            #math trt_noreply {$trt_noreply + 1};
+            #var trt_pending 0;
+            _trt_stamp;
+            #line log {$trt_file} {$trt_now NOREPLY lab=$trt_label tick=$trt_tick};
+        };
+        #if {$trt_go == 1 && $trt_pending == 1} {#var trt_go 0};
+        #NOP -- Where to try, and the cooldown gate;
+        #if {$trt_go == 1 && "$trt_where" == "out" && $incombat == 1} {#var trt_go 0};
+        #if {$trt_ok_tick > 0} {#math trt_since {$trt_tick - $trt_ok_tick}} {#var trt_since 999};
+        #if {$trt_go == 1 && $trt_since < $trt_gate} {#var trt_go 0};
+        #if {$trt_go == 1 && $trt_sent < $trt_tries} {_trt_try};
+    };
+};
+
+#NOP -- One try: dose extra actions, then [tr. Never more than trt_max actions in the tick;
+#alias {_trt_try} {
+    #math trt_cap {$trt_max - 1};
+    #var trt_k $trt_dose;
+    #if {$trt_k > $trt_cap} {#var trt_k $trt_cap};
+    #var trt_n 0;
+    #foreach {$trt_acts} {trt_x} {
+        #if {$trt_n < $trt_k} {
+            $trt_x;
+            #math trt_n {$trt_n + 1};
+        };
+    };
+    #math trt_total {$trt_n + 1};
+    _trt_stamp;
+    #line log {$trt_file} {$trt_now SENT lab=$trt_label k=$trt_n tick=$trt_tick since=$trt_since e=$trt_epoch r=$mip[round] st=$my[gp2][current]/$my[gp2][max] pe=$my[gp1][current]/$my[gp1][max] hp=$my[hp][percent] combat=$incombat};
+    [tr;
+    #math trt_sent {$trt_sent + 1};
+    #var trt_pending 1;
+    #var trt_pend_tick $trt_tick;
+    #var trt_sent_tick $trt_tick;
+};
+
+#NOP -- Called from trlog.tin for every reply. S success, F too weak. A success sent by hand also restarts the gate;
+#alias {_trt_reply} {
+    #if {"%1" == "S"} {#var trt_ok_tick $trt_tick};
+    #if {$trt_on == 1 && $trt_pending == 1} {
+        #var trt_pending 0;
+        #if {"%1" == "S"} {#math trt_succ {$trt_succ + 1}} {#math trt_fail {$trt_fail + 1}};
+    };
+};
+
+#alias {trtest} {
+    #switch {"%1"} {
+        #case {"start"} {
+            #if {"%2" == "" || "%3" == ""} {
+                #showme {<118>usage: trtest start <label> <tries> [dose]};
+            } {
+                #regexp {%3} {^{\d+}$} {
+                    #var trt_label {%2};
+                    #var trt_tries %3;
+                    #if {"%4" != ""} {#var trt_dose %4};
+                    #var trt_sent 0;
+                    #var trt_succ 0;
+                    #var trt_fail 0;
+                    #var trt_noreply 0;
+                    #var trt_pending 0;
+                    #var trt_prev_st 0;
+                    #var trt_sent_tick -9;
+                    #var trt_on 1;
+                    _trt_stamp;
+                    #line log {$trt_file} {$trt_now START lab=$trt_label tries=$trt_tries dose=$trt_dose gate=$trt_gate max=$trt_max where=$trt_where acts=[$trt_acts]};
+                    #showme {<178>trtest: block $trt_label started, $trt_tries tries, dose $trt_dose, gate $trt_gate rounds, where $trt_where};
+                    #if {&{scx_on} && $scx_on == 1} {#showme {<118>trtest: scx is on and adds actions in combat, run scx off for a clean dose test}};
+                    #if {&{trl_on} == 0 || $trl_on != 1} {#showme {<118>trtest: trlog is off or not loaded, replies will not be logged (trlog on)}};
+                } {
+                    #showme {<118>usage: trtest start <label> <tries> [dose], tries is a whole number};
+                };
+            };
+        };
+        #case {"stop"} {_trt_stop {stopped by hand}};
+        #case {"dry"} {
+            #math trt_cap {$trt_max - 1};
+            #var trt_k $trt_dose;
+            #if {$trt_k > $trt_cap} {#var trt_k $trt_cap};
+            #var trt_n 0;
+            #var trt_list {};
+            #foreach {$trt_acts} {trt_x} {#if {$trt_n < $trt_k} {#cat trt_list {$trt_x, }; #math trt_n {$trt_n + 1}}};
+            #showme {<178>trtest dry: each try sends [$trt_list] then [tr (dose $trt_k of max $trt_max actions)};
+        };
+        #case {"dose"} {#regexp {%2} {^{\d+}$} {#var trt_dose %2; trtest} {#showme {<118>usage: trtest dose <n>}}};
+        #case {"gate"} {#regexp {%2} {^{\d+}$} {#var trt_gate %2; trtest} {#showme {<118>usage: trtest gate <rounds>}}};
+        #case {"max"} {#regexp {%2} {^{\d+}$} {#var trt_max %2; trtest} {#showme {<118>usage: trtest max <actions>}}};
+        #case {"regen"} {#regexp {%2} {^{\d+}$} {#var trt_regen %2; trtest} {#showme {<118>usage: trtest regen <stamina per rest round>}}};
+        #case {"where"} {
+            #switch {"%2"} {
+                #case {"out"} {#var trt_where out; trtest};
+                #case {"any"} {#var trt_where any; trtest};
+                #default {#showme {<118>usage: trtest where <out|any>}};
+            };
+        };
+        #case {"acts"} {
+            #if {"%2" == ""} {#showme {<118>usage: trtest acts <cmd,cmd,...> (commas, not semicolons)}} {
+                #var trt_acts {%2};
+                #replace {trt_acts} {,} {;};
+                trtest;
+            };
+        };
+        #default {
+            #if {$trt_on == 1} {#var trt_txt running} {#var trt_txt idle};
+            #if {$trt_ok_tick > 0} {#math trt_since {$trt_tick - $trt_ok_tick}} {#var trt_since n/a};
+            #showme {<178>trtest $trt_txt: block $trt_label, $trt_sent/$trt_tries tries, $trt_succ successes, $trt_fail too weak, $trt_noreply no reply. Pending reply $trt_pending.};
+            #showme {<178>settings: dose $trt_dose (extras of [$trt_acts]), gate $trt_gate rounds, max $trt_max actions, where $trt_where, regen $trt_regen. Rounds since the last success: $trt_since};
+        };
+    };
+};
+
+#var trt_loaded 1;
+#class {trtest_mod} {close};
