@@ -24,11 +24,11 @@
 
 
 
-#NOP -- cable only: ktrig loots and hands everything to the steed, kill attacks then casts [sc (no look). Aliases live in the bot class so they go when the bot stops.;
+#NOP -- cable only: ktrig loots and hands everything to the steed, kill casts [sc target then attacks with kill target. Aliases live in the bot class so they go when the bot stops.;
 #if {"$user" == "cable"} {
     ktrig burn/divvy gold/get all/give all to steed;
-    #alias {kill} {#send {kill %0};#send {[sc}};
-    #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now kill then [sc (no look)};
+    #alias {kill} {#send {[sc %0};#send {kill %0}};
+    #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now [sc target then kill target};
 };
 
 #NOP -- From the old sewer bot: a slip ("flat on your butt") walks one step back along the path and tries that step again.;
