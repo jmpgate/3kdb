@@ -136,6 +136,34 @@
     };
 };
 
+#NOP -- Carnegie Hall mayor (Michael Rudolph Guilioomberg, 1.0 has Rudolph Guiliani): his blind special is worse when he is not stunned. The fight carries on from the bodyguard, so the stun strategy has not run since the start of the bodyguard fight.;
+#NOP -- Once the bodyguard is dead (deathReport) and a mayor is in room[mobs] (room.tin adds his attacking line), cast [gc in the first free round. With the stun strategy on this resets its state so _cable_stun casts, with retries. With it off, one direct [gc.;
+#NOP -- cable_mayor_done is cleared out of combat with the other stun state, so it is once per fight.;
+#var cable_mayor_done 0;
+#alias {_cable_mayor} {
+    #if {!$cable_mayor_done && "$deathReport[mob_killed]" == "The Bodyguard" && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
+        #var cable_mayor_seen 0;
+        #foreach $room[mobs][%*] cable_mm {
+            #regexp {$cable_mm[name]} {%*{Guilioomberg|Guiliani}%*} {#var cable_mayor_seen 1};
+        };
+        #if {$cable_mayor_seen} {
+            #var cable_mayor_done 1;
+            #var cable_stun_last 0;
+            #var cable_stun_tries 0;
+            #var cable_stun_retry 1;
+            #var cable_stun_giveup 0;
+            _cable_strategy_on {stun};
+            #if {!$cable_strat_on} {
+                [gc;
+                #var cable_stun_retry 0;
+                #var cable_stun_last $mip[round];
+                #var action_round $mip[round];
+            };
+            #showme {<179>mayor<088> bodyguard is dead and the mayor is here, stunning};
+        };
+    };
+};
+
 #NOP -- Area rune list. Bot files set the list bot_runes (rune names) and bot_runes_area (the area name), see czodiacs*.tin.;
 #NOP -- The list is ignored when bot_runes_area is not the current area, so a list from an earlier bot cannot leak into the next one.;
 #NOP -- owl, raven, gremlin and cairn use 3kdb rolm flags (ready flag, raven and gremlin also need over 50 charges). A flag not seen yet counts as ready.;
@@ -234,6 +262,7 @@
         };
         #NOP -- The once per fight powers go first in the opening rounds;
         _cable_first_powers;
+        _cable_mayor;
         _cable_stun;
         _cable_start_powers;
         _cable_rose;
@@ -255,6 +284,7 @@
         #var cable_stun_tries 0;
         #var cable_stun_retry 0;
         #var cable_stun_giveup 0;
+        #var cable_mayor_done 0;
         #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
     };
