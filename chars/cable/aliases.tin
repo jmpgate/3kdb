@@ -193,6 +193,7 @@ _cable_speedrun {bern} {5814} {Westersea: crowded smithy};
 _cable_speedrun {dragon_realms} {6279} {Entrance to the Dragon Realms};
 _cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
 _cable_speedrun {resid} {85} {Pinnacle: quiet cul de sac};
+_cable_speedrun {fire} {8965} {Fire Giant Lair: Cave Mouth};
 
 #class {player_aliases} {close}
 
