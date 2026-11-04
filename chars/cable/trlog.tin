@@ -1,0 +1,102 @@
+#NOP ======================================================================;
+#NOP trlog: one log line per time regression attempt, private to cable. It reads the game's reply (success, or too weak), so it does not matter who sends the command.;
+#NOP A mud side repeat works. File: chars/cable/private/trlog.log (gitignored). Commands: trlog on|off|status|summary. On by default.;
+#NOP Line: clock time, epoch seconds, game round, result (S success, F too weak), attempts since the last success, rounds and seconds since the previous attempt,;
+#NOP rounds since the last success, stamina, psi, hp fraction, sd (stamina change in each of the last 6 rounds, oldest first, a drop means extra actions), idle flag. Join it with the session log by the clock time.;
+#NOP The power sets hp, sp, psi and stamina back to what they were 5 rounds ago, so each line also has d5hp d5sp d5pe d5st: now minus 5 rounds ago (a negative number means the power would give that back).;
+#NOP Those come from a copy of the last 14 rounds kept by a 1 second timer. 0 means unchanged, na means that round was not seen.;
+#NOP To remove: delete this file and its #read line in config.tin.;
+#NOP ======================================================================;
+
+#if {&{trl_on} == 0} {#var trl_on 1};
+#if {&{trl_att} == 0} {#var trl_att 0};
+#if {&{trl_suc} == 0} {#var trl_suc 0};
+#if {&{trl_n} == 0} {#var trl_n 0};
+#if {&{trl_prev_r} == 0} {#var trl_prev_r 0};
+#if {&{trl_prev_e} == 0} {#var trl_prev_e 0};
+#if {&{trl_succ_r} == 0} {#var trl_succ_r 0};
+#var trl_file {chars/cable/private/trlog.log};
+#if {&{trl_hr} == 0} {#var trl_hr 0};
+
+#class {trlog_mod} {kill};
+#class {trlog_mod} {open};
+
+#NOP -- Keep hp sp psi and stamina per game round, from the values the guild hpbar already parses (a timer, so no second prompt action);
+#alias {_trl_beat} {
+    #if {$mip[round] > 0 && &{my[hp][current]}} {
+        #if {$mip[round] < $trl_hr} {#unvar trl_hh; #unvar trl_hs; #unvar trl_hpe; #unvar trl_hst};
+        #var trl_hr $mip[round];
+        #var trl_hh[r$mip[round]] $my[hp][current];
+        #var trl_hs[r$mip[round]] $my[sp][current];
+        #var trl_hpe[r$mip[round]] $my[gp1][current];
+        #var trl_hst[r$mip[round]] $my[gp2][current];
+        #math trl_k {$mip[round] - 14};
+        #unvar trl_hh[r$trl_k];
+        #unvar trl_hs[r$trl_k];
+        #unvar trl_hpe[r$trl_k];
+        #unvar trl_hst[r$trl_k];
+    };
+};
+#ticker {trl_hist} {#if {$trl_on == 1} {_trl_beat}} {1};
+
+#NOP -- Result lines. tt++ runs only one action per line, nothing else in the scripts uses these two lines;
+#action {You focus on the progress of time as your heartbeat stops and then regresses five beats into the past.} {_trl_rec S} {3};
+#action {Your control over time is too weak at this time.} {_trl_rec F} {3};
+
+#alias {_trl_rec} {
+    #if {$trl_on == 1} {
+        #format {trl_now} {%t} {%Y-%m-%d %H:%M:%S};
+        #format {trl_epoch} {%T};
+        #math trl_att {$trl_att + 1};
+        #math trl_n {$trl_n + 1};
+        #if {$trl_prev_e > 0} {
+            #math trl_dr {$mip[round] - $trl_prev_r};
+            #math trl_dt {$trl_epoch - $trl_prev_e};
+        } {
+            #var trl_dr -1;
+            #var trl_dt -1;
+        };
+        #if {$trl_succ_r > 0} {#math trl_sr {$mip[round] - $trl_succ_r}} {#var trl_sr -1};
+        #if {"%1" == "S"} {#math trl_suc {$trl_suc + 1}};
+        #math trl_o {$mip[round] - 5};
+        #if {&trl_hh[r$trl_o]} {
+            #math trl_d_hp {$my[hp][current] - $trl_hh[r$trl_o]};
+            #math trl_d_sp {$my[sp][current] - $trl_hs[r$trl_o]};
+            #math trl_d_pe {$my[gp1][current] - $trl_hpe[r$trl_o]};
+            #math trl_d_st {$my[gp2][current] - $trl_hst[r$trl_o]};
+        } {
+            #var trl_d_hp na;
+            #var trl_d_sp na;
+            #var trl_d_pe na;
+            #var trl_d_st na;
+        };
+        #var trl_sd {};
+        #loop 5 0 trl_j {
+            #math trl_a {$mip[round] - $trl_j};
+            #math trl_b {$trl_a - 1};
+            #if {&trl_hst[r$trl_a] && &trl_hst[r$trl_b]} {#math trl_x {$trl_hst[r$trl_a] - $trl_hst[r$trl_b]}} {#var trl_x na};
+            #cat trl_sd {$trl_x,};
+        };
+        #line log {$trl_file} {$trl_now e=$trl_epoch r=$mip[round] res=%1 n=$trl_n dr=$trl_dr dt=$trl_dt sr=$trl_sr st=$my[gp2][current]/$my[gp2][max] pe=$my[gp1][current]/$my[gp1][max] hp=$my[hp][percent] sd=$trl_sd d5hp=$trl_d_hp d5sp=$trl_d_sp d5pe=$trl_d_pe d5st=$trl_d_st idle=$idle_flag};
+        #var trl_prev_r $mip[round];
+        #var trl_prev_e $trl_epoch;
+        #if {"%1" == "S"} {#var trl_n 0; #var trl_succ_r $mip[round]};
+    };
+};
+
+#alias {trlog} {
+    #switch {"%1"} {
+        #case {"on"} {#var trl_on 1; #showme {<178>trlog: on, writing $trl_file}};
+        #case {"off"} {#var trl_on 0; #showme {<178>trlog: off}};
+        #case {"summary"} {
+            #if {$trl_suc > 0} {#math trl_avg {$trl_att / $trl_suc}} {#var trl_avg n/a};
+            #showme {<178>trlog: $trl_att attempts, $trl_suc successes, average attempts per success $trl_avg, current streak of failures $trl_n};
+        };
+        #default {
+            #if {$trl_on == 1} {#var trl_txt on} {#var trl_txt off};
+            #showme {<178>trlog: $trl_txt. $trl_att attempts, $trl_suc successes this session. File $trl_file (trlog summary, trlog on|off)};
+        };
+    };
+};
+
+#class {trlog_mod} {close};
