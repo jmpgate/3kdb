@@ -82,6 +82,7 @@
             #NOP -- Pull data from (cstats for how much damage was received and mob class;
             #if $toggles[3kreport] {#if $eternal {_update_cstats}};
             .processDeathReport;
+            _kill_dmg_report;
 
             #NOP -- toggle maintenance that need to fire after all corpsetrig actions if bot is not active;
             #if {"$bot[active]" != "1"} {
@@ -123,6 +124,21 @@
         #NOP };
     };
 } {2};
+
+#NOP -- One line after each kill: total damage dealt to that mob, rounds and average per round. Needs the numbers perk (mob[damage_dealt] comes from modules/dmgtracker). Off with: #var kill_dmg_report 0;
+#if {&{kill_dmg_report} == 0} {#var kill_dmg_report 1};
+#alias _kill_dmg_report {
+    #if {$kill_dmg_report && $deathReport[damage_dealt] > 0} {
+        #format tmpKdTotal {%g} {$deathReport[damage_dealt]};
+        #if {$deathReport[mob_rounds_to_kill] > 0} {
+            #math tmpKdAvg {$deathReport[damage_dealt] / $deathReport[mob_rounds_to_kill]};
+            #format tmpKdAvg {%g} {$tmpKdAvg};
+            #echo {<eef>   -=+=- <eaa>Total damage to $deathReport[mob_killed]:<088> <ffa>$tmpKdTotal<088> <eef>in $deathReport[mob_rounds_to_kill] rounds (avg $tmpKdAvg)<088>};
+        } {
+            #echo {<eef>   -=+=- <eaa>Total damage to $deathReport[mob_killed]:<088> <ffa>$tmpKdTotal<088>};
+        };
+    };
+};
 
 #alias .processDeathReport {
     #NOP -- Using last round + 1 tends to be more accurate than mip[round] since it captures blicks and;
