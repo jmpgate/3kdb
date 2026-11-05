@@ -15,6 +15,7 @@
 #NOP   AFTER the upkeep: convert (strategy convert), blur, recall pain / agony / torment, burst (each with its own strategy) and animal affinity swaps (bear cat owl fox bull eagle strategies).;
 #NOP NOT batched: body fuel (the mud side reflex does it, left alone on purpose), greater concussion (stun strategy in combat.tin), the bar clean up and gp_round_maintenance (the guild heartbeat still runs those every beat).;
 #NOP Once per fight powers are flagged when sent (batch_dm, batch_bb, batch_fs, cleared out of combat) so a late game message cannot make them go out twice.;
+#NOP HEAL SLOT: while the game panic and triage reflexes are armed (selfheal 1, scx set heal) the cap used here is one lower, see HEAL SLOT in scx.tin.;
 #NOP STAMINA GUARD: under scx_bsta percent stamina (default 20, batch sta <n>) only one power goes out in a round, like the old mode.;
 #NOP Commands: batch (status), batch sta <percent>. tp.batch flips the strategy. The cap is scx set cap. Settings are saved with the scx settings.;
 #NOP Hook: _cable_batch_mode and _cable_batch from _cable_beat in combat.tin, which also skips the old first powers and start powers while batch is on.;
@@ -164,8 +165,9 @@
         #var batch_ar $action_round;
         #if {$action_round >= $mip[round]} {#var batch_prior 1} {#var batch_prior 0};
         _scx_pct;
+        _scx_effcap;
         #if {$scx_pct > $scx_rx} {#var batch_base 2} {#var batch_base 1};
-        #math batch_max {$scx_cap - $batch_base - $batch_prior};
+        #math batch_max {$scx_capx - $batch_base - $batch_prior};
         #if {$scx_pct < $scx_bsta && $batch_max > 1} {#var batch_max 1};
         #if {$batch_max > 0} {
             _cable_batch_heal;
@@ -181,7 +183,7 @@
         };
         #if {$batch_sent > 0} {#var action_round $mip[round]} {#var action_round $batch_ar};
         #math batch_used {$batch_sent + $batch_prior};
-        #if {$batch_sent > 0 && $_DEBUG_HB} {#echo {<dee>[batch] round $mip[round]: $batch_sent powers, cap $scx_cap, reflex $batch_base, other $batch_prior<088>}};
+        #if {$batch_sent > 0 && $_DEBUG_HB} {#echo {<dee>[batch] round $mip[round]: $batch_sent powers, cap $scx_capx of $scx_cap, reflex $batch_base, other $batch_prior<088>}};
     };
 };
 

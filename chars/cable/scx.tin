@@ -14,6 +14,9 @@
 #NOP Threshold: scx_u (70) when nothing is lit, scx_d (55) while DM is lit, scx_b (40) while BGH is lit, the lowest of those that apply.;
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus the held slots (scx_rsv, or the batched count, see HELD SLOTS). Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
+#NOP HEAL SLOT (scx set heal, default 1): the game side panic and triage reflexes (the pan alias) cast a heal on their own, outside this script, and that is one more action in the round.;
+#NOP While they are armed the cap used by scx and by batch is lowered by scx_heal (5 becomes 4), so a round that also gets a heal does not pass the real cap. The script knows they are armed from selfheal (react.tin):;
+#NOP 1 while pan is in force (boot, before the blood plate takes over), 0 when the blood plate mode (bp, bpheal 1) has them off, and back to 1 for the kick that turns them on. scx set heal 0 turns the reduction off.;
 #NOP BATCH (batch.tin, tp.batch): when on, the powers of the round are sent together and their count is taken off the extras here (cap minus reflex minus batched powers), so the cap is one budget. Default cap is 5.;
 #NOP BURST PREFERENCE (cycle mode, scx set pref, default 10): a REST round is one where only the single mud side reflex [sc goes out, which is what regenerates stamina.;
 #NOP A round that already carries another command is not a rest round anyway, so a burst there costs no regen. In those rounds the stamina threshold is lowered by scx_pref points (70 becomes 60, 55 becomes 45, 40 becomes 30), so the burst fires earlier.;
@@ -61,6 +64,8 @@
 #if {&{scx_life} == 0} {#var scx_life 6};
 #if {&{scx_lead} == 0} {#var scx_lead 1};
 #if {&{scx_pref} == 0} {#var scx_pref 10};
+#if {&{scx_heal} == 0} {#var scx_heal 1};
+#if {&{selfheal} == 0} {#var selfheal 1};
 #if {&{scx_bgh_at} == 0} {#var scx_bgh_at 0};
 #if {&{scx_dm_at} == 0} {#var scx_dm_at 0};
 #if {&{scx_pon} == 0} {#var scx_pon 1};
@@ -78,7 +83,7 @@
 
 #NOP -- Saved settings (scx set, mode, ap, psi) live in chars/cable/private/scx.tin (gitignored), written on every change so they survive ld, a crash or a restart. scx_on is not saved, scx is OFF after every login.;
 #NOP -- Read here after the defaults, so a saved value wins and a name that was never saved keeps its default.;
-#var scx_names {u;d;b;cap;rsv;rx;life;lead;pref;bsta;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
+#var scx_names {u;d;b;cap;rsv;rx;life;lead;pref;heal;bsta;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
 #alias {_scx_save} {
     #system {mkdir -p chars/cable/private};
     #class scx_state kill;
@@ -138,8 +143,16 @@ _scx_save;
 };
 
 #NOP -- Cycle mode count into scx_n (scx_thr is the threshold used, scx_base the reflex slots);
+#NOP -- The cap for this round into scx_capx: scx_cap minus the heal slot while the game panic and triage reflexes are armed (selfheal 1). Used by cycle mode here and by batch.tin;
+#alias {_scx_effcap} {
+    #var scx_capx $scx_cap;
+    #if {$scx_heal > 0 && "$selfheal" == "1"} {#math scx_capx {$scx_cap - $scx_heal}};
+    #if {$scx_capx < 1} {#var scx_capx 1};
+};
+
 #alias {_scx_cycle} {
     _scx_lit;
+    _scx_effcap;
     #var scx_n 0;
     #var scx_thr $scx_u;
     #if {$scx_dm_lit && $scx_d < $scx_thr} {#var scx_thr $scx_d};
@@ -158,7 +171,7 @@ _scx_save;
     #if {$scx_pct > $scx_thr} {
         #var scx_hold $scx_rsv;
         #if {$batch_on && $batch_round == $mip[round] && $batch_used > $scx_rsv} {#var scx_hold $batch_used};
-        #math scx_n {$scx_cap - $scx_base - $scx_hold};
+        #math scx_n {$scx_capx - $scx_base - $scx_hold};
     };
     #if {$scx_n < 0} {#var scx_n 0};
 };
@@ -398,6 +411,7 @@ _scx_save;
                     #case {"life"} {#var scx_life %3; scx};
                     #case {"lead"} {#var scx_lead %3; scx};
                     #case {"pref"} {#var scx_pref %3; scx};
+                    #case {"heal"} {#var scx_heal %3; scx};
                     #case {"sta"} {#var scx_sta %3; scx};
                     #case {"t1"} {#var scx_t1 %3; scx};
                     #case {"t2"} {#var scx_t2 %3; scx};
@@ -408,10 +422,10 @@ _scx_save;
                     #case {"wdm"} {#var scx_w_dm %3; scx};
                     #case {"wass"} {#var scx_w_ass %3; scx};
                     #case {"wtac"} {#var scx_w_tac %3; scx};
-                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life lead pref pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
+                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life lead pref heal pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
                 };
             } {
-                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|lead|pref|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
+                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|lead|pref|heal|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
             };
         };
         #default {
@@ -420,7 +434,7 @@ _scx_save;
             _scx_count;
             #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
             #if {"$scx_mode" == "cycle"} {
-                #showme {<178>scx: $scx_txt, mode cycle. Up to $scx_cap actions ($scx_rsv held for the guild power, proc sends stop $scx_lead rounds before it ends) when stamina > threshold: nothing lit $scx_u%, DM lit $scx_d%, BGH lit $scx_b%. Reflex second slot above $scx_rx%.};
+                #showme {<178>scx: $scx_txt, mode cycle. Up to $scx_capx actions of cap $scx_cap ($scx_rsv held for the guild power, proc sends stop $scx_lead rounds before it ends) when stamina > threshold: nothing lit $scx_u%, DM lit $scx_d%, BGH lit $scx_b%. Reflex second slot above $scx_rx%.};
                 #showme {<178>scx now: stamina $scx_pct% BGH lit $scx_bgh_lit DM lit $scx_dm_lit threshold $scx_thr% -> $scx_n [sc, last round sent $scx_last, pref $scx_pref (other command out: $scx_other)};
             } {
                 #showme {<178>scx: $scx_txt, mode steady. one [sc per 1.0 profession points. max $scx_max.};
@@ -432,7 +446,7 @@ _scx_save;
             #if {&{my[gp1][max]}} {#showme {<178>psi guard $scx_pon: psi $my[gp1][current]/$my[gp1][max], each [sc $scx_pcost, round upkeep $scx_pres, skip a cut burst under $scx_pmin. Pays for $scx_pk [sc now.}} {#showme {<178>psi guard $scx_pon: psi not known yet}};
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
             #showme {<179>scx set <name> <value>, current values:};
-            #showme {<178>  cycle mode: u $scx_u (threshold nothing lit)  d $scx_d (DM lit)  b $scx_b (BGH lit)  cap $scx_cap (actions per round)  rsv $scx_rsv (held for guild power)  rx $scx_rx (reflex second slot above)  life $scx_life (flag rounds)  lead $scx_lead (stop early)  pref $scx_pref (threshold drop when another command goes out, 0 = off)};
+            #showme {<178>  cycle mode: u $scx_u (threshold nothing lit)  d $scx_d (DM lit)  b $scx_b (BGH lit)  cap $scx_cap (actions per round)  rsv $scx_rsv (held for guild power)  rx $scx_rx (reflex second slot above)  life $scx_life (flag rounds)  lead $scx_lead (stop early)  pref $scx_pref (threshold drop when another command goes out, 0 = off)  heal $scx_heal (cap slots kept free while the game heal reflexes are armed, 0 = off)};
             #showme {<178>  psi guard:  pcost $scx_pcost (psi per [sc)  pres $scx_pres (round upkeep)  pmin $scx_pmin (smallest burst)};
             #showme {<178>  steady mode: sta $scx_sta  t1 $scx_t1  t2 $scx_t2  m2 $scx_m2  m3 $scx_m3  max $scx_max  wbgh $scx_w_bgh  wdm $scx_w_dm  wass $scx_w_ass  wtac $scx_w_tac};
             #showme {<178>other: scx on|off, scx mode <cycle|steady>, scx ap <on|off|reset>, scx psi <on|off>, scxab start|stop (A/B test)};
