@@ -9,7 +9,10 @@
 #NOP ORDER (same priority as the old mode): adapt body, astral constructs, then the once per fight powers demoralize, brilliant blast, flaming shroud (each with its own strategy,;
 #NOP tp.dm tp.bb tp.fs, so adapt body + dm + bb go out together in round 1), then the upkeep list of the guild heartbeat (defense, health, offense, targeted).;
 #NOP Each power keeps its own checks (maintained list, time left under 10 rounds, psi and stamina cost) because the guild _check_power does them.;
-#NOP NOT batched, left to the guild heartbeat in rounds where batch sent nothing: convert, body fuel, body adjustment healing, animal affinity swaps, greater concussion (stun strategy).;
+#NOP ALSO BATCHED (the rest of the guild heartbeat, same conditions and strategies, because a round where batch sent something is a round the guild heartbeat sits out):;
+#NOP   FIRST: body adjustment / chain healing (strategy body_adj). Heals go ahead of everything, they must never wait behind buffs.;
+#NOP   AFTER the upkeep: convert (strategy convert), blur, recall pain / agony / torment, burst (each with its own strategy) and animal affinity swaps (bear cat owl fox bull eagle strategies).;
+#NOP NOT batched: body fuel (the mud side reflex does it, left alone on purpose), greater concussion (stun strategy in combat.tin), the bar clean up and gp_round_maintenance (the guild heartbeat still runs those every beat).;
 #NOP Once per fight powers are flagged when sent (batch_dm, batch_bb, batch_fs, cleared out of combat) so a late game message cannot make them go out twice.;
 #NOP STAMINA GUARD: under scx_bsta percent stamina (default 20, batch sta <n>) only one power goes out in a round, like the old mode.;
 #NOP Commands: batch (status), batch sta <percent>. tp.batch flips the strategy. The cap is scx set cap. Settings are saved with the scx settings.;
@@ -110,6 +113,48 @@
     _cable_batch_do _check_power {Cg} {conductive grasp};
 };
 
+#NOP -- Body adjustment healing, copied from _guild_heartbeat (ba_use, found_chain and the thresholds are kept up to date by it every beat);
+#alias {_cable_batch_heal} {
+    #math batch_chain {$my[hp][percent] <= $hp_heal_threshold_chain_body_adjustment && $my[gp2][percent] >= $hp_heal_threshold_chain_stamina_threshold && $found_chain};
+    #math batch_ba {$my[hp][percent] <= $hp_heal_threshold_body_adjustment};
+    #if {$batch_chain} {
+        checkStrategy {body_adj} {_cable_batch_do _use_power chain $ba_use, $ba_use};
+    } {
+        #if {$batch_ba} {
+            checkStrategy {body_adj} {_cable_batch_do _use_power $ba_use};
+        };
+    };
+};
+
+#NOP -- Convert, blur, recall pain family, burst and animal affinity, copied from _guild_heartbeat. Body fuel is left out on purpose;
+#alias {_cable_batch_guild} {
+    #math batch_psi_missing {$my[gp1][max] - $my[gp1][current]};
+    #if {$my[sp][current] < $my[sp][max]} {#var batch_conv_sp $my[sp][current]} {#var batch_conv_sp $my[sp][max]};
+    #if {$my[sp][percent] > 0.99 && $batch_psi_missing >= $batch_conv_sp * $sp_to_psi_ratio} {
+        checkStrategy {convert} {_cable_batch_do _use_power convert};
+    };
+    #if {$my[implants][Bl][active] && "$my[powers][Bl]" == ""} {
+        checkStrategy {blur} {_cable_batch_do _use_power blur};
+    };
+    #if {$my[gp1][percent] > $my[psicorps][recall_pain_min_gp1] && $mip[round] > 3 && $mob[recall_pain] == 0} {
+        checkStrategy {rpain} {_cable_batch_do _use_power recall pain};
+        checkStrategy {ragony} {_cable_batch_do _use_power recall agony};
+        checkStrategy {rtorment} {_cable_batch_do _use_power recall torment};
+    };
+    #if {$my[implants][Burst][active] && $my[gp1][current] > 1000 && $my[gp2][percent] > .1} {
+        checkStrategy {burst} {_cable_batch_do _use_power burst};
+    };
+    #NOP -- Animal affinity: aa_swap casts through usep and clears aa_used, count that as one action;
+    #foreach {bear;cat;owl;fox;bull;eagle} batch_af {
+        checkStrategy {$batch_af} {
+            #if {"$my[aa]" != "$batch_af" && $aa_used && $batch_sent < $batch_max} {
+                aa_swap $batch_af;
+                #if {!$aa_used} {#math batch_sent {$batch_sent + 1}};
+            };
+        };
+    };
+};
+
 #NOP -- Once per game round, in combat, batch on. Fills batch_used (every non reflex action out this round, read by scx) and batch_round;
 #alias {_cable_batch} {
     #if {$batch_on && $mip[round] > 0 && $mip[round] != $batch_round && !$my[dead]} {
@@ -122,6 +167,7 @@
         #math batch_max {$scx_cap - $batch_base - $batch_prior};
         #if {$scx_pct < $scx_bsta && $batch_max > 1} {#var batch_max 1};
         #if {$batch_max > 0} {
+            _cable_batch_heal;
             _cable_batch_do _check_adapt_body;
             _cable_batch_do _check_power {Ac2} {astral construct 2};
             _cable_batch_do _check_power {Ac3} {astral construct 3};
@@ -130,6 +176,7 @@
             _cable_batch_do _check_power {Ac6} {astral construct 6};
             _cable_batch_start;
             _cable_batch_upkeep;
+            _cable_batch_guild;
         };
         #if {$batch_sent > 0} {#var action_round $mip[round]} {#var action_round $batch_ar};
         #math batch_used {$batch_sent + $batch_prior};
