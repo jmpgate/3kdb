@@ -25,6 +25,11 @@
 #var bpheal 0;
 #var bpsat 0;
 #var selfheal 1;
+#NOP -- Run time bpheal from the saved strategy bpheal (tp.bp). Called once per login from _cable_beat, after the saved strategies are back.;
+#alias {_cable_bp_sync} {
+    _cable_strategy_on {bpheal};
+    #var bpheal $cable_strat_on;
+};
 
 #NOP ----------------------------------------------------------------------;
 #NOP -- psicorps state that the panel and the start of fight powers read;

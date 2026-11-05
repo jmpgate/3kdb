@@ -14,6 +14,11 @@
 #NOP -- Brilliant blast mode while the strategy is on: single = only when one mob is in the room, always = once per room until you move.;
 #var cable_bbmode single;
 #var cable_bb_room 0;
+#NOP -- Strategy on/off lives in strategyActive, which 3kdb writes to vars.tin only on ld, a disconnect and every 10 minutes. A toggle made here is written one second later,;
+#NOP -- so a crash or a killed client right after tp.bb, tp.bp, tp.batch and the other strategy toggles does not lose it. Named delay: several toggles in a row write once.;
+#alias {_cable_export_soon} {
+    #delay {cable_export_soon} {_variable_export} {1};
+};
 #alias {_cable_bb_cycle} {
     _cable_strategy_on {bblast};
     #if {!$cable_strat_on} {
@@ -30,6 +35,7 @@
         };
     };
     _cable_save;
+    _cable_export_soon;
 };
 
 #alias {_cable_save} {
@@ -113,6 +119,7 @@
         strategy %1;
         #showme {<179>%1 <129>ON!};
     };
+    _cable_export_soon;
 };
 
 #NOP -- _cable_tp_flip <KEY> flips one power in the saved list, saves it and syncs. cable_tp_state is left 1 or 0.;
@@ -188,6 +195,7 @@
 #list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};
 #list cable_tp_map add {{{name} {fs} {kind} {strategy} {key} {} {strategy} {fshroud} {desc} {flaming shroud once per fight}}};
 #list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per target, after demoralize. Cycles off, single (one mob in the room), always (once per room)}}};
+#list cable_tp_map add {{{name} {bp} {kind} {strategy} {key} {} {strategy} {bpheal} {desc} {blood plate heal mode: panic and triage heals only after a near-death kick (same as the bp alias), saved across ld}}};
 #list cable_tp_map add {{{name} {batch} {kind} {strategy} {key} {} {strategy} {batch} {desc} {batch mode: due powers go out together in one round up to the action cap (scx set cap), scx sends fewer soul crush. Off is the old one power a round}}};
 #list cable_tp_map add {{{name} {pp} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
 #list cable_tp_map indexate name;
@@ -243,7 +251,7 @@
 
 #NOP -- tp.<name>: the old toggles, driven by the table above.;
 #alias {tp.%1} {
-    #if {"%1" == "bb"} {_cable_bb_cycle} {_cable_tp_generic {%1}};
+    #if {"%1" == "bb"} {_cable_bb_cycle} {#if {"%1" == "bp"} {bp} {_cable_tp_generic {%1}}};
 };
 
 #alias {_cable_tp_generic} {

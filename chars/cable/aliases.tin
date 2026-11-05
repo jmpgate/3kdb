@@ -155,14 +155,24 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #NOP -- Blood plate armour (toggle with bp, state lives in actions.tin);
 #alias pan {triage at 90% do [gba;
 			panic [gba/60%};
-#alias bp {#if {$bpheal} {
-		#var bpheal 0;
-		pan;
-		#var selfheal 1;
-		#show Blood Heal: OFF} {
-		#var bpheal 1;
-		#show Blood Heal: ON}
-		};
+#NOP -- bp is the blood plate heal mode, the strategy bpheal (tp.bp does the same). The strategy is saved with the others, so the mode survives ld and a restart.;
+#NOP -- bpheal is the run time copy that react.tin and cmc.tin read. ON: the game panic and triage heals stay as they are and the near-death kick line turns them on, the max saturation line turns them off (react.tin).;
+#NOP -- OFF: the heals go back on at once with pan (selfheal 1), which also lowers the scx and batch cap by the heal slot (scx set heal).;
+#alias bp {
+    _cable_strategy_on {bpheal};
+    #if {$cable_strat_on} {
+        _cable_strategy_set {bpheal} 0;
+        #var bpheal 0;
+        pan;
+        #var selfheal 1;
+        #show Blood Heal: OFF;
+    } {
+        _cable_strategy_set {bpheal} 1;
+        #var bpheal 1;
+        #show Blood Heal: ON;
+    };
+    _cable_export_soon;
+};
 
 #NOP -- Stat boost run: vig <shop item number> buys 6 of that item, then imprints and quaffs each stat;
 #alias {vig %d} {

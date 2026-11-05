@@ -31,6 +31,11 @@
         #list strategyList add {{{guild} {all} {name} {stun} {active} {0} {description} {Cable: greater concussion at the start of a fight, again every 15 rounds}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {bpheal} cable_bhi;
+    #if {!$cable_bhi} {
+        #list strategyList add {{{guild} {all} {name} {bpheal} {active} {0} {description} {Cable: blood plate heal mode, the game panic and triage heals go on only after a near-death kick (tp.bp or bp)}}};
+        #list strategyList indexate name;
+    };
     #list strategyList find {runes} cable_rni;
     #if {!$cable_rni} {
         #list strategyList add {{{guild} {all} {name} {runes} {active} {0} {description} {Cable: touch the rolm runes listed for this area (bot_runes) when they are ready}}};
@@ -244,6 +249,8 @@
             $cable_cg_on;
         };
         _cable_cg_groups;
+        #NOP -- blood plate heal mode comes back from its strategy, saved with the other strategies;
+        _cable_bp_sync;
     };
     #NOP -- Forget the room blast was fired in once you have moved.;
     #if {$cable_bb_room != 0} {
