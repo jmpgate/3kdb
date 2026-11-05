@@ -87,11 +87,16 @@
     #class scx_state close;
     #class scx_state write chars/cable/private/scx.tin;
 };
+#NOP -- The file does not exist until the first save, and #read of a missing file is an error, so test for it first. A first run writes it with the defaults.;
 #alias {_scx_load} {
-    #read chars/cable/private/scx.tin;
-    #foreach {$scx_names} {scx_n_} {#if {&{xscx_$scx_n_} && "${xscx_$scx_n_}" != ""} {#var scx_$scx_n_ {${xscx_$scx_n_}}}};
+    #script {scx_file} {test -f chars/cable/private/scx.tin && echo 1 || echo 0};
+    #if {"$scx_file[1]" == "1"} {
+        #read chars/cable/private/scx.tin;
+        #foreach {$scx_names} {scx_n_} {#if {&{xscx_$scx_n_} && "${xscx_$scx_n_}" != ""} {#var scx_$scx_n_ {${xscx_$scx_n_}}}};
+    };
 };
 _scx_load;
+_scx_save;
 
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
