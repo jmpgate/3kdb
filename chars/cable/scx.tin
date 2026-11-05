@@ -2,7 +2,7 @@
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
 #NOP Settings are saved to chars/cable/private/scx.tin on every change. On/off is the strategy scx (tp.scx), saved with the other strategies.;
-#NOP Commands: scx on|off|status|mode <cycle|steady>|set <name> <value>, or tp.scx, or strategy scx. All three flip the same strategy, so the state survives ld like any strategy.;
+#NOP Commands: scx help|on|off|status|mode <cycle|steady>|set <name> <value>, or tp.scx, or strategy scx. All three flip the same strategy, so the state survives ld like any strategy.;
 #NOP CYCLE mode (default): top up to scx_cap actions (5, the same cap batch.tin uses) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
 #NOP Every action counts: soul crush, body fuel, convert, demoralize, adapt body. The game charges 15 stamina per action up to 6 a round, then it climbs steeply (7 about 180, 8 about 255).;
 #NOP HELD SLOTS: the guild heartbeat runs after scx in the beat and, with batch OFF, casts at most one power a round, so scx_rsv (1) action is held back for it.;
@@ -34,7 +34,7 @@
 #NOP scx_max caps the total (default 4). Marshal and magician are not counted.;
 #NOP Those flags are only set while dmgtracker is loaded (common/config.tin reads it on the first numbers damage line).;
 #NOP Names for scx set. Cycle mode: u d b cap rsv rx life lead pref. Psi guard: pcost pres pmin. Steady mode: sta t1 t2 m2 m3 max wbgh wdm wass wtac. batch sta (batch.tin) is saved with them.;
-#NOP The extra commands cost stamina (about 15 for the 2nd action, 30 for the 3rd, the first is free). Bare scx lists all of these with their values.
+#NOP The extra commands cost stamina (about 15 for the 2nd action, 30 for the 3rd, the first is free). Bare scx lists all of these with their values, scx help explains each name.
 #NOP Hook: _scx_beat from _cable_beat in combat.tin, one flag check when off. scx itself never sets action_round and has no events. batch.tin runs just before it in the same beat.;
 #NOP To remove: delete this file, its #read line in config.tin and the scx lines in _cable_beat (_scx_mode and the two _scx_beat lines). batch.tin keeps working without scx on, but it reads scx_cap, scx_rx and scx_bsta and _scx_pct from here, so it needs this file loaded.;
 #NOP ======================================================================;
@@ -442,6 +442,21 @@ _scx_save;
                 #default {#showme {<118>usage: scx mode <cycle|steady>}};
             };
         };
+        #case {"help"} {
+            #showme {<179>scx help<088>: scx set <name> <whole number> changes one setting, for example scx set cap 5. Saved at once, bare scx shows the current values.};
+            #showme {<178>  cycle mode (default):};
+            #showme {<178>    cap   actions per round in total, the reflex slot counted (scx set cap 5). batch shares it.};
+            #showme {<178>    u     stamina % above which extras go out when no boost is lit (70)};
+            #showme {<178>    d     the same while DM is lit (55)        b   the same while BGH is lit (40)};
+            #showme {<178>    pref  points taken off those thresholds in a round that already has another command or a due power (10, 0 = off)};
+            #showme {<178>    heal  cap slots kept free while the game panic and triage heals are armed (1, 0 = off)};
+            #showme {<178>    rsv   slots held for the guild heartbeat power when batch is off (1)};
+            #showme {<178>    rx    above this stamina % the reflex takes a second slot (88)};
+            #showme {<178>    life  rounds a DM or BGH flag counts as lit (6)     lead  rounds trimmed off the end of that window (1)};
+            #showme {<178>  psi guard: pcost psi per [sc (320), pres psi upkeep per round (130), pmin smallest burst worth sending (2). scx psi on|off};
+            #showme {<178>  steady mode (scx mode steady): sta t1 t2 stamina tiers, m2 m3 points needed (tenths), max total, wbgh wdm wass wtac weights (tenths)};
+            #showme {<178>  other: scx on|off (same as tp.scx), scx mode <cycle|steady>, scx ap <on|off|reset> pump guard, batch sta <percent>, scxab start|stop|status};
+        };
         #case {"set"} {
             #regexp {%3} {^{\d+}$} {
                 #switch {"%2"} {
@@ -468,10 +483,10 @@ _scx_save;
                     #case {"wdm"} {#var scx_w_dm %3; scx};
                     #case {"wass"} {#var scx_w_ass %3; scx};
                     #case {"wtac"} {#var scx_w_tac %3; scx};
-                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life lead pref heal pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady)}};
+                    #default {#showme {<118>scx set: name is one of u d b cap rsv rx life lead pref heal pcost pres pmin (cycle) or sta t1 t2 m2 m3 max wbgh wdm wass wtac (steady). Example: scx set cap 5. scx help explains each.}};
                 };
             } {
-                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|lead|pref|heal|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point)};
+                #showme {<118>usage: scx set <u|d|b|cap|rsv|rx|life|lead|pref|heal|pcost|pres|pmin|sta|t1|t2|m2|m3|max|wbgh|wdm|wass|wtac> <whole number> (weights and m2/m3 are tenths of a point). Example: scx set cap 5. scx help explains each name.};
             };
         };
         #default {
@@ -491,7 +506,7 @@ _scx_save;
             #showme {<178>pump guard $scx_ap: $scx_ap_txt};
             #if {&{my[gp1][max]}} {#showme {<178>psi guard $scx_pon: psi $my[gp1][current]/$my[gp1][max], each [sc $scx_pcost, round upkeep $scx_pres, skip a cut burst under $scx_pmin. Pays for $scx_pk [sc now.}} {#showme {<178>psi guard $scx_pon: psi not known yet}};
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
-            #showme {<179>scx set <name> <value>, current values:};
+            #showme {<179>scx set <name> <value> (example: scx set cap 5, scx help explains each name), current values:};
             #showme {<178>  cycle mode: u $scx_u (threshold nothing lit)  d $scx_d (DM lit)  b $scx_b (BGH lit)  cap $scx_cap (actions per round)  rsv $scx_rsv (held for guild power)  rx $scx_rx (reflex second slot above)  life $scx_life (flag rounds)  lead $scx_lead (stop early)  pref $scx_pref (threshold drop when another command goes out, 0 = off)  heal $scx_heal (cap slots kept free while the game heal reflexes are armed, 0 = off)};
             #showme {<178>  psi guard:  pcost $scx_pcost (psi per [sc)  pres $scx_pres (round upkeep)  pmin $scx_pmin (smallest burst)};
             #showme {<178>  steady mode: sta $scx_sta  t1 $scx_t1  t2 $scx_t2  m2 $scx_m2  m3 $scx_m3  max $scx_max  wbgh $scx_w_bgh  wdm $scx_w_dm  wass $scx_w_ass  wtac $scx_w_tac};
