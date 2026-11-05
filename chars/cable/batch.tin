@@ -6,8 +6,8 @@
 #NOP anything already sent this beat (queued opener command, rune, stun, rose, mayor stun) and the batched powers. The soul crush extras of scx get what is left.;
 #NOP So with cap 5: reflex 1 + batch 3 + scx 1, or reflex 1 + batch 4 and scx sends none. Batch does not need scx on, scx does not need batch on.;
 #NOP OFF (tp.batch off, the old mode): the guild heartbeat casts one power per round as before, nothing here runs, scx holds scx_rsv slots for it.;
-#NOP ORDER (same priority as the old mode): adapt body, astral constructs, then the once per fight powers demoralize, brilliant blast, flaming shroud (each with its own strategy,;
-#NOP tp.dm tp.bb tp.fs, so adapt body + dm + bb go out together in round 1), then the upkeep list of the guild heartbeat (defense, health, offense, targeted).;
+#NOP ORDER: heals, adapt body, the once per fight powers demoralize, brilliant blast, flaming shroud (each with its own strategy, tp.dm tp.bb tp.fs, so adapt body + dm + bb go out together in round 1),;
+#NOP then the astral constructs, then the upkeep list of the guild heartbeat (defense, health, offense, targeted). The old mode casts the constructs before dm, here dm and bb come first because the cap can cut the end of the list.;
 #NOP Each power keeps its own checks (maintained list, time left under 10 rounds, psi and stamina cost) because the guild _check_power does them.;
 #NOP ALSO BATCHED (the rest of the guild heartbeat, same conditions and strategies, because a round where batch sent something is a round the guild heartbeat sits out):;
 #NOP   FIRST: body adjustment / chain healing (strategy body_adj). Heals go ahead of everything, they must never wait behind buffs.;
@@ -169,12 +169,12 @@
         #if {$batch_max > 0} {
             _cable_batch_heal;
             _cable_batch_do _check_adapt_body;
+            _cable_batch_start;
             _cable_batch_do _check_power {Ac2} {astral construct 2};
             _cable_batch_do _check_power {Ac3} {astral construct 3};
             _cable_batch_do _check_power {Ac4} {astral construct 4};
             _cable_batch_do _check_power {Ac5} {astral construct 5};
             _cable_batch_do _check_power {Ac6} {astral construct 6};
-            _cable_batch_start;
             _cable_batch_upkeep;
             _cable_batch_guild;
         };
