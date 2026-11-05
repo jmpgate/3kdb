@@ -1,6 +1,7 @@
 #NOP ======================================================================;
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
+#NOP Settings are saved to chars/cable/private/scx.tin on every change (not scx_on).
 #NOP Commands: scx on|off|status|mode <cycle|steady>|set <name> <value>. OFF after every login.;
 #NOP CYCLE mode (default): top up to scx_cap actions (6) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
 #NOP Every action counts: soul crush, body fuel, convert, demoralize, adapt body. The game charges 15 stamina per action up to 6 a round, then it climbs steeply (7 about 180, 8 about 255).;
@@ -61,6 +62,23 @@
 #if {&{scxab_cap} == 0} {#var scxab_cap 5};
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
+
+#NOP -- Saved settings (scx set, mode, ap, psi) live in chars/cable/private/scx.tin (gitignored), written on every change so they survive ld, a crash or a restart. scx_on is not saved, scx is OFF after every login.;
+#NOP -- Read here after the defaults, so a saved value wins and a name that was never saved keeps its default.;
+#var scx_names {u;d;b;cap;rsv;rx;life;lead;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
+#alias {_scx_save} {
+    #system {mkdir -p chars/cable/private};
+    #class scx_state kill;
+    #class scx_state open;
+    #foreach {$scx_names} {scx_n_} {#var xscx_$scx_n_ {${scx_$scx_n_}}};
+    #class scx_state close;
+    #class scx_state write chars/cable/private/scx.tin;
+};
+#alias {_scx_load} {
+    #read chars/cable/private/scx.tin;
+    #foreach {$scx_names} {scx_n_} {#if {&{xscx_$scx_n_} && "${xscx_$scx_n_}" != ""} {#var scx_$scx_n_ {${xscx_$scx_n_}}}};
+};
+_scx_load;
 
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
@@ -296,16 +314,16 @@
         #case {"off"} {#var scx_on 0; #showme {<178>scx: off}};
         #case {"ap"} {
             #switch {"%2"} {
-                #case {"on"} {#var scx_ap 1; #showme {<178>scx pump guard: on (no extras when the adrenaline pump is off the bar or empty)}};
-                #case {"off"} {#var scx_ap 0; #showme {<178>scx pump guard: off}};
+                #case {"on"} {#var scx_ap 1; _scx_save; #showme {<178>scx pump guard: on (no extras when the adrenaline pump is off the bar or empty)}};
+                #case {"off"} {#var scx_ap 0; _scx_save; #showme {<178>scx pump guard: off}};
                 #case {"reset"} {#var scx_ap_empty 0; #var scx_ap_down 0; #showme {<178>scx pump guard: empty flag cleared}};
                 #default {#showme {<118>usage: scx ap <on|off|reset>}};
             };
         };
         #case {"psi"} {
             #switch {"%2"} {
-                #case {"on"} {#var scx_pon 1; #showme {<178>scx psi guard: on}};
-                #case {"off"} {#var scx_pon 0; #showme {<178>scx psi guard: off}};
+                #case {"on"} {#var scx_pon 1; _scx_save; #showme {<178>scx psi guard: on}};
+                #case {"off"} {#var scx_pon 0; _scx_save; #showme {<178>scx psi guard: off}};
                 #default {#showme {<118>usage: scx psi <on|off>}};
             };
         };
@@ -347,6 +365,7 @@
             };
         };
         #default {
+            _scx_save;
             _scx_pct;
             _scx_count;
             #if {$scx_on} {#var scx_txt on} {#var scx_txt off};
