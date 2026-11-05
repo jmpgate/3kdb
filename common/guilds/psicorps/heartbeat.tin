@@ -399,12 +399,21 @@
 	#var maintenance_check $powers_string;
 	#replace maintenance_check { } {;};
 	#list maintenance_check create $maintenance_check;
-	#foreach $maintenance_check power {
-		#list psi_powers indexate key;
-		#list psi_powers find {$power} {power_index};
+	#NOP -- foreach over the list items ([%*]), not the list itself, which hands out the index numbers too.;
+	#NOP -- The adapt body entry carries a colour and the damage letter (ab<dfc>(e)<088>), so only the key in front of the < is looked up.;
+	#NOP -- A power row without psi_maint or stam_maint counts as 0, an empty value made the whole running sum 0.;
+	#list psi_powers indexate key;
+	#foreach {$maintenance_check[%*]} power {
+		#var power_key $power;
+		#regexp {$power} {^{[^<]+}} {#var power_key &1};
+		#list psi_powers find {$power_key} {power_index};
 		#if {$power_index} {
-			#math pe_per_round {$pe_per_round + $psi_powers[$power_index][psi_maint]};
-			#math stam_per_round {$stam_per_round + $psi_powers[$power_index][stam_maint]};
+			#var power_pm $psi_powers[$power_index][psi_maint];
+			#var power_sm $psi_powers[$power_index][stam_maint];
+			#if {"$power_pm" == ""} {#var power_pm 0};
+			#if {"$power_sm" == ""} {#var power_sm 0};
+			#math pe_per_round {$pe_per_round + $power_pm};
+			#math stam_per_round {$stam_per_round + $power_sm};
 		};
 	};
 	#math pe_burn_rate {$pe_regen - $pe_per_round};
