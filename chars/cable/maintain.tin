@@ -840,14 +840,17 @@
 #NOP -- the bar does not show pf (at most once every 10 seconds). pp_from is int, cha or wis (default wis), pp_to is str, con or dex (default con).;
 #NOP -- pp shows both, pp int str changes them (and recasts if it is up). The values are saved with the maintained list.;
 #var cable_pp_wait 0;
+#NOP -- Psychofeedback never shows on the game bar, even while it runs (checked in old logs), so the bar test always said down and the beat recast it every 10 seconds.;
+#NOP -- cable_pp_up is kept from the game's own lines in react.tin instead (the old tinix did the same): You psycho. and Already psycho. set it, expiry (You feel less sacrificy.) and You deactivate your psychofeedback. clear it.;
+#NOP -- Unknown after login (0), so the first cast answers Already psycho. or You psycho. and the flag is right from then on. A cast that gets no answer is retried after 10 seconds.;
+#var cable_pp_up 0;
 #alias {_cable_pp_show} {
     #showme {<179>pp<088> psychofeedback $pp_from for $pp_to  (takes from $pp_from, gives to $pp_to. From: int cha wis. To: str con dex. Change: pp <from> <to>)};
     #if {"$cable_maintain[pf]" == "1"} {#showme {<179>pp<088> is <129>ON<088> (kept up by the beat)}} {#showme {<179>pp<088> is <138>off<088> (tp.pp turns it on)}};
 };
 #alias {_cable_pp_beat} {
     #if {"$cable_maintain[pf]" == "1" && !$cable_pp_wait} {
-        _cable_up {pf};
-        #if {!$cable_up && $action_round < $mip[round]} {
+        #if {!$cable_pp_up && $action_round < $mip[round]} {
             #var cable_pp_wait 1;
             #delay {cable_pp_wait} {#var cable_pp_wait 0} {10};
             #send {psychofeedback $pp_from for $pp_to};
@@ -862,8 +865,7 @@
             #var pp_from {%1};
             #var pp_to {%2};
             _cable_save;
-            _cable_up {pf};
-            #if {$cable_up} {
+            #if {$cable_pp_up} {
                 #send {psychofeedback off};
                 #delay {cable_pp_swap} {#send {psychofeedback $pp_from for $pp_to}} {2.5};
             };

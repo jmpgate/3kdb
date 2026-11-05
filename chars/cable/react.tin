@@ -265,4 +265,10 @@
 } {4};
 #action {You need a target for this ability.} {#unticker {dostun};#var cable_stunloop 0} {4};
 
+#NOP -- Psychofeedback state for the pp beat (maintain.tin, cable_pp_up). It is not on the game bar, so it is read from the game lines.;
+#action {^You psycho.$} {#var cable_pp_up 1} {4};
+#action {^Already psycho.$} {#var cable_pp_up 1} {4};
+#action {^You feel less sacrificy.$} {#var cable_pp_up 0} {4};
+#action {^You deactivate your psychofeedback.$} {#var cable_pp_up 0} {4};
+
 #class {cable_react} {close}
