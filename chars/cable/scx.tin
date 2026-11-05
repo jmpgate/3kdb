@@ -362,6 +362,11 @@
             #showme {<178>pump guard $scx_ap: $scx_ap_txt};
             #if {&{my[gp1][max]}} {#showme {<178>psi guard $scx_pon: psi $my[gp1][current]/$my[gp1][max], each [sc $scx_pcost, round upkeep $scx_pres, skip a cut burst under $scx_pmin. Pays for $scx_pk [sc now.}} {#showme {<178>psi guard $scx_pon: psi not known yet}};
             #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
+            #showme {<179>scx set <name> <value>, current values:};
+            #showme {<178>  cycle mode: u $scx_u (threshold nothing lit)  d $scx_d (DM lit)  b $scx_b (BGH lit)  cap $scx_cap (actions per round)  rsv $scx_rsv (held for guild power)  rx $scx_rx (reflex second slot above)  life $scx_life (flag rounds)  lead $scx_lead (stop early)};
+            #showme {<178>  psi guard:  pcost $scx_pcost (psi per [sc)  pres $scx_pres (round upkeep)  pmin $scx_pmin (smallest burst)};
+            #showme {<178>  steady mode: sta $scx_sta  t1 $scx_t1  t2 $scx_t2  m2 $scx_m2  m3 $scx_m3  max $scx_max  wbgh $scx_w_bgh  wdm $scx_w_dm  wass $scx_w_ass  wtac $scx_w_tac};
+            #showme {<178>other: scx on|off, scx mode <cycle|steady>, scx ap <on|off|reset>, scx psi <on|off>, scxab start|stop (A/B test)};
         };
     };
 };
