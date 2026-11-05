@@ -5,6 +5,9 @@
 #var iprime_round 1;
 #var subjugate_toggle 1;
 #var botTickler 1;
+#NOP -- rolm_owl_late 1: touch the owl rune when the target is down to rolm_owl_hp percent, not in rounds 3 to 5 (default 0 = old behavior);
+#var rolm_owl_late 0;
+#var rolm_owl_hp 5;
 
 
 #alias formatStrategy {
@@ -170,7 +173,7 @@
                     #if $lucanus_amulet {push symbol};
                 };
 
-                #if {$rolm[owl]} {
+                #if {$rolm[owl] && !$rolm_owl_late} {
                     checkStrategy {rolm} {touch owl rune};
                     checkStrategy {rolm1} {
                         unwield;
@@ -195,6 +198,17 @@
             } {
                 #class {eq_bloodplate} {size} {eq_bloodplate_loaded};
                 #if $eq_bloodplate_loaded {#class eq_bloodplate kill;#var eq_bloodplate_loaded 0} {#NOP};
+            };
+
+            #NOP -- Owl rune late: the target is almost dead, so the owl bonus is up for the kill. rolm1 wields the rod first, like at the start of a fight;
+            #if {$rolm_owl_late && $rolm[owl] && $incombat && $mip[round] > 0 && $enemy[hp] > 0 && $enemy[hp] <= $rolm_owl_hp} {
+                checkStrategy {rolm} {touch owl rune};
+                checkStrategy {rolm1} {
+                    unwield;
+                    wield rod of lordly might;
+                    touch owl rune;
+                    #delay 610 {unwield;wield $rolm[offhand]};
+                };
             };
 
             #NOP -- Actions to perform at any time in the fight;

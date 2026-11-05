@@ -199,6 +199,7 @@
 #list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per target, after demoralize. Cycles off, single (one mob in the room), always (once per room)}}};
 #list cable_tp_map add {{{name} {bp} {kind} {strategy} {key} {} {strategy} {bpheal} {desc} {blood plate heal mode: panic and triage heals only after a near-death kick (same as the bp alias), saved across ld}}};
 #list cable_tp_map add {{{name} {batch} {kind} {strategy} {key} {} {strategy} {batch} {desc} {batch mode: due powers go out together in one round up to the action cap (scx set cap), scx sends fewer soul crush. Off is the old one power a round}}};
+#list cable_tp_map add {{{name} {pump} {kind} {strategy} {key} {} {strategy} {pumpfill} {desc} {adrenaline pump refill: after the next bot kill once the pump is empty, fold reality to the guild, refill at the clinic, fold back. Turns itself off if fold fails here}}};
 #list cable_tp_map add {{{name} {scx} {kind} {strategy} {key} {} {strategy} {scx} {desc} {scx: extra soul crush up to the action cap (same as scx on|off, settings with the scx command), saved across ld}}};
 #list cable_tp_map add {{{name} {pp} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
 #list cable_tp_map indexate name;

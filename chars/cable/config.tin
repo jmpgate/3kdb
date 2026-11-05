@@ -34,6 +34,8 @@
 #NOP -- CMC-660 counting, rotation and heal harvest (cmc, cmcscan, cmcgo, cmcoff, cmcsafe);
 #read chars/cable/cmc.tin;
 #NOP -- Extra manual soul crush by stamina and profession boosts (scx on|off|status|set, tp.scx, strategy scx), saved with the strategies;
+#NOP -- Owl rune when the target is under rolm_owl_hp percent (5), not in rounds 3 to 5 (common/strategy.tin);
+#var rolm_owl_late 1;
 #read chars/cable/scx.tin;
 #NOP -- Power batching (batch|tp.batch): due powers in one round up to the scx cap, off by default;
 #read chars/cable/batch.tin;

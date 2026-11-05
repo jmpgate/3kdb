@@ -250,6 +250,8 @@
                 };
             };
         };
+        #NOP -- psicorps: refill the adrenaline pump now, before the bot walks to the next mob (common/guilds/psicorps/actions.tin);
+        #if {"$guild" == "psicorps"} {psi_after_kill};
         
         #var bot[foundmob] 0;
         #var bot[aggro-mob] 0;

@@ -18,6 +18,7 @@
 #list strategyList add {{{guild} {psicorps} {name} {burst} {active} {0} {description} {Psicorps: Burst}}};
 #list strategyList add {{{guild} {psicorps} {name} {sever} {active} {0} {description} {Psicorps: Sever the Tie}}};
 #list strategyList add {{{guild} {psicorps} {name} {fshroud} {active} {0} {description} {Psicorps: Flaming Shroud}}};
+#list strategyList add {{{guild} {psicorps} {name} {pumpfill} {active} {0} {description} {Psicorps: refill the adrenaline pump at the guild after the next bot kill once it runs empty (needs a room where fold reality works)}}};
 #list strategyList indexate name;
 
 #NOP -- Actions to perform at any time in the fight;
