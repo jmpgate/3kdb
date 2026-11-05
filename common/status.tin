@@ -54,6 +54,9 @@
         #var mob[recall_agony] 0;
         #var mob[recall_torment] 0;
         #var mob[flaming_shroud] 0;
+        #var mob[brilliant_blast] 0;
+        #NOP -- cable batch.tin keeps once per fight flags of its own, back to start of fight (back to back fights never pass through an out of combat beat);
+        #if {&{batch_on}} {_cable_batch_reset};
     };
 
     #if {"$guild" == "necromancer"} {

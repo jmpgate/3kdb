@@ -170,6 +170,8 @@
 
 #NOP -- Once per game round, in combat, batch on. Fills batch_used (every non reflex action out this round, read by scx) and batch_round;
 #alias {_cable_batch} {
+    #NOP -- The round counter went down: a new fight started without an out of combat beat in between, so the per fight flags start over;
+    #if {$mip[round] > 0 && $mip[round] < $batch_round} {_cable_batch_reset};
     #if {$batch_on && $mip[round] > 0 && $mip[round] != $batch_round && !$my[dead]} {
         #var batch_round $mip[round];
         #var batch_sent 0;
