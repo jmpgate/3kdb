@@ -391,6 +391,50 @@
 	};
 };
 
+#if {&{gp_rt_lpe} == 0} {#var gp_rt_lpe 0; #var gp_rt_lst 0; #var gp_rt_ape 0; #var gp_rt_ast 0; #var gp_rt_round 0; #var gp_rt_have 0};
+#NOP -- Measured PE (gp1) and Stam (gp2) change per round, for the hp bar report (gp_round_maintenance).;
+#NOP -- In combat one sample per game round (mip[round] changing, divided by the rounds skipped), out of combat one per call (about a round).;
+#NOP -- gp_rt_lpe and gp_rt_lst are the last sample, gp_rt_ape and gp_rt_ast the average of the last 5. Spending 200 stamina in a round reads -200 plus the regen of that round.;
+#NOP -- The window restarts when combat starts or ends, so a fight does not mix with the rest before it. Nothing is sampled until both bars are known.;
+#alias {gp_round_rate} {
+	#if {&{my[gp1][current]} && &{my[gp2][current]}} {gp_round_rate_do};
+};
+#alias {gp_round_rate_do} {
+	#if {$mip[round] > 0} {#var gp_rt_mode c} {#var gp_rt_mode o};
+	#if {"$gp_rt_mode" != "$gp_rt_mode_prev" || $mip[round] < $gp_rt_round} {
+		#var gp_rt_mode_prev $gp_rt_mode;
+		#list gp_rt_pe clear;
+		#list gp_rt_st clear;
+		#var gp_rt_have 0;
+	};
+	#var gp_rt_n 1;
+	#if {"$gp_rt_mode" == "c" && $gp_rt_have} {#math gp_rt_n {$mip[round] - $gp_rt_round}};
+	#if {$gp_rt_have && $gp_rt_n > 0} {
+		#math gp_rt_lpe {($my[gp1][current] - $gp_rt_ppe) / $gp_rt_n};
+		#math gp_rt_lst {($my[gp2][current] - $gp_rt_pst) / $gp_rt_n};
+		#list gp_rt_pe add {$gp_rt_lpe};
+		#list gp_rt_st add {$gp_rt_lst};
+		#if {&gp_rt_pe[] > 5} {#list gp_rt_pe delete 1; #list gp_rt_st delete 1};
+		#var gp_rt_sum_pe 0;
+		#var gp_rt_sum_st 0;
+		#foreach {$gp_rt_pe[%*]} gp_rt_v {#math gp_rt_sum_pe {$gp_rt_sum_pe + $gp_rt_v}};
+		#foreach {$gp_rt_st[%*]} gp_rt_v {#math gp_rt_sum_st {$gp_rt_sum_st + $gp_rt_v}};
+		#math gp_rt_ape {$gp_rt_sum_pe / &gp_rt_pe[]};
+		#math gp_rt_ast {$gp_rt_sum_st / &gp_rt_st[]};
+	};
+	#if {!$gp_rt_have || $gp_rt_n > 0} {
+		#var gp_rt_ppe $my[gp1][current];
+		#var gp_rt_pst $my[gp2][current];
+		#var gp_rt_round $mip[round];
+		#var gp_rt_have 1;
+	};
+};
+
+#NOP -- gp_rate_fmt <number> into gp_rt_fmt: a plus sign in front of zero and positive numbers, negative ones already carry the minus.;
+#alias {gp_rate_fmt} {
+	#if {%1 < 0} {#var gp_rt_fmt %1} {#var gp_rt_fmt +%1};
+};
+
 #alias {gp_round_maintenance} {
 	#NOP -- Regen rates are set in the chars/your-name.tin file;
 
@@ -416,19 +460,18 @@
 			#math stam_per_round {$stam_per_round + $power_sm};
 		};
 	};
-	#math pe_burn_rate {$pe_regen - $pe_per_round};
-	#math stam_burn_rate {$stam_regen - $stam_per_round};
-	#if {$pe_burn_rate < 0} {
-		#var pe_burn_string <dcc>=== PE $pe_burn_rate ($pe_per_round/rnd) =<088>;
-	} {
-		#var pe_burn_string <dfb>=== PE +$pe_burn_rate ($pe_per_round/rnd) =<088>;
-	};
-
-	#if {$stam_burn_rate < 0} {
-		#var stam_burn_string <dcc>= Stam $stam_burn_rate ($stam_per_round/rnd) === <088>;
-	} {
-		#var stam_burn_string <dfb>= Stam +$stam_burn_rate ($stam_per_round/rnd) === <088>;
-	};
+	#NOP -- The number shown is what the bars really did, measured by gp_round_rate. No regen constants are needed. The upkeep sum above is shown as maint.;
+	gp_round_rate;
+	gp_rate_fmt {$gp_rt_ape};
+	#var gp_rt_apef $gp_rt_fmt;
+	gp_rate_fmt {$gp_rt_lpe};
+	#if {$gp_rt_lpe < 0} {#var gp_rt_col <dcc>} {#var gp_rt_col <dfb>};
+	#var pe_burn_string $gp_rt_col=== PE $gp_rt_fmt (avg $gp_rt_apef, maint $pe_per_round) =<088>;
+	gp_rate_fmt {$gp_rt_lst};
+	#if {$gp_rt_lst < 0} {#var gp_rt_col <dcc>} {#var gp_rt_col <dfb>};
+	#var gp_rt_stl $gp_rt_fmt;
+	gp_rate_fmt {$gp_rt_ast};
+	#var stam_burn_string $gp_rt_col= Stam $gp_rt_stl (avg $gp_rt_fmt, maint $stam_per_round) === <088>;
 	#var gp_round_maintenance_string ${pe_burn_string}${stam_burn_string};
 };
 
