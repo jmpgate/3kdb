@@ -15,7 +15,7 @@
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus the held slots (scx_rsv, or the batched count, see HELD SLOTS). Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
 #NOP OPENING ROUND (scx set open, default 6, batch only): the first round batch runs in a fight uses the cap scx_open instead of scx_cap, so the adapt body, constructs, demoralize, blast and the buff upkeep go out together.;
-#NOP Extra actions cost stamina (7 about 180, 8 about 255), it is paid once per fight. Used only above the scx_d stamina percent. Later rounds use scx_cap again, and a leftover power goes in the next round.;
+#NOP Extra actions cost stamina (7 about 180, 8 about 255), it is paid once per fight. Not gated by stamina except the batch sta guard. Later rounds use scx_cap again, and a leftover power goes in the next round.;
 #NOP HEAL SLOT (scx set heal, default 1): the game side panic and triage reflexes (the pan alias) cast a heal on their own, outside this script, and that is one more action in the round.;
 #NOP While they are armed the cap used by scx and by batch is lowered by scx_heal (5 becomes 4), so a round that also gets a heal does not pass the real cap. The script knows they are armed from selfheal (react.tin):;
 #NOP 1 while pan is in force (boot, before the blood plate takes over), 0 when the blood plate mode (bp, bpheal 1) has them off, and back to 1 for the kick that turns them on. scx set heal 0 turns the reduction off.;
