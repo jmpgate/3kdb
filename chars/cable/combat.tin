@@ -261,10 +261,12 @@
             };
         };
         #NOP -- The once per fight powers go first in the opening rounds;
-        _cable_first_powers;
+        _cable_batch_mode;
+        #NOP -- batch on (batch.tin) sends adapt body, constructs, dm, bb and the upkeep together later in the beat, so the one per round versions are skipped;
+        #if {!$batch_on} {_cable_first_powers};
         _cable_mayor;
         _cable_stun;
-        _cable_start_powers;
+        #if {!$batch_on} {_cable_start_powers};
         _cable_rose;
         _cable_runes;
         #NOP -- One command a round. Setting action_round stops the heartbeat casting a power in the same round.;
@@ -274,6 +276,8 @@
             $cable_cmd_cur;
             #var action_round $mip[round];
         };
+        #NOP -- batch (batch.tin): the due powers together, up to the action cap. Runs before scx so scx can take them off its extras;
+        _cable_batch;
         #NOP -- scx (scx.tin): extra manual soul crush by stamina and profession boosts, own last-round tracking;
         #if {$scx_on} {_scx_beat};
     } {
@@ -285,6 +289,7 @@
         #var cable_stun_retry 0;
         #var cable_stun_giveup 0;
         #var cable_mayor_done 0;
+        _cable_batch_reset;
         #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
     };

@@ -35,6 +35,8 @@
 #read chars/cable/cmc.tin;
 #NOP -- Extra manual soul crush by stamina and profession boosts (scx on|off|status|set), off by default;
 #read chars/cable/scx.tin;
+#NOP -- Power batching (batch|tp.batch): due powers in one round up to the scx cap, off by default;
+#read chars/cable/batch.tin;
 
 #NOP -- Time regression attempt logger to chars/cable/private/trlog.log (trlog on|off|status|summary), on by default;
 #read chars/cable/trlog.tin;

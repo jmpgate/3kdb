@@ -1,0 +1,163 @@
+#NOP ======================================================================;
+#NOP batch: send the due powers together in one round instead of one power a round, private to cable. Strategy "batch", toggle tp.batch.;
+#NOP WHY: a round with only the single mud side reflex [sc is a rest round (stamina comes back). Every extra action in a round costs stamina, so the cheap plan is few busy rounds.;
+#NOP that carry as many actions as allowed, and the rest are rest rounds. Staggering powers one per round makes every round busy, so batch sends them together.;
+#NOP CAP: one budget for the whole round, the same scx_cap that scx uses (scx set cap, default 5). It counts the reflex slot (1, or 2 above scx_rx percent stamina),;
+#NOP anything already sent this beat (queued opener command, rune, stun, rose, mayor stun) and the batched powers. The soul crush extras of scx get what is left.;
+#NOP So with cap 5: reflex 1 + batch 3 + scx 1, or reflex 1 + batch 4 and scx sends none. Batch does not need scx on, scx does not need batch on.;
+#NOP OFF (tp.batch off, the old mode): the guild heartbeat casts one power per round as before, nothing here runs, scx holds scx_rsv slots for it.;
+#NOP ORDER (same priority as the old mode): adapt body, astral constructs, then the once per fight powers demoralize, brilliant blast, flaming shroud (each with its own strategy,;
+#NOP tp.dm tp.bb tp.fs, so adapt body + dm + bb go out together in round 1), then the upkeep list of the guild heartbeat (defense, health, offense, targeted).;
+#NOP Each power keeps its own checks (maintained list, time left under 10 rounds, psi and stamina cost) because the guild _check_power does them.;
+#NOP NOT batched, left to the guild heartbeat in rounds where batch sent nothing: convert, body fuel, body adjustment healing, animal affinity swaps, greater concussion (stun strategy).;
+#NOP Once per fight powers are flagged when sent (batch_dm, batch_bb, batch_fs, cleared out of combat) so a late game message cannot make them go out twice.;
+#NOP STAMINA GUARD: under scx_bsta percent stamina (default 20, batch sta <n>) only one power goes out in a round, like the old mode.;
+#NOP Commands: batch (status), batch sta <percent>. tp.batch flips the strategy. The cap is scx set cap. Settings are saved with the scx settings.;
+#NOP Hook: _cable_batch_mode and _cable_batch from _cable_beat in combat.tin, which also skips the old first powers and start powers while batch is on.;
+#NOP To remove: delete this file, its #read line in config.tin and the batch lines in _cable_beat and scx.tin (_scx_cycle).;
+#NOP ======================================================================;
+
+#if {&{scx_bsta} == 0} {#var scx_bsta 20};
+#if {&{batch_on} == 0} {#var batch_on 0};
+#if {&{batch_round} == 0} {#var batch_round 0};
+#if {&{batch_used} == 0} {#var batch_used 0};
+#if {&{batch_sent} == 0} {#var batch_sent 0};
+#if {&{batch_dm} == 0} {#var batch_dm 0};
+#if {&{batch_bb} == 0} {#var batch_bb 0};
+#if {&{batch_fs} == 0} {#var batch_fs 0};
+
+#class {batch_mod} {kill};
+#class {batch_mod} {open};
+
+#NOP -- Register the strategy once. strategyList comes from common/strategy.tin;
+#if {&strategyList[] > 0} {
+    #list strategyList indexate name;
+    #list strategyList find {batch} batch_si;
+    #if {!$batch_si} {
+        #list strategyList add {{{guild} {psicorps} {name} {batch} {active} {0} {description} {Cable: send due powers together in one round up to the action cap, scx sends fewer soul crush to match}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP -- Is batch on, into batch_on. Called every beat in combat before the old first powers, which batch replaces;
+#alias {_cable_batch_mode} {
+    _cable_strategy_on {batch};
+    #var batch_on $cable_strat_on;
+};
+
+#NOP -- One batched step: run the command as if the round were still free, and count it when a power went out (hbp set by _use_power);
+#alias {_cable_batch_do} {
+    #if {$batch_sent < $batch_max && $mip[round] > 0 && !$my[dead]} {
+        #var hbp 0;
+        #math action_round {$mip[round] - 1};
+        %0;
+        #if {$hbp} {#math batch_sent {$batch_sent + 1}};
+    };
+};
+
+#NOP -- Demoralize, brilliant blast and flaming shroud in the first rounds of a fight. Same conditions as _cable_start_powers in combat.tin, with a batch flag so one round can send several;
+#alias {_cable_batch_start} {
+    #if {$mip[round] <= 6} {
+        _cable_strategy_on {demoralize};
+        #var cable_dm_on $cable_strat_on;
+        _cable_strategy_on {bblast};
+        #var cable_bb_on $cable_strat_on;
+        _cable_bb_ok;
+        _cable_strategy_on {fshroud};
+        #var cable_fs_on $cable_strat_on;
+        #if {$cable_dm_on && "$cable_maintain[dm]" == "1" && !$mob[demoralize] && !$batch_dm} {
+            #var batch_dm 1;
+            _cable_batch_do _cable_fire demoralize;
+        };
+        #if {$cable_bb_on && $cable_bb_ok && !$mob[brilliant_blast] && !$batch_bb && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize] || $batch_dm)} {
+            #var batch_bb 1;
+            _cable_batch_do _cable_fire brilliant blast;
+        };
+        #if {$cable_fs_on && !$mob[flaming_shroud] && !$batch_fs} {
+            #var batch_fs 1;
+            _cable_batch_do _cable_fire flaming shroud;
+        };
+    };
+};
+
+#NOP -- The upkeep list of the guild heartbeat (common/guilds/psicorps/heartbeat.tin), one _check_power each. Keep in step with it;
+#alias {_cable_batch_upkeep} {
+    _cable_batch_do _check_power {GV} {greater valor};
+    _cable_batch_do _check_power {SP} {shield of prudence};
+    _cable_batch_do _check_power {Cp} {combat precognition};
+    _cable_batch_do _check_power {PR} {precognition};
+    _cable_batch_do _check_power {D} {dodge};
+    _cable_batch_do _check_power {Eb} {energy barrier};
+    _cable_batch_do _check_power {Ib} {inertial barrier};
+    _cable_batch_do _check_power {Di} {displacement};
+    _cable_batch_do _check_power {IB} {improved biofeedback};
+    _cable_batch_do _check_power {IV} {improved valor};
+    _cable_batch_do _check_power {Ab} {ablating};
+    _cable_batch_do _check_power {Vg} {$vigor_power};
+    _cable_batch_do _check_power {Gv} {greater verve};
+    #if {!$my[powers][IB][active]} {_cable_batch_do _check_power {Bf} {biofeedback}};
+    _cable_batch_do _check_power {Iv} {improved verve};
+    #if {!$my[powers][Iv][active]} {_cable_batch_do _check_power {Vv} {verve}};
+    #if {!$my[powers][IV][active]} {_cable_batch_do _check_power {Vr} {valor}};
+    _cable_batch_do _check_power {Bo} {bolt};
+    _cable_batch_do _check_power {Tl} {talons};
+    _cable_batch_do _check_power {CP} {combat prescience};
+    _cable_batch_do _check_power {E} {expertise};
+    _cable_batch_do _check_power {Sj} {steel jaw};
+    #if {!$my[powers][Sj][active]} {_cable_batch_do _check_power {Ij} {iron jaw}};
+    _cable_batch_do _check_power {BC} {greater biocurrent};
+    #if {!$my[powers][BC][active]} {_cable_batch_do _check_power {bc} {biocurrent}};
+    _cable_batch_do _check_power {Cg} {conductive grasp};
+};
+
+#NOP -- Once per game round, in combat, batch on. Fills batch_used (every non reflex action out this round, read by scx) and batch_round;
+#alias {_cable_batch} {
+    #if {$batch_on && $mip[round] > 0 && $mip[round] != $batch_round && !$my[dead]} {
+        #var batch_round $mip[round];
+        #var batch_sent 0;
+        #var batch_ar $action_round;
+        #if {$action_round >= $mip[round]} {#var batch_prior 1} {#var batch_prior 0};
+        _scx_pct;
+        #if {$scx_pct > $scx_rx} {#var batch_base 2} {#var batch_base 1};
+        #math batch_max {$scx_cap - $batch_base - $batch_prior};
+        #if {$scx_pct < $scx_bsta && $batch_max > 1} {#var batch_max 1};
+        #if {$batch_max > 0} {
+            _cable_batch_do _check_adapt_body;
+            _cable_batch_do _check_power {Ac2} {astral construct 2};
+            _cable_batch_do _check_power {Ac3} {astral construct 3};
+            _cable_batch_do _check_power {Ac4} {astral construct 4};
+            _cable_batch_do _check_power {Ac5} {astral construct 5};
+            _cable_batch_do _check_power {Ac6} {astral construct 6};
+            _cable_batch_start;
+            _cable_batch_upkeep;
+        };
+        #if {$batch_sent > 0} {#var action_round $mip[round]} {#var action_round $batch_ar};
+        #math batch_used {$batch_sent + $batch_prior};
+        #if {$batch_sent > 0 && $_DEBUG_HB} {#echo {<dee>[batch] round $mip[round]: $batch_sent powers, cap $scx_cap, reflex $batch_base, other $batch_prior<088>}};
+    };
+};
+
+#NOP -- Out of combat: forget the per fight flags;
+#alias {_cable_batch_reset} {
+    #var batch_round 0;
+    #var batch_used 0;
+    #var batch_dm 0;
+    #var batch_bb 0;
+    #var batch_fs 0;
+};
+
+#alias {batch} {
+    #switch {"%1"} {
+        #case {"sta"} {
+            #regexp {%2} {^{\d+}$} {#var scx_bsta %2; _scx_save; batch} {#showme {<118>usage: batch sta <percent>}};
+        };
+        #default {
+            _cable_strategy_on {batch};
+            #if {$cable_strat_on} {#var batch_txt on} {#var batch_txt off};
+            #showme {<178>batch: $batch_txt. Powers go out together in a round up to the action cap $scx_cap (scx set cap), the reflex slot counted inside it. Under $scx_bsta% stamina only one power a round (batch sta <percent>).};
+            #showme {<178>last batch: round $batch_round sent $batch_sent power(s), $batch_used non reflex action(s) counted for scx. tp.batch flips it.};
+        };
+    };
+};
+
+#class {batch_mod} {close};

@@ -12,6 +12,7 @@
 #NOP Threshold: scx_u (70) when nothing is lit, scx_d (55) while DM is lit, scx_b (40) while BGH is lit, the lowest of those that apply.;
 #NOP Extras = scx_cap minus the reflex slots (1, or 2 above scx_rx 88 percent) minus scx_rsv. Only BGH and DM count. A flag counts as lit for scx_life (6) rounds from its start line.;
 #NOP Replayed on a real log with the measured costs: about +25 percent damage. Cap 7 or 8 loses damage. Changing a default here does not change a value already set in the running client, use scx set.;
+#NOP BATCH (batch.tin, tp.batch): when on, the powers of the round are sent together and their count is taken off the extras here (cap minus reflex minus batched powers), so the cap is one budget. Default cap is 5.;
 #NOP BURST PREFERENCE (cycle mode, scx set pref, default 10): a REST round is one where only the single mud side reflex [sc goes out, which is what regenerates stamina.;
 #NOP A round that already carries another command is not a rest round anyway, so a burst there costs no regen. In those rounds the stamina threshold is lowered by scx_pref points (70 becomes 60, 55 becomes 45, 40 becomes 30), so the burst fires earlier.;
 #NOP Another command means either (1) something already went out this beat (action_round is the current round: queued opener or command, rune, stun, rose, mayor stun), or (2) a guild power is due.;
@@ -48,7 +49,10 @@
 #if {&{scx_u} == 0} {#var scx_u 70};
 #if {&{scx_d} == 0} {#var scx_d 55};
 #if {&{scx_b} == 0} {#var scx_b 40};
-#if {&{scx_cap} == 0} {#var scx_cap 6};
+#if {&{scx_cap} == 0} {#var scx_cap 5};
+#if {&{batch_on} == 0} {#var batch_on 0};
+#if {&{batch_round} == 0} {#var batch_round 0};
+#if {&{batch_used} == 0} {#var batch_used 0};
 #if {&{scx_rsv} == 0} {#var scx_rsv 1};
 #if {&{scx_rx} == 0} {#var scx_rx 88};
 #if {&{scx_life} == 0} {#var scx_life 6};
@@ -71,7 +75,7 @@
 
 #NOP -- Saved settings (scx set, mode, ap, psi) live in chars/cable/private/scx.tin (gitignored), written on every change so they survive ld, a crash or a restart. scx_on is not saved, scx is OFF after every login.;
 #NOP -- Read here after the defaults, so a saved value wins and a name that was never saved keeps its default.;
-#var scx_names {u;d;b;cap;rsv;rx;life;lead;pref;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
+#var scx_names {u;d;b;cap;rsv;rx;life;lead;pref;bsta;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
 #alias {_scx_save} {
     #system {mkdir -p chars/cable/private};
     #class scx_state kill;
@@ -142,7 +146,12 @@ _scx_load;
         };
     };
     #if {$scx_pct > $scx_rx} {#var scx_base 2} {#var scx_base 1};
-    #if {$scx_pct > $scx_thr} {#math scx_n {$scx_cap - $scx_base - $scx_rsv}};
+    #NOP -- Slots held back: scx_rsv for the guild power. With batch on (batch.tin) and a batch already counted for this round, the number of non reflex actions already out (batch_used) is held instead, the cap is one budget.;
+    #if {$scx_pct > $scx_thr} {
+        #var scx_hold $scx_rsv;
+        #if {$batch_on && $batch_round == $mip[round] && $batch_used > $scx_rsv} {#var scx_hold $batch_used};
+        #math scx_n {$scx_cap - $scx_base - $scx_hold};
+    };
     #if {$scx_n < 0} {#var scx_n 0};
 };
 

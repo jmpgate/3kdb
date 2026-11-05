@@ -188,6 +188,7 @@
 #list cable_tp_map add {{{name} {bodyadj} {kind} {strategy} {key} {} {strategy} {body_adj} {desc} {body adjustment healing}}};
 #list cable_tp_map add {{{name} {fs} {kind} {strategy} {key} {} {strategy} {fshroud} {desc} {flaming shroud once per fight}}};
 #list cable_tp_map add {{{name} {bb} {kind} {strategy} {key} {} {strategy} {bblast} {desc} {brilliant blast once per target, after demoralize. Cycles off, single (one mob in the room), always (once per room)}}};
+#list cable_tp_map add {{{name} {batch} {kind} {strategy} {key} {} {strategy} {batch} {desc} {batch mode: due powers go out together in one round up to the action cap (scx set cap), scx sends fewer soul crush. Off is the old one power a round}}};
 #list cable_tp_map add {{{name} {pp} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
 #list cable_tp_map indexate name;
 
