@@ -335,6 +335,8 @@
   };
 };
 
+#NOP -- pwr_collect 1 makes _use_power queue the command in pwr_queue instead of sending it (set by batch.tin, 0 otherwise).;
+#var pwr_collect 0;
 #alias {_use_power} {
 	#if $my[dead] {#NOP} {
 		#var tmp_last_power_used %0;
@@ -372,7 +374,10 @@
 							#if {$_DEBUG_HB} {#echo {[debug_heartbeat] <069>==> Using %0<900>}};
 							#var hbp 1;
 							#NOP -- Astral construct 6 is cast through the mud side nickname acd (set with the ac alias, unset means a random damage type);
-							#if {"%0" == "astral construct 6"} {astral construct 6 acd} {%0};
+							#var pwr_cmd {%0};
+							#if {"%0" == "astral construct 6"} {#var pwr_cmd {astral construct 6 acd}};
+							#NOP -- Collect mode (cable batch.tin): queue the command instead of sending it, the caller sends the whole queue at once;
+							#if {$pwr_collect} {#list pwr_queue add {$pwr_cmd}} {$pwr_cmd};
 							
 							#NOP -- last_psi_power is manually set in the hpbar file since there is a lag between the;
 							#NOP -- power being used and the mud including it on the hpbar/MIP;

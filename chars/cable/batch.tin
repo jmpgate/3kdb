@@ -6,8 +6,12 @@
 #NOP anything already sent this beat (queued opener command, rune, stun, rose, mayor stun) and the batched powers. The soul crush extras of scx get what is left.;
 #NOP So with cap 5: reflex 1 + batch 3 + scx 1, or reflex 1 + batch 4 and scx sends none. Batch does not need scx on, scx does not need batch on.;
 #NOP OFF (tp.batch off, the old mode): the guild heartbeat casts one power per round as before, nothing here runs, scx holds scx_rsv slots for it.;
-#NOP ORDER: heals only when hp is low (body_adj strategy, they never wait behind buffs), then adapt body first, then the astral constructs, then the once per fight powers demoralize, brilliant blast and flaming shroud;
-#NOP (each with its own strategy, tp.dm tp.bb tp.fs), then the upkeep list of the guild heartbeat (defense, health, offense, targeted), then convert and the other guild commands. Same order as the old mode, so a short cap cuts from the end.;
+#NOP ONE CALCULATION A ROUND (no cast, check, cast): at the start of the round the free slots are worked out once: cap (scx set cap, or scx set open in the opening round of a fight) minus the reflex minus anything already sent this beat.;
+#NOP Then every power that is due is COLLECTED, not sent: the guild checks run in collect mode (pwr_collect 1 in the psicorps heartbeat, _use_power queues the command instead of sending it).;
+#NOP Due means: heals when hp is low (body_adj strategy), adapt body, the astral constructs, demoralize / brilliant blast / flaming shroud (strategies dm bb fs, bb only after demoralize), the upkeep list of the guild heartbeat,;
+#NOP convert, blur, recall pain family and burst (each with its own strategy). They are equals, the list is sent in one go. Only if more are due than the slots allow does the end of the list wait for the next round.;
+#NOP Then the whole queue is sent at once, and the slots that are left go to scx [sc (stamina, psi and pump guards of scx apply), see scx.tin. Animal affinity swaps (aa_swap) are sent after the queue if a slot is left.;
+#NOP The once per fight powers (dm, bb, fs) are flagged only when they were really sent, so one that waited is collected again next round.;
 #NOP SLOTS ALREADY TAKEN: only commands that really went out this beat count against the cap (queued opener command, rune, rose, mayor stun and the [gc stun). Nothing is held for them. The stun strategy is off unless you turn it on, and when it is on it takes a slot only in the rounds where it casts (fight start, every 15 rounds);
 #NOP Each power keeps its own checks (maintained list, time left under 10 rounds, psi and stamina cost) because the guild _check_power does them.;
 #NOP ALSO BATCHED (the rest of the guild heartbeat, same conditions and strategies, because a round where batch sent something is a round the guild heartbeat sits out):;
@@ -54,13 +58,12 @@
     #var batch_on $cable_strat_on;
 };
 
-#NOP -- One batched step: run the command as if the round were still free, and count it when a power went out (hbp set by _use_power);
+#NOP -- One check in collect mode: a clean state (no power yet, free action round), then the command, which queues what it would have sent;
 #alias {_cable_batch_do} {
-    #if {$batch_sent < $batch_max && $mip[round] > 0 && !$my[dead]} {
+    #if {$mip[round] > 0 && !$my[dead]} {
         #var hbp 0;
         #math action_round {$mip[round] - 1};
         %0;
-        #if {$hbp} {#math batch_sent {$batch_sent + 1}};
     };
 };
 
@@ -74,17 +77,17 @@
         _cable_bb_ok;
         _cable_strategy_on {fshroud};
         #var cable_fs_on $cable_strat_on;
-        #if {$batch_dbg} {#showme {<dee>[batch] start powers: dm strategy $cable_dm_on listed $cable_maintain[dm] mob_dm $mob[demoralize] sent_dm $batch_dm | bb strategy $cable_bb_on mode $cable_bbmode room_ok $cable_bb_ok mob_bb $mob[brilliant_blast] sent_bb $batch_bb | fs $cable_fs_on<088>}};
+        #if {$batch_dbg} {#showme {<dee>[batch] start powers: dm strategy $cable_dm_on listed $cable_maintain[dm] mob_dm $mob[demoralize] sent_dm $batch_dm queued $batch_dm_q | bb strategy $cable_bb_on mode $cable_bbmode room_ok $cable_bb_ok mob_bb $mob[brilliant_blast] sent_bb $batch_bb | fs $cable_fs_on<088>}};
         #if {$cable_dm_on && "$cable_maintain[dm]" == "1" && !$mob[demoralize] && !$batch_dm} {
-            #var batch_dm 1;
+            #var batch_dm_q 1;
             _cable_batch_do _cable_fire demoralize;
         };
-        #if {$cable_bb_on && $cable_bb_ok && !$mob[brilliant_blast] && !$batch_bb && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize] || $batch_dm)} {
-            #var batch_bb 1;
+        #if {$cable_bb_on && $cable_bb_ok && !$mob[brilliant_blast] && !$batch_bb && (!$cable_dm_on || "$cable_maintain[dm]" != "1" || $mob[demoralize] || $batch_dm || $batch_dm_q)} {
+            #var batch_bb_q 1;
             _cable_batch_do _cable_fire brilliant blast;
         };
         #if {$cable_fs_on && !$mob[flaming_shroud] && !$batch_fs} {
-            #var batch_fs 1;
+            #var batch_fs_q 1;
             _cable_batch_do _cable_fire flaming shroud;
         };
     };
@@ -151,7 +154,10 @@
     #if {$my[implants][Burst][active] && $my[gp1][current] > 1000 && $my[gp2][percent] > .1} {
         checkStrategy {burst} {_cable_batch_do _use_power burst};
     };
-    #NOP -- Animal affinity: aa_swap casts through usep and clears aa_used, count that as one action;
+};
+
+#NOP -- Animal affinity: aa_swap casts through usep and clears aa_used, so it is not collected. Sent after the queue when a slot is left, one counted as one action;
+#alias {_cable_batch_aa} {
     #foreach {bear;cat;owl;fox;bull;eagle} batch_af {
         checkStrategy {$batch_af} {
             #if {"$my[aa]" != "$batch_af" && $aa_used && $batch_sent < $batch_max} {
@@ -169,19 +175,24 @@
         #var batch_sent 0;
         #var batch_ar $action_round;
         #if {$action_round >= $mip[round]} {#var batch_prior 1} {#var batch_prior 0};
+        #NOP -- 1. Slots, once;
         _scx_pct;
         _scx_effcap;
         #if {$scx_pct > $scx_rx} {#var batch_base 2} {#var batch_base 1};
         #math batch_max {$scx_capx - $batch_base - $batch_prior};
-        #NOP -- Opening round of the fight: the bigger cap, less the same heal slot reduction as the normal cap;
         #var batch_wasopen $batch_open;
         #if {$batch_open} {
             #var batch_open 0;
             #if {$scx_open > $scx_cap} {#math batch_max {$scx_open - ($scx_cap - $scx_capx) - $batch_base - $batch_prior}};
         };
         #if {$scx_pct < $scx_bsta && $batch_max > 1} {#var batch_max 1};
-        #if {$batch_dbg} {#showme {<dee>[batch] round $mip[round]: room for $batch_max (cap $scx_cap, usable $scx_capx, reflex $batch_base, already out $batch_prior, opener $batch_wasopen, stamina $scx_pct%)<088>}};
+        #NOP -- 2. Collect everything that is due, nothing is sent yet;
+        #list pwr_queue clear;
+        #var batch_dm_q 0;
+        #var batch_bb_q 0;
+        #var batch_fs_q 0;
         #if {$batch_max > 0} {
+            #var pwr_collect 1;
             _cable_batch_heal;
             _cable_batch_do _check_adapt_body;
             _cable_batch_do _check_power {Ac2} {astral construct 2};
@@ -192,10 +203,23 @@
             _cable_batch_start;
             _cable_batch_upkeep;
             _cable_batch_guild;
+            #var pwr_collect 0;
         };
+        #math batch_due {&pwr_queue[]};
+        #NOP -- 3. Send the queue in one go, as many as the slots allow;
+        #foreach {$pwr_queue[%*]} batch_cmd {
+            #if {$batch_sent < $batch_max} {
+                $batch_cmd;
+                #math batch_sent {$batch_sent + 1};
+                #regexp {$batch_cmd} {^demoralize} {#var batch_dm 1};
+                #regexp {$batch_cmd} {^brilliant blast} {#var batch_bb 1};
+                #regexp {$batch_cmd} {^flaming shroud} {#var batch_fs 1};
+            };
+        };
+        #if {$batch_max > 0} {_cable_batch_aa};
         #if {$batch_sent > 0} {#var action_round $mip[round]} {#var action_round $batch_ar};
         #math batch_used {$batch_sent + $batch_prior};
-        #if {$batch_dbg} {#showme {<dee>[batch] round $mip[round]: sent $batch_sent of $batch_max<088>}};
+        #if {$batch_dbg} {#showme {<dee>[batch] round $mip[round]: slots $batch_max (cap $scx_cap, usable $scx_capx, reflex $batch_base, already out $batch_prior, opener $batch_wasopen, stamina $scx_pct%), due $batch_due, sent $batch_sent: $pwr_queue<088>}};
     };
 };
 
