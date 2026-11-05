@@ -749,7 +749,7 @@
     };
 };
 
-#NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round),;
+#NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round, a fixed stagger that batch mode does not change),;
 #NOP -- until they are all up. It is for out of combat, in combat the heartbeat does this. boostall sends them all at once.;
 #NOP -- boostauto toggles running boostup six seconds after the implants power up, when not in combat.;
 #NOP -- Left out because they are fight actions or need a choice: dm gc rpain ragony Burst sever chain lba ba gba AA Bl.;

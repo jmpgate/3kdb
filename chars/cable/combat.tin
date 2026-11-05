@@ -2,8 +2,8 @@
 #class {cable_combat_code} {open}
 
 #NOP ======================================================================;
-#NOP -- cable: an opener, a list of commands sent in every fight, one command per game round (rounds are 2 seconds and;
-#NOP -- more than one command a round is penalised). It is a strategy, so strategy opener turns it on and off, 3kdb saves;
+#NOP -- cable: an opener, a list of commands sent in every fight, one command per game round (rounds are 2 seconds, the first command;
+#NOP -- is free and each extra one costs stamina, see the action cap in batch.tin and scx.tin). It is a strategy, so strategy opener turns it on and off, 3kdb saves;
 #NOP -- that in strategyActive, and the list itself is saved with the maintained powers.;
 #NOP --   opener           show the list           opener+ <cmd>   add a command at the end;
 #NOP --   opener- <n>      remove number n         opener-clear    empty the list;
@@ -49,7 +49,7 @@
 #NOP -- blast, flaming shroud. Each one needs its strategy on (tp.dm, tp.bb, tp.fs), and dm also needs the dm power in the;
 #NOP -- maintained list (tp.dm sets both). A flag per fight stops repeats: mob[demoralize] and mob[flaming_shroud] are set by;
 #NOP -- the game messages and reset at the end of a fight by 3kdb, mob[brilliant_blast] is ours and is set in react.tin.;
-#NOP -- Only one command goes out per round, so a cast here uses the round and the rest of the heartbeat waits for the next.;
+#NOP -- This is the one per round version: a cast here sets action_round, so the rest of the heartbeat waits for the next round. With the batch strategy on (tp.batch, batch.tin) _cable_batch_start sends these together instead, up to the action cap, and the aliases below are skipped.;
 #NOP ======================================================================;
 
 #alias {_cable_fire} {
@@ -269,7 +269,7 @@
         #if {!$batch_on} {_cable_start_powers};
         _cable_rose;
         _cable_runes;
-        #NOP -- One command a round. Setting action_round stops the heartbeat casting a power in the same round.;
+        #NOP -- One queued command a round. Setting action_round stops the guild heartbeat casting a power in the same round (with batch on it counts as one of the actions against the cap).;
         #if {&cable_cmdq[] > 0 && $mip[round] > 0 && $action_round < $mip[round]} {
             #var cable_cmd_cur {$cable_cmdq[1]};
             #list cable_cmdq delete 1;
