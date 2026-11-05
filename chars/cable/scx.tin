@@ -1,8 +1,8 @@
 #NOP ======================================================================;
 #NOP scx: extra MANUAL soul crush ([sc) sends per game round, private to cable.;
 #NOP The mud side reflexes (set by hand at 22% and 88% stamina) still fire their own [sc, this only adds to them.;
-#NOP Settings are saved to chars/cable/private/scx.tin on every change (not scx_on).;
-#NOP Commands: scx on|off|status|mode <cycle|steady>|set <name> <value>. OFF after every login.;
+#NOP Settings are saved to chars/cable/private/scx.tin on every change. On/off is the strategy scx (tp.scx), saved with the other strategies.;
+#NOP Commands: scx on|off|status|mode <cycle|steady>|set <name> <value>, or tp.scx, or strategy scx. All three flip the same strategy, so the state survives ld like any strategy.;
 #NOP CYCLE mode (default): top up to scx_cap actions (5, the same cap batch.tin uses) as soon as stamina is above a threshold, otherwise only the mud side reflex fires.;
 #NOP Every action counts: soul crush, body fuel, convert, demoralize, adapt body. The game charges 15 stamina per action up to 6 a round, then it climbs steeply (7 about 180, 8 about 255).;
 #NOP HELD SLOTS: the guild heartbeat runs after scx in the beat and, with batch OFF, casts at most one power a round, so scx_rsv (1) action is held back for it.;
@@ -36,11 +36,13 @@
 #NOP Names for scx set. Cycle mode: u d b cap rsv rx life lead pref. Psi guard: pcost pres pmin. Steady mode: sta t1 t2 m2 m3 max wbgh wdm wass wtac. batch sta (batch.tin) is saved with them.;
 #NOP The extra commands cost stamina (about 15 for the 2nd action, 30 for the 3rd, the first is free). Bare scx lists all of these with their values.
 #NOP Hook: _scx_beat from _cable_beat in combat.tin, one flag check when off. scx itself never sets action_round and has no events. batch.tin runs just before it in the same beat.;
-#NOP To remove: delete this file, its #read line in config.tin and the two scx lines in _cable_beat. batch.tin keeps working without scx on, but it reads scx_cap, scx_rx and scx_bsta and _scx_pct from here, so it needs this file loaded.;
+#NOP To remove: delete this file, its #read line in config.tin and the scx lines in _cable_beat (_scx_mode and the two _scx_beat lines). batch.tin keeps working without scx on, but it reads scx_cap, scx_rx and scx_bsta and _scx_pct from here, so it needs this file loaded.;
 #NOP ======================================================================;
 
 #NOP -- Settings and state (outside the class so a reload keeps them);
 #if {&{scx_on} == 0} {#var scx_on 0};
+#NOP -- scx_prev is the strategy state _scx_mode saw last (-1 = not seen yet), so a change is applied once;
+#if {&{scx_prev} == 0} {#var scx_prev -1};
 #if {&{scx_sta} == 0} {#var scx_sta 33};
 #if {&{scx_t1} == 0} {#var scx_t1 70};
 #if {&{scx_t2} == 0} {#var scx_t2 50};
@@ -81,7 +83,7 @@
 #if {&{scx_last} == 0} {#var scx_last 0};
 #if {&{scx_n} == 0} {#var scx_n 0};
 
-#NOP -- Saved settings (scx set, mode, ap, psi) live in chars/cable/private/scx.tin (gitignored), written on every change so they survive ld, a crash or a restart. scx_on is not saved, scx is OFF after every login.;
+#NOP -- Saved settings (scx set, mode, ap, psi) live in chars/cable/private/scx.tin (gitignored), written on every change so they survive ld, a crash or a restart. scx_on itself is not saved, it follows the strategy scx (saved in vars.tin with the other strategies, so scx comes back on after ld if it was on).;
 #NOP -- Read here after the defaults, so a saved value wins and a name that was never saved keeps its default.;
 #var scx_names {u;d;b;cap;rsv;rx;life;lead;pref;heal;bsta;pcost;pres;pmin;sta;t1;t2;m2;m3;max;w_bgh;w_dm;w_ass;w_tac;mode;ap;pon};
 #alias {_scx_save} {
@@ -105,6 +107,57 @@ _scx_save;
 
 #class {scx_mod} {kill};
 #class {scx_mod} {open};
+
+#NOP -- Register the strategy once. strategyList comes from common/strategy.tin. The strategy is the on/off switch and the thing that is saved;
+#if {&strategyList[] > 0} {
+    #list strategyList indexate name;
+    #list strategyList find {scx} scx_si;
+    #if {!$scx_si} {
+        #list strategyList add {{{guild} {psicorps} {name} {scx} {active} {0} {description} {Psicorps: extra manual soul crush up to the action cap when stamina allows (scx, settings: scx)}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP -- Is the strategy scx active, into scx_strat. Same test as _cable_strategy_on in maintain.tin, kept here so scx.tin runs without it;
+#alias {_scx_strat} {
+    #var scx_strat 0;
+    #foreach $strategyActive[%*] scx_item {
+        #if {"$scx_item[name]" == "scx"} {#var scx_strat 1};
+    };
+};
+
+#NOP -- Follow the strategy: when its state changed since the last call, set scx_on and reset the per fight state. Called every beat from _cable_beat and right after a toggle.;
+#NOP -- scxab sets scx_on through _scx_set too, so the strategy and scx_on never disagree for long. With no strategy system loaded scx_on is just set by hand (scx on|off).;
+#alias {_scx_mode} {
+    _scx_strat;
+    #if {$scx_strat != $scx_prev} {
+        #var scx_was $scx_prev;
+        #var scx_prev $scx_strat;
+        #var scx_on $scx_strat;
+        #if {$scx_strat} {
+            #var scx_last 0;
+            #var scx_ap_empty 0;
+            #var scx_ap_down 0;
+            #showme {<178>scx: on};
+        } {
+            #if {$scx_was >= 0} {#showme {<178>scx: off}};
+        };
+    };
+};
+
+#NOP -- _scx_set <1|0> puts the strategy in that state (the one switch for scx on|off, scxab and tp.scx), applies it and asks for the strategy save. Without a strategy list it only sets scx_on.;
+#alias {_scx_set} {
+    #if {&strategyList[] > 0} {
+        _scx_strat;
+        #if {$scx_strat != %1} {strategy scx};
+        _scx_mode;
+        #if {&{cable_export_ready}} {_cable_export_soon};
+    } {
+        #var scx_on %1;
+        #showme {<178>scx: %1 (no strategy list loaded)};
+    };
+    #if {%1 == 1 && !&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
+};
 
 #NOP -- Is each of BGH and DM lit right now, into scx_bgh_lit and scx_dm_lit. The damage tracker sets the flags, this times them from the first beat that sees one.;
 #NOP -- (tt++ runs only ONE action per line, the damage tracker's own, so scx cannot add a start-line action of its own.) A flag older than scx_life rounds counts as off and is cleared.;
@@ -289,7 +342,7 @@ _scx_save;
     #var scxab_on 0;
     #var scx_pause 0;
     #var scx_cap $scxab_oldcap;
-    #var scx_on 0;
+    _scx_set 0;
     #var scxab_rA 0; #var scxab_dA 0; #var scxab_rB 0; #var scxab_dB 0;
     #loop 1 $scxab_n scxab_k {
         #if {&scxab_rds[b$scxab_k]} {
@@ -347,7 +400,7 @@ _scx_save;
                 };
                 #var scxab_oldcap $scx_cap;
                 #var scxab_i 1;
-                #var scx_on 1;
+                _scx_set 1;
                 #var scxab_on 1;
                 _scxab_arm;
             };
@@ -365,15 +418,8 @@ _scx_save;
 
 #alias {scx} {
     #switch {"%1"} {
-        #case {"on"} {
-            #var scx_on 1;
-            #var scx_last 0;
-            #var scx_ap_empty 0;
-            #var scx_ap_down 0;
-            #showme {<178>scx: on};
-            #if {!&{dmgtracker}} {#showme {<118>scx: warning, dmgtracker is not loaded, profession boosts are never counted}};
-        };
-        #case {"off"} {#var scx_on 0; #showme {<178>scx: off}};
+        #case {"on"} {_scx_set 1};
+        #case {"off"} {_scx_set 0};
         #case {"ap"} {
             #switch {"%2"} {
                 #case {"on"} {#var scx_ap 1; _scx_save; #showme {<178>scx pump guard: on (no extras when the adrenaline pump is off the bar or empty)}};

@@ -237,6 +237,8 @@
 #NOP -- Called from _player_heartbeat every 2 seconds, before the psicorps heartbeat.;
 #alias {_cable_beat} {
     _cable_sync;
+    #NOP -- scx follows its strategy (scx.tin), so tp.scx, strategy scx and a strategy restored at login all take effect here;
+    #if {&{scx_prev}} {_scx_mode};
     _caption_data_powers;
     _cable_ap_watch;
     _cable_pp_beat;
