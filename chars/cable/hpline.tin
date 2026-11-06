@@ -2,3 +2,5 @@
 #NOP -- hpline_cable_init is set once, so reading this file again (reload) never undoes a later hpline gxp on.;
 #NOP -- Read from config.tin, which loads before the first hpbar build and before the init_screen that sizes the bar.;
 #if {&{hpline_cable_init} == 0} {#var hpline_cable_init 1; #var hpline_gxp 0};
+#NOP -- Cable only: the Net/round row (measured PE and Stam per round) starts OFF. hpline rate on|off|toggle brings it back. Guarded so a reload never undoes it.;
+#if {&{hpline_cable_rate_init} == 0} {#var hpline_cable_rate_init 1; #var hpline_rate_init 1; #var hpline_rate 0};
