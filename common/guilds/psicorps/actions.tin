@@ -236,6 +236,8 @@
 #var pump_stage 0;
 #var pump_tries 0;
 #var pump_paused 0;
+#NOP -- pumpat: the game command "apump <number>" sent after every refill. The refill leaves the pump off without it. Change it with #var pumpat <number>.;
+#if {&{pumpat} == 0} {#var pumpat 3333};
 
 #alias {psi_pump_empty} {
 	#var pump_empty 1;
@@ -292,6 +294,7 @@
 
 #action {^Jim says: Filling you up with %* of adrenaline for a cost of %* coins.} {
 	#var pump_empty 0;
+	apump $pumpat;
 	#if {$pump_stage == 2} {
 		#undelay {pump_guard};
 		#var pump_stage 3;

@@ -50,6 +50,7 @@
     #var xcable_bbmode $cable_bbmode;
     #var xcable_rosemode $cable_rosemode;
     #var xcable_installed $cable_installed;
+    #var xcable_apump_init $cable_apump_init;
     #var xpp_from $pp_from;
     #var xpp_to $pp_to;
     #class cable_state close;
@@ -70,6 +71,9 @@
     #if {"$cable_boost_auto" == "$xcable_boost_auto"} {#var cable_boost_auto 0};
     #var cable_installed $xcable_installed;
     #if {"$cable_installed" == "$xcable_installed"} {#list cable_installed clear};
+    #NOP -- apump (strategy pumpfill) is on by default: switched on once, after that the saved strategy state decides.;
+    #var cable_apump_init $xcable_apump_init;
+    #if {"$cable_apump_init" != "1"} {#var cable_apump_init 1; _cable_strategy_set pumpfill 1; _cable_save; _cable_export_soon};
     #var pp_from $xpp_from;
     #if {"$pp_from" != "int" && "$pp_from" != "cha" && "$pp_from" != "wis"} {#var pp_from wis};
     #var pp_to $xpp_to;
