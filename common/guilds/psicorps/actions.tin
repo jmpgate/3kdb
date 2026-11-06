@@ -287,7 +287,7 @@
 	#undelay {pump_guard};
 	#var pump_stage 2;
 	#delay {pump_guard} {psi_pump_fail {the walk and refill took more than 45 seconds}} {45};
-	d;n;e;e;e;ne;e;deposit all;withdraw 50000;w;sw;w;w;w;w;w;w;refill;
+	d;n;e;e;e;ne;e;withdraw 50000;w;sw;w;w;w;w;w;w;refill;
 };
 
 #action {^Jim says: Filling you up with %* of adrenaline for a cost of %* coins.} {
@@ -296,7 +296,7 @@
 		#undelay {pump_guard};
 		#var pump_stage 3;
 		#delay {pump_guard} {psi_pump_fail {fold reality back gave no result in 10 seconds}} {12};
-		e;e;e;e;e;e;ne;e;deposit all;withdraw 25000;fold reality;
+		e;e;e;e;e;e;ne;e;withdraw 25000;fold reality;
 	};
 } {2};
 
