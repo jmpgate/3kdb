@@ -82,7 +82,7 @@
     #action {^You attack Desecrator of Ptah%*} {_cable_atk_look {Desecrator of Ptah};(energy well} {3};
 };
 
-#NOP -- Sets pump_empty and prints the alert, the refill itself is the pumpfill strategy (tp.pump, common/guilds/psicorps/actions.tin). Same pattern as the guild file, so this replaces it.;
+#NOP -- Sets pump_empty and prints the alert, the refill itself is the pumpfill strategy (tp.apump, common/guilds/psicorps/actions.tin). Same pattern as the guild file, so this replaces it.;
 #action {Your pump has run out of adrenaline and shuts down.} {psi_pump_empty} {4};
 
 #NOP ----------------------------------------------------------------------;
@@ -193,7 +193,8 @@
     say reforge %2 on ground with some from %3 to defense;
     say reforge %2 on ground with little from %3 to defense;
 } {1};
-#action {^Jim says: It will cost you %* coins to refuel} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill} {4};
+#NOP -- Manual refill trip. While the pumpfill strategy runs (pump_stage above 0) psi_pump_short in the guild actions handles the shortage instead.;
+#action {^Jim says: It will cost you %1 coins to refuel} {#if {$pump_stage == 0} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill}} {4};
 #action {^The guacamole coating Cable finally oozes off.} {wear all} {4};
 #NOP -- DUPLICATE of common/actions.tin (say yes when the name is ours), same effect. Priority 6 so that one runs and this one;
 #NOP -- is only a fallback (it used to say yes twice).;
