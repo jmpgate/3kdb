@@ -225,11 +225,11 @@
 #NOP The pump shuts down when it runs dry ("Your pump has run out of adrenaline"). That sets pump_empty. After the next bot kill (psi_after_kill, called from the;
 #NOP BOT REGISTERED KILL action in common/bot/generic.tin, before the bot walks on) and when out of combat, the bot is paused and this runs:;
 #NOP   stage 1 fold reality to the guild (it only works in some rooms), stage 2 the route of refill_apump: bank, then Jim in the Implant Clinic ("refill"),;
-#NOP   back to the bank, stage 3 fold reality back (the fold action above walks the map back to the room you left), then the bot continues.;
+#NOP   one room east out of the clinic (no fold there), stage 3 fold reality back (the fold action above walks the map back to the room you left), then the bot continues.;
 #NOP A fold that gives no result in 10 seconds means this room does not allow it (or something else is wrong): the run is marked FAILED, the strategy is turned off;
 #NOP and the bot goes on. Turn it on again by hand (strategy pumpfill) once you stand in a good room. Failures at the refill, walk or return stage do the same and fold back;
 #NOP if you are in the guild. "You can't focus on folding while fighting" retries 3 times, 3 seconds apart, without disabling anything.;
-#NOP Needs about 50000 coins in the bank (the route withdraws 50000 for the refill and 25000 on the way out, like refill_apump).;
+#NOP Needs about 50000 coins in the bank (the route withdraws 50000 for the refill).;
 #NOP The bank comes first on every run. If Jim still says you are short of coins the bank is below the price: the run fails at once (strategy off, fold back, bot goes on).;
 #NOP ======================================================================;
 #var pump_empty 0;
@@ -344,7 +344,7 @@
 		#undelay {pump_guard};
 		#var pump_stage 3;
 		#delay {pump_guard} {psi_pump_fail {fold reality back gave no result in 10 seconds}} {12};
-		e;e;e;e;e;e;ne;e;withdraw 25000;fold reality;
+		e;fold reality;
 	};
 } {2};
 
