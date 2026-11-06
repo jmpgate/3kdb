@@ -251,6 +251,29 @@
 };
 #action {Your pump has run out of adrenaline and shuts down.} {psi_pump_empty} {4};
 
+#NOP -- Pump probe. A pump that was already empty at login never prints the shut down message, so pump_empty would stay 0. When scx finds the pump off the bar,;
+#NOP -- psi_pump_probe sends the game command apump (status). 0 ml left sets pump_empty, ml left with a threshold of 0 sends apump $pumpat so the pump can start.;
+#var pump_probing 0;
+#var pump_thr -1;
+#alias {psi_pump_probe} {
+	#var pump_probing 1;
+	apump;
+};
+#action {^Your adrenaline threashold is set to %1 stamina.} {#var pump_thr %1} {4};
+#action {^You have %1 ml of adrenaline left.} {
+	#if {$pump_probing} {
+		#var pump_probing 0;
+		#if {%1 <= 0} {
+			psi_pump_empty;
+		} {
+			#if {$pump_thr == 0} {
+				#showme {<178>pump: has adrenaline but the threshold was 0, setting apump $pumpat<088>};
+				apump $pumpat;
+			};
+		};
+	};
+} {4};
+
 #NOP -- Called by the bot after every registered kill. Only acts for the pumpfill strategy, an empty pump, no fight left and no run going;
 #alias {psi_after_kill} {
 	#var pump_on 0;
