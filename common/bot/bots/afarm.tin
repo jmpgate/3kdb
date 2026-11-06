@@ -5,8 +5,11 @@
 #NOP -- afarm_mode: fast (default) sends each level sweep as chunked moves with the bot paused and no room checks, room steps room by room with the bot room checks.;
 #NOP -- afarm_chunk moves per send and afarm_gap seconds between sends (a chunk waits while a fight is on).;
 #if {&{afarm_mode} == 0} {#var afarm_mode fast};
-#NOP -- afarm_stack: stack mode (common/bot/stack.tin) at the end of each level: tt off once, one ww a round at the last mob, no soul crush, no extra kill commands. 1 = on (default).;
-#if {&{afarm_stack} == 0 && &{afarm_stack_init} == 0} {#var afarm_stack_init 1; #var afarm_stack 1};
+#NOP -- Two variants of the same bot. afarm = quick: lower scaler, mobs die fast so whirlwind is a waste, fast run, normal soul crush and kills. afarmww = whirlwind: max scaler, robots are cocooned,;
+#NOP -- the zombies are stacked and whirlwinded (tt off for the run). afarmww.tin sets afarm_req ww and reads this file; the variant is decided on every start, nothing persistent.;
+#if {&{afarm_scaler_quick} == 0} {#var afarm_scaler_quick 20};
+#if {&{afarm_scaler_ww} == 0} {#var afarm_scaler_ww 150};
+#if {&{afarm_cocoon} == 0 && &{afarm_cocoon_init} == 0} {#var afarm_cocoon_init 1; #var afarm_cocoon 1};
 #if {&{afarm_ww_pct} == 0} {#var afarm_ww_pct 33};
 #if {&{afarm_chunk} == 0} {#var afarm_chunk 12};
 #if {&{afarm_gap} == 0} {#var afarm_gap 0.6};
@@ -14,9 +17,10 @@
     #switch {"%1"} {
         #case {"wait"} {#regexp {%2} {^{\d+}$} {#var afarm_hold_s %2; #showme {<178>afarm: waits %2 s at the end of each level<088>}} {#showme {<118>usage: afarmset wait <seconds><088>}}};
         #case {"ww"} {#regexp {%2} {^{\d+}$} {#var afarm_ww_pct %2; #showme {<178>afarm: ww only above %2 percent stamina<088>}} {#showme {<118>usage: afarmset ww <percent> (now $afarm_ww_pct)<088>}}};
-        #case {"stack"} {
-            #if {"%2" == "on"} {#var afarm_stack 1; #showme {<178>afarm: stack is ON (tt off for the whole run, one ww a round in any fight and at the level ends)<088>}} {
-                #if {"%2" == "off"} {#var afarm_stack 0; #showme {<178>afarm: stack is OFF (soul crush and kill zombie as before)<088>}} {#showme {<118>usage: afarmset stack <on|off> (now $afarm_stack)<088>}};
+        #case {"scaler"} {#regexp {%2 %3} {^{quick|ww} {\d+}$} {#var afarm_scaler_%2 %3; #showme {<178>afarm: the %2 variant sends scaler %3 at start<088>}} {#showme {<118>usage: afarmset scaler <quick|ww> <n> (now quick $afarm_scaler_quick, ww $afarm_scaler_ww)<088>}}};
+        #case {"cocoon"} {
+            #if {"%2" == "on"} {#var afarm_cocoon 1; #showme {<178>afarm: afarmww cocoons the robots at a level end and steps back one room<088>}} {
+                #if {"%2" == "off"} {#var afarm_cocoon 0; #showme {<178>afarm: afarmww leaves the robots alone (ww hits them)<088>}} {#showme {<118>usage: afarmset cocoon <on|off> (now $afarm_cocoon)<088>}};
             };
         };
         #case {"mode"} {
@@ -26,7 +30,7 @@
             #regexp {%2 %3} {^{\d+} {[0-9.]+}$} {#var afarm_chunk %2; #var afarm_gap %3; #showme {<178>afarm: fast mode sends %2 moves every %3 s<088>}} {#showme {<118>usage: afarmset speed <moves per send> <seconds between sends> (now $afarm_chunk, $afarm_gap)<088>}};
         };
         #case {"expect"} {#regexp {%2 %3} {^{[1-5]} {\d+}$} {#var afarm_exp[+%2] %3; #showme {<178>afarm: level %2 expects %3 zombies<088>}} {#showme {<118>usage: afarmset expect <level 1-5> <zombies><088>}}};
-        #default {#showme {<178>afarm: stack $afarm_stack, mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|stack|ww|expect<088>}};
+        #default {#showme {<178>afarm: mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|scaler|cocoon|ww|expect<088>}};
     };
 };
 
@@ -35,7 +39,10 @@
 
 #var check_room 1;
 
-#showme ---- AEGIS GLOBAL FARM  ----;
+#NOP -- The variant for this run, decided here and not kept: afarmww.tin sets afarm_req before reading this file, a plain afarm start never does.;
+#if {"$afarm_req" == "ww"} {#var afarm_variant ww; #var afarm_stack 1} {#var afarm_variant quick; #var afarm_stack 0};
+#var afarm_req {};
+#showme ---- AEGIS GLOBAL FARM ($afarm_variant) ----;
 #showme ----  ZOMBIES, LEVELS 1-5: SWEEP, THEN WAIT AT THE END OF EACH LEVEL  ----;
 
 #NOP -- Ported from the old afarm.tin (.a1 to .a5 chained), checked against the map, every step is a valid move.;
@@ -43,7 +50,7 @@
 #NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the zombie targets come back.;
 #NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: a zombie has already been seen or killed at this level end (no wait after the stack, the rest arrived long ago), the wait (afarm_hold_s, 5 s, only for the first arrival) is over, the level is out;
 #NOP -- of zombies (afarm_exp kills counted this level, 8 17 22 21 22), or the game says "There is no zombie here." After the wait a room with only robots or nothing in it moves on at once.;
-#NOP -- STACK (afarmset stack on, default): ww hits everything in the room (no target) and fails in an empty room. So the whole run is soul crush free: tt off at the start, tt back at afarm_end,;
+#NOP -- STACK (the afarmww variant only): ww hits everything in the room (no target) and fails in an empty room. So the whole run is soul crush free: tt off at the start, tt back at afarm_end,;
 #NOP -- scx paused. One ww per game round while in combat, and at a level end while a zombie (a name with "zombie") is in the room, when stamina is above afarm_ww_pct (33). No kill commands:;
 #NOP -- bot[mobs] stays empty, zombies are counted from the room list. Zombies do not follow you down, so every level ends with its own stack, finished before the d. If you stop the bot by hand, type tt.;
 #NOP -- Without stack, or with only one zombie: after each kill the bot sends kill zombie again when a zombie is in the room. Robots are never targets, but a robot that attacks you is still fought.;
@@ -97,6 +104,9 @@ touch angel rune;
 #var afarm_wwt 0;
 #var afarm_zin 0;
 #var afarm_seenz 0;
+#var afarm_rin 0;
+#var afarm_cocooned 0;
+#var afarm_back 0;
 #var afarm_tt 0;
 
 #NOP -- Fast mode: send the sweep of the current level in chunks, then hold. The bot stays paused so its own room stepping does not run alongside.;
@@ -133,10 +143,54 @@ touch angel rune;
 #alias {afarm_hold} {
     #var afarm_wait 1;
     #var afarm_seenz 0;
+    #var afarm_cocooned 0;
     #format {afarm_start} {%T};
     #if {!$afarm_stack} {#var bot[mobs] $botmobs};
     #showme {<178>afarm: end of level $afarm_lvl, $afarm_z of $afarm_exp[+$afarm_lvl] zombies down, waiting up to $afarm_hold_s s<088>};
     ..;
+};
+
+#NOP -- Robots (ww variant): the Aegis robots have "Aegis" in their name ("Aegis Sentry Model 60-FT"), the zombies do not.;
+#alias {afarm_rcount} {
+    #var afarm_rin 0;
+    #if {&room[mobs] > 0} {
+        #foreach {$room[mobs][%*]} afarm_m {
+            #regexp {$afarm_m[name]} {%iaegis} {#math afarm_rin {$afarm_rin + 1}};
+        };
+    };
+};
+
+#NOP -- afarm_rev <move>: the opposite direction into afarm_rv;
+#alias {afarm_rev} {
+    #switch {"%1"} {
+        #case {"n"} {#var afarm_rv s};
+        #case {"s"} {#var afarm_rv n};
+        #case {"e"} {#var afarm_rv w};
+        #case {"w"} {#var afarm_rv e};
+        #case {"ne"} {#var afarm_rv sw};
+        #case {"sw"} {#var afarm_rv ne};
+        #case {"nw"} {#var afarm_rv se};
+        #case {"se"} {#var afarm_rv nw};
+        #case {"u"} {#var afarm_rv d};
+        #case {"d"} {#var afarm_rv u};
+        #default {#var afarm_rv {}};
+    };
+};
+
+#NOP -- Level end with awake robots: cocoon each one, then step back one room along the sweep (the last move reversed). The cocooned robots stay in the end room and the fight is dragged;
+#NOP -- into the room behind it, where the zombies come to you and the ww only meets them. Once per level end. afarm_leave walks forward again before the d.;
+#alias {afarm_cocoon_do} {
+    #var afarm_cocooned 1;
+    #list afarm_mv create {$afarm_sw[$afarm_lvl]};
+    #list afarm_mv size afarm_n;
+    #var afarm_last $afarm_mv[+$afarm_n];
+    afarm_rev {$afarm_last};
+    #if {"$afarm_rv" != ""} {
+        #showme {<178>afarm: $afarm_rin robot(s) at the end of level $afarm_lvl, cocooning them and stepping back ($afarm_rv)<088>};
+        #loop 1 $afarm_rin afarm_ri {ectoplasmic cocoon aegis $afarm_ri};
+        $afarm_rv;
+        #var afarm_back 1;
+    };
 };
 
 #NOP -- A room with no target (no zombie in it): step on while sweeping. While waiting, leave when the wait is over or the level is out of zombies, else look again in 1 s.;
@@ -146,6 +200,7 @@ touch angel rune;
         #math afarm_held {$afarm_now - $afarm_start};
         #var afarm_zin 0;
         #if {$afarm_stack} {afarm_zcount; #if {$afarm_zin > 0} {#var afarm_seenz 1}};
+        #if {$afarm_stack && $afarm_cocoon && !$afarm_cocooned} {afarm_rcount; #if {$afarm_rin > 0} {afarm_cocoon_do}};
         #if {$afarm_zin == 0 && ($afarm_seenz || $afarm_held >= $afarm_hold_s || $afarm_z >= $afarm_exp[+$afarm_lvl])} {
             afarm_leave;
         } {
@@ -163,6 +218,10 @@ touch angel rune;
         #undelay {afarm_glance};
         #var afarm_wait 0;
         #var bot[mobs] {};
+        #if {$afarm_back} {
+            #var afarm_back 0;
+            $afarm_last;
+        };
         #showme {<179>afarm: level $afarm_lvl done ($afarm_z of $afarm_exp[+$afarm_lvl] zombies killed), moving on<088>};
         #math afarm_lvl {$afarm_lvl + 1};
         #var afarm_z 0;
@@ -247,4 +306,4 @@ touch angel rune;
     tt off;
     #showme {<178>afarm: tt is OFF for this run (ww only), afarm_end turns it back on, after a manual stop type tt<088>};
 };
-scaler 20;
+#if {"$afarm_variant" == "ww"} {scaler $afarm_scaler_ww} {scaler $afarm_scaler_quick};

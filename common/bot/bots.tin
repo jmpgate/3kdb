@@ -384,7 +384,8 @@
 .add_bot {aegis7} {aegis-7} {Aegis Global: Lvl 7} {2476} {0} {0};
 .add_bot {troopers} {troopers} {Aegis Global: Lvl 7} {2951} {0} {0};
 .add_bot {aegis_all} {aegis-all} {Aegis Global: All Levels 1-7} {2476} {0} {0};
-.add_bot {afarm} {afarm} {Aegis Global farm: scaler 20, fast level sweeps, 5 s wait at each level end for the zombies (cable)} {2476} {0} {0};
+.add_bot {afarm} {afarm} {Aegis Global farm, quick: scaler 20, fast level sweeps, no whirlwind, for lower scalers (cable)} {2476} {0} {0};
+.add_bot {afarmww} {afarmww} {Aegis Global farm, whirlwind: scaler 150, robots cocooned, zombies stacked and hit with ww (cable)} {2476} {0} {0};
 .add_bot {bombfreaks} {bombfreaks} {Bombfreaks' Abbey} {32427} {1} {0};
 .add_bot {chicken} {chicken} {Murdock Chicken Plant} {14125} {1} {1};
 .add_bot {carnegie} {carnegie2} {Carnegie Hall 2.0 (dungeon): No Celebrities} {2254} {0} {0};

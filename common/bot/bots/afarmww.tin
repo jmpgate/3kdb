@@ -1,0 +1,4 @@
+#NOP -- afarmww: the whirlwind variant of afarm. Max scaler, robots cocooned and left behind, zombies stacked and hit with ww, tt off for the run.;
+#NOP -- Sets the variant request and reads the shared bot file (afarm.tin decides everything else, settings: afarmset).;
+#var afarm_req ww;
+#read common/bot/bots/afarm.tin;
