@@ -41,7 +41,7 @@
 #NOP -- Ported from the old afarm.tin (.a1 to .a5 chained), checked against the map, every step is a valid move.;
 #NOP -- Cable's version: scaler 20 first (the game raises it to your lowest allowed, 72 for cable). Each level is walked end to end WITHOUT targeting anything (the target list is empty);
 #NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the zombie targets come back.;
-#NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: the wait (afarm_hold_s, 5 s) is over, the level is out;
+#NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: a zombie has already been seen or killed at this level end (no wait after the stack, the rest arrived long ago), the wait (afarm_hold_s, 5 s, only for the first arrival) is over, the level is out;
 #NOP -- of zombies (afarm_exp kills counted this level, 8 17 22 21 22), or the game says "There is no zombie here." After the wait a room with only robots or nothing in it moves on at once.;
 #NOP -- STACK (afarmset stack on, default): ww hits everything in the room (no target) and fails in an empty room. So the whole run is soul crush free: tt off at the start, tt back at afarm_end,;
 #NOP -- scx paused. One ww per game round while in combat, and at a level end while a zombie (a name with "zombie") is in the room, when stamina is above afarm_ww_pct (33). No kill commands:;
@@ -96,6 +96,7 @@ touch angel rune;
 #var afarm_wwr -1;
 #var afarm_wwt 0;
 #var afarm_zin 0;
+#var afarm_seenz 0;
 #var afarm_tt 0;
 
 #NOP -- Fast mode: send the sweep of the current level in chunks, then hold. The bot stays paused so its own room stepping does not run alongside.;
@@ -131,6 +132,7 @@ touch angel rune;
 #NOP -- End of a sweep: stop walking, bring the targets back and wait;
 #alias {afarm_hold} {
     #var afarm_wait 1;
+    #var afarm_seenz 0;
     #format {afarm_start} {%T};
     #if {!$afarm_stack} {#var bot[mobs] $botmobs};
     #showme {<178>afarm: end of level $afarm_lvl, $afarm_z of $afarm_exp[+$afarm_lvl] zombies down, waiting up to $afarm_hold_s s<088>};
@@ -143,8 +145,8 @@ touch angel rune;
         #format {afarm_now} {%T};
         #math afarm_held {$afarm_now - $afarm_start};
         #var afarm_zin 0;
-        #if {$afarm_stack} {afarm_zcount};
-        #if {$afarm_zin == 0 && ($afarm_held >= $afarm_hold_s || $afarm_z >= $afarm_exp[+$afarm_lvl])} {
+        #if {$afarm_stack} {afarm_zcount; #if {$afarm_zin > 0} {#var afarm_seenz 1}};
+        #if {$afarm_zin == 0 && ($afarm_seenz || $afarm_held >= $afarm_hold_s || $afarm_z >= $afarm_exp[+$afarm_lvl])} {
             afarm_leave;
         } {
             #undelay {afarm_glance};
@@ -212,13 +214,13 @@ touch angel rune;
         #if {$incombat} {
             afarm_ww;
         } {
-            #if {$afarm_wait} {afarm_zcount; #if {$afarm_zin > 0} {afarm_ww}};
+            #if {$afarm_wait} {afarm_zcount; #if {$afarm_zin > 0} {#var afarm_seenz 1; afarm_ww}};
         };
     };
     #if {$bot[stats][mobs] != $afarm_mk} {
         #math afarm_dk {$bot[stats][mobs] - $afarm_mk};
         #var afarm_mk $bot[stats][mobs];
-        #regexp {$deathReport[mob_killed]} {%izombie} {#math afarm_z {$afarm_z + $afarm_dk}};
+        #regexp {$deathReport[mob_killed]} {%izombie} {#math afarm_z {$afarm_z + $afarm_dk}; #if {$afarm_wait} {#var afarm_seenz 1}};
         #if {$afarm_wait} {#undelay {afarm_rt}; #delay {afarm_rt} {afarm_retarget} {1}};
     };
 };
