@@ -319,7 +319,7 @@
 #alias {psi_pump_start} {
 	#math pump_tries {$pump_tries + 1};
 	#if {$pump_tries > 3} {
-		psi_pump_fail {still fighting after 3 tries};
+		psi_pump_busy;
 	} {
 		#var pump_stage 1;
 				#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
@@ -361,6 +361,15 @@
 	#undelay {pump_guard};
 	#var pump_stage 0;
 	#showme {<178>pump: refilled, back in the room, continuing<088>};
+	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} {1.5}};
+};
+
+#NOP -- psi_pump_busy: still fighting after the fold retries. Not a real failure, so the strategy stays ON and pump_empty stays 1: the next bot kill tries again, the bot goes on now.;
+#alias {psi_pump_busy} {
+	#undelay {pump_guard};
+	#undelay {pump_retry};
+	#showme {<178>pump: still fighting, no fold possible now, will try again after the next kill<088>};
+	#var pump_stage 0;
 	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} {1.5}};
 };
 
