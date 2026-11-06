@@ -1,13 +1,36 @@
+#NOP -- Persistent settings, outside the bot class so .stop keeps them. afarmset <minwait|quiet> <seconds>;
+#if {&{afarm_minwait} == 0} {#var afarm_minwait 10};
+#if {&{afarm_quiet} == 0} {#var afarm_quiet 15};
+#alias {afarmset} {
+    #regexp {%2} {^{\d+}$} {
+        #switch {"%1"} {
+            #case {"minwait"} {#var afarm_minwait %2; #showme {<178>afarm: waits at least %2 s at the end of each level<088>}};
+            #case {"quiet"} {#var afarm_quiet %2; #showme {<178>afarm: leaves a level after %2 s without a zombie seen or killed<088>}};
+            #default {#showme {<118>usage: afarmset <minwait|quiet> <seconds> (now minwait $afarm_minwait, quiet $afarm_quiet)<088>}};
+        };
+    } {
+        #showme {<118>usage: afarmset <minwait|quiet> <seconds> (now minwait $afarm_minwait, quiet $afarm_quiet)<088>};
+    };
+};
+
 #class {bot} {kill}
 #class {bot} {open}
 
+#var check_room 1;
+
 #showme ---- AEGIS GLOBAL FARM  ----;
-#showme ----  ZOMBIES, LEVELS 1-5  ----;
+#showme ----  ZOMBIES, LEVELS 1-5: SWEEP, THEN WAIT AT THE END OF EACH LEVEL  ----;
 
-#NOP -- Ported from the old afarm.tin (.a1 to .a5 chained). Each sweep after the first starts with d, so the five run as one route from the Level 1 start room (2476) down to Level 5. Checked against the map, every step is a valid move.;
-#NOP -- Only the zombies are targeted, as the old corpsetrig (kill zombie). No robots, so there is no snare or skipRobots handling.;
+#NOP -- Ported from the old afarm.tin (.a1 to .a5 chained), checked against the map, every step is a valid move.;
+#NOP -- Cable's version: scaler 20 first (the game raises it to your lowest allowed, 72 for cable). Each level is walked end to end WITHOUT fighting (the target list is empty);
+#NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the target list comes back: only zombies that arrive;
+#NOP -- are killed. It leaves for the next level (the d step) after afarm_minwait seconds AND afarm_quiet seconds with no zombie seen or killed. The walk then continues;
+#NOP -- with the next sweep, the last wait is level 5.;
+#NOP -- How it works: check_room is on, so a room without a target calls .check_room (below) instead of stepping. Walking mode steps on, waiting mode glances every 2 s.;
+#NOP -- afarm_hold and afarm_end are steps of the path (aliases). The scaler stays at what the game set after the run, scaler 150 puts it back.;
 
-#var {bot[path]} {e;e;s;w;e;e;e;s;w;s;w;n;w;s;e;s;e;s;e;n;e;s;e;e;n;w;s;w;n;n;e;e;n;w;n;w;n;e;e;d;w;n;e;w;w;s;w;w;n;w;s;w;n;w;e;s;s;w;s;e;e;n;e;e;e;e;e;e;s;w;w;w;w;w;s;w;w;s;e;s;e;n;n;e;e;e;e;s;w;s;w;n;w;d;w;s;e;w;n;w;s;n;n;n;w;s;s;n;w;w;e;e;n;w;w;e;e;n;w;w;e;e;e;n;w;w;e;e;n;w;w;e;e;e;e;w;w;s;e;e;w;w;s;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;w;e;n;w;w;e;e;n;n;n;w;n;w;n;s;e;n;e;w;s;e;e;e;w;w;d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w};
+#NOP -- The path: five sweeps, each followed by afarm_hold, and afarm_end last (the bot completes after the final wait);
+#var {bot[path]} {e;e;s;w;e;e;e;s;w;s;w;n;w;s;e;s;e;s;e;n;e;s;e;e;n;w;s;w;n;n;e;e;n;w;n;w;n;e;e;afarm_hold;d;w;n;e;w;w;s;w;w;n;w;s;w;n;w;e;s;s;w;s;e;e;n;e;e;e;e;e;e;s;w;w;w;w;w;s;w;w;s;e;s;e;n;n;e;e;e;e;s;w;s;w;n;w;afarm_hold;d;w;s;e;w;n;w;s;n;n;n;w;s;s;n;w;w;e;e;n;w;w;e;e;n;w;w;e;e;e;n;w;w;e;e;n;w;w;e;e;e;e;w;w;s;e;e;w;w;s;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;w;e;n;w;w;e;e;n;n;n;w;n;w;n;s;e;n;e;w;s;e;e;e;w;w;afarm_hold;d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;afarm_hold;d;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;e;s;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;afarm_hold;afarm_end};
 
 #NOP -- mobs are evil, set rolm to angel;
 touch angel rune;
@@ -34,5 +57,61 @@ touch angel rune;
 #list botmobs add {{{long} {Ravaged zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Shuffling zombie} {target} {zombie}}};
 
+#var afarm_wait 0;
+#var afarm_lvl 1;
+#var afarm_start 0;
+#var afarm_seen 0;
+#var afarm_kills 0;
+
+#NOP -- End of a sweep: stop walking, bring the targets back and wait;
+#alias {afarm_hold} {
+    #var afarm_wait 1;
+    #format {afarm_start} {%T};
+    #var afarm_seen $afarm_start;
+    #var afarm_kills $bot[stats][mobs];
+    #var bot[mobs] $botmobs;
+    #showme {<178>afarm: end of level $afarm_lvl, waiting for the zombies (at least $afarm_minwait s, then $afarm_quiet s quiet)<088>};
+    ..;
+};
+
+#NOP -- A room with no target: step on while sweeping, or keep waiting. Leaves when the room has been quiet long enough and nothing is fighting.;
+#alias {.check_room} {
+    #if {$afarm_wait} {
+        #format {afarm_now} {%T};
+        #if {$bot[stats][mobs] != $afarm_kills} {#var afarm_kills $bot[stats][mobs]; #var afarm_seen $afarm_now};
+        #if {$incombat} {#var afarm_seen $afarm_now};
+        #math afarm_idle {$afarm_now - $afarm_seen};
+        #math afarm_held {$afarm_now - $afarm_start};
+        #if {$afarm_held >= $afarm_minwait && $afarm_idle >= $afarm_quiet} {
+            afarm_leave;
+        } {
+            #undelay {afarm_glance};
+            #delay {afarm_glance} {..} {2};
+        };
+    } {
+        #var bot[walk] 1;
+        .botStep;
+    };
+};
+
+#alias {afarm_leave} {
+    #undelay {afarm_glance};
+    #var afarm_wait 0;
+    #var bot[mobs] {};
+    #showme {<179>afarm: level $afarm_lvl cleared ($bot[stats][mobs] zombies so far), moving on<088>};
+    #math afarm_lvl {$afarm_lvl + 1};
+    #var bot[walk] 1;
+    .botStep;
+};
+
+#alias {afarm_end} {
+    #showme {<179>afarm: all five levels done<088>};
+};
+
+#NOP -- Sweep mode from the start: nothing is targeted until the first hold. Runs after generic.tin has copied botmobs, see the last lines of this file.;
+
 #class {bot} {close}
 #read common/bot/generic.tin;
+#NOP -- generic.tin copied the list into bot[mobs]. Empty it for the first sweep and set the scaler (it applies to the next dungeon entry);
+#if {!$botResume} {#var bot[mobs] {}};
+scaler 20;
