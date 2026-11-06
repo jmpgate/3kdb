@@ -193,7 +193,7 @@
     say reforge %2 on ground with some from %3 to defense;
     say reforge %2 on ground with little from %3 to defense;
 } {1};
-#NOP -- Manual refill trip. While the pumpfill strategy runs (pump_stage above 0) psi_pump_short in the guild actions handles the shortage instead.;
+#NOP -- Manual refill trip. During a pumpfill run (pump_stage above 0) the bank was already visited first, so a shortage there fails the run instead (guild actions).;
 #action {^Jim says: It will cost you %1 coins to refuel} {#if {$pump_stage == 0} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill}} {4};
 #action {^The guacamole coating Cable finally oozes off.} {wear all} {4};
 #NOP -- DUPLICATE of common/actions.tin (say yes when the name is ours), same effect. Priority 6 so that one runs and this one;

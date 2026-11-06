@@ -230,14 +230,12 @@
 #NOP and the bot goes on. Turn it on again by hand (strategy pumpfill) once you stand in a good room. Failures at the refill, walk or return stage do the same and fold back;
 #NOP if you are in the guild. "You can't focus on folding while fighting" retries 3 times, 3 seconds apart, without disabling anything.;
 #NOP Needs about 50000 coins in the bank (the route withdraws 50000 for the refill and 25000 on the way out, like refill_apump).;
-#NOP Short of coins anyway ("You don't have enough money on you for the refill"): one trip back to the bank for the exact price Jim named, then refill again.;
-#NOP A second shortage means the bank is empty: the run fails like any other (strategy off, fold back, bot goes on).;
+#NOP The bank comes first on every run. If Jim still says you are short of coins the bank is below the price: the run fails at once (strategy off, fold back, bot goes on).;
 #NOP ======================================================================;
 #var pump_empty 0;
 #var pump_stage 0;
 #var pump_tries 0;
 #var pump_paused 0;
-#var pump_short 0;
 
 #alias {psi_pump_empty} {
 	#var pump_empty 1;
@@ -278,8 +276,7 @@
 		psi_pump_fail {still fighting after 3 tries};
 	} {
 		#var pump_stage 1;
-		#var pump_short 0;
-		#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
+				#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
 		#undelay {pump_guard};
 		#delay {pump_guard} {psi_pump_fail {fold reality gave no result in 10 seconds, this room probably does not allow it}} {10};
 		fold reality;
@@ -303,20 +300,9 @@
 	};
 } {2};
 
-#NOP -- psi_pump_short <coins>: stage 2 only. One bank trip for the price Jim named, then the second shortage fails the run;
-#alias {psi_pump_short} {
-	#math pump_short {$pump_short + 1};
-	#if {$pump_short > 1} {
-		psi_pump_fail {not enough coins in the bank, Jim wants %1};
-	} {
-		#undelay {pump_guard};
-		#delay {pump_guard} {psi_pump_fail {the bank trip and refill took more than 60 seconds}} {60};
-		#showme {<178>pump: short of coins, back to the bank for %1<088>};
-		e;e;e;e;e;e;ne;e;deposit all;withdraw %1;w;sw;w;w;w;w;w;w;refill;
-	};
-};
+#NOP -- Short of coins in the clinic: the route already withdrew 50000 at the bank, so the bank is below the price. Fail at once.;
 #action {^Jim says: It will cost you %1 coins to refuel %*You don't have enough money} {
-	#if {$pump_stage == 2} {psi_pump_short %1};
+	#if {$pump_stage == 2} {psi_pump_fail {not enough coins in the bank, Jim wants %1}};
 } {2};
 
 #action {There is no reason to 'refill' here.} {
