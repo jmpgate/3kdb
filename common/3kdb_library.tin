@@ -650,7 +650,7 @@
 .add_library {bot_report} {bot} {displays the progress and spoils of the current bot} {'bot_report'} {common/bot/generic.tin};
 .add_library {playercheck} {bot} {toggles the playercheck} {'playercheck'} {common/bot/generic.tin};
 .add_library {autocollect} {bot} {toggles picking up all items} {'autocollect'} {common/aliases.tin};
-.add_library {pathrun} {bot} {pauses the loaded bot and walks the rest of its path to gather hunting mobs in the last room, pathrun stop cancels} {'pathrun'} {common/bot/generic.tin};
+.add_library {pathrun} {bot} {pauses the loaded bot and sends the rest of its path at once to gather hunting mobs in the last room} {'pathrun'} {common/bot/generic.tin};
 .add_library {botlist} {bot} {displays all available bots to run} {'botlist'} {common/bot/bots.tin};
 .add_library {.stop} {bot} {stop and kill the bot} {'.stop'} {common/bot/generic.tin};
 .add_library {.pause} {bot} {pauses the bot} {'.pause'} {common/bot/generic.tin};
