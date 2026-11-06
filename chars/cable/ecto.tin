@@ -136,7 +136,8 @@
         #showme {<178>ecto: busy, ignored the tell from %1 ("%2")<088>};
         _ecto_reply {%1} {ecto busy, try again in a few seconds};
     };
-    #if {$ecto_ok} {_ecto_begin {%1} {$ecto_ty}};
+    #NOP -- The player name goes out lowercase: the game answered "Send what to whom?" to [send armor to Again, every working [send in the old logs had the name in lowercase.;
+    #if {$ecto_ok} {_ecto_begin {$ecto_pl} {$ecto_ty}};
 };
 
 #NOP -- The job's own actions (send results). The item description lines are handled by THE WATCHER, which is armed by [ea itself.;
