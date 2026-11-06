@@ -1,7 +1,7 @@
 #NOP ======================================================================;
 #NOP ecto: make and send ectoplasmic armor to whitelisted players, private to cable.;
 #NOP TWO PARTS. (1) ALWAYS ON, strategy or not: every [ea you send (by hand, equip, eaforge or the bot) is watched. A piece with no resistance block (0 ac) is disposed at once,
-#NOP at once with  dispose ectoplasm  (the keyword the game takes; the piece just picked up is first in the inventory). See THE WATCHER below.
+#NOP at once with  dispose ectoplasm  (the keyword the game takes, the piece just picked up is first in the inventory). See THE WATCHER below.
 #NOP (2) Only with the ecto strategy on: answering tells and the make-and-send job below.
 #NOP A whitelisted player tells you exactly "ecto <type>" (two words). Types: armor shield helmet boots gloves cloak amulet other.;
 #NOP The script then loops [ea <type>, which makes the piece, picks it up and looks at it, and reads the resistances:;
@@ -294,7 +294,7 @@
 #NOP -- THE WATCHER (always on, strategy or not). commands.tin [ea calls _ecto_watch <type> first. That arms the line actions (class ecto_watch);;
 #NOP -- they stay for 8 s after the last [ea or item line, and while a job runs. Per piece: "<type>: Taken." starts it, the resistance block ("N edged, N blunt, ...") means it has ac,;
 #NOP -- no block right after the condition line ("The gloves are in perfect condition.") means 0 ac. A 0 ac piece is disposed at once with  dispose ectoplasm  (the piece just picked up is;
-#NOP -- the first one in the inventory, and ectoplasm is the keyword the game takes; ectoplasmic gloves did not work). Pieces with ac are never touched here (the job disposes its own low ones).;
+#NOP -- the first one in the inventory, and ectoplasm is the keyword the game takes, ectoplasmic gloves did not work). Pieces with ac are never touched here (the job disposes its own low ones).;
 #NOP -- In a quick burst of [ea the newest piece is the first in the inventory, not always the one being judged. That is accepted, ectoplasm pieces are cheap.;
 
 #NOP -- Called by [ea with the type word;
