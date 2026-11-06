@@ -7,7 +7,7 @@
 #var bot_message_2 '---- NO WILDLIFE ----';
 #show $bot_message_1;#show $bot_message_2;
 
-#NOP -- Cable's dur bot, ported from the old der.tin (the version with the vampire targets). Same 748 step path as derthalas, checked against the map from 4690, and it ends back at 4690.;
+#NOP -- Cable's der bot, ported from the old der.tin (the version with the vampire targets). Same 748 step path as derthalas, checked against the map from 4690, and it ends back at 4690.;
 #NOP -- Targets are exactly the names the old der.tin trigger matched: undead elves, ghouls, wisps and the vampires. The libertine names in the old file were joined with semicolons so they never matched, and Elven hunter was only in its switch, so neither is targeted here.;
 #NOP -- Keywords are the old ones.;
 
