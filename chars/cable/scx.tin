@@ -265,7 +265,6 @@ _scx_save;
         #if {$cable_up == 1} {
             #if {$scx_ap_down == 1} {#var scx_ap_empty 0; #var scx_ap_down 0};
         } {
-            #if {$scx_ap_down == 0 && &{pump_stage}} {psi_pump_probe};
             #var scx_ap_down 1;
             #var scx_ap_ok 0;
             #var scx_ap_txt {not on the bar};

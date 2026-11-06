@@ -274,6 +274,27 @@
 	};
 } {4};
 
+#NOP -- psi_pump_watch, once per guild beat (heartbeat.tin), independent of scx: with the pumpfill strategy on, a bar line without Ap probes the pump once;
+#NOP -- (pump_absent stays 1 until Ap is on the bar again, so it is one status per missing spell, not one per beat).;
+#var pump_absent 0;
+#alias {psi_pump_watch} {
+	#var pump_on 0;
+	checkStrategy {pumpfill} {#var pump_on 1};
+	#if {$pump_on && $pump_stage == 0 && $pump_empty == 0 && "$mip[gline][1]" != ""} {
+		#var pump_ap 0;
+		#var pump_bl {$mip[gline][1]};
+		#list pump_bl explode { };
+		#foreach $pump_bl[%*] pump_bk {
+			#if {"$pump_bk" == "Ap" || "$pump_bk" == "Ap:"} {#var pump_ap 1};
+		};
+		#if {$pump_ap} {
+			#var pump_absent 0;
+		} {
+			#if {$pump_absent == 0} {#var pump_absent 1; psi_pump_probe};
+		};
+	};
+};
+
 #NOP -- Called by the bot after every registered kill. Only acts for the pumpfill strategy, an empty pump, no fight left and no run going;
 #alias {psi_after_kill} {
 	#var pump_on 0;
@@ -317,6 +338,7 @@
 
 #action {^Jim says: Filling you up with %* of adrenaline for a cost of %* coins.} {
 	#var pump_empty 0;
+	#var pump_absent 0;
 	apump $pumpat;
 	#if {$pump_stage == 2} {
 		#undelay {pump_guard};

@@ -232,6 +232,7 @@
 		};
 	};
   gp_round_maintenance;
+  psi_pump_watch;
 };
 
 #NOP -- Alias to check if the power is active;
