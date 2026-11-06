@@ -94,7 +94,9 @@
 
 #NOP -- [ea <item> makes an ectoplasmic item and drops it at your feet. One alias, no trigger and no delay: the item name is the argument,;
 #NOP -- so it casts, picks the item up and looks at it in order. Extra commands in a round cost stamina, which is accepted here.;
+#NOP -- ecto.tin (when loaded) watches every [ea: a piece with 0 ac is disposed at once by its full name, strategy or not.;
 #alias {[ea} {
+    #if {&{ecto_loaded}} {_ecto_watch {%0}};
     #send {[ea %0};
     get %0;
     l at %0;
