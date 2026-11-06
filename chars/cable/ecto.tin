@@ -1,0 +1,427 @@
+#NOP ======================================================================;
+#NOP ecto: make and send ectoplasmic armor to whitelisted players, private to cable.;
+#NOP A whitelisted player tells you exactly "ecto <type>" (two words). Types: armor shield helmet boots gloves cloak amulet other.;
+#NOP The script then loops [ea <type>, which makes the piece, picks it up and looks at it, and reads the resistances:;
+#NOP   no resistance block (no ac) or edged/blunt under the minimum: dispose <type> and make another;
+#NOP   good piece: [send <type> to <player>. Done when the game says **POOF** **KERBLOWIE** ... disappears!;
+#NOP Pace: one make per 2 s in combat, up to 5 a round out of combat (0.4 s apart). Each make is judged before the next, so a dispose never hits the wrong copy.;
+#NOP [send works only every other round: "You cannot send another item so quickly." retries every 2.5 s (5 times). After a send the next tell waits ecto cd seconds (4).;
+#NOP Further tells are ignored (showme only, or a tell back with ecto reply on) until the job ends and the cooldown is over. A job ends on a send, 60 failed makes, or 120 s.;
+#NOP Strategy: ecto (tp.ecto, or ecto on|off). Default minimums: armor 50 edged / 50 blunt, everything else 24 / 24 (ecto min <type|all> <edged> <blunt>).;
+#NOP Commands: ecto (status), ecto on|off, ecto whitelist [name | remove name], ecto min <type|all> <e> <b>, ecto cd <sec>, ecto reply on|off, ecto stop, ecto help.;
+#NOP The tell action runs at priority 1 and sets the chat[act_tell] flag the chatlog tell action (priority 2) would set, because tt++ fires only ONE action per line.;
+#NOP That keeps the tell flagged for the chat log. The job's own line actions exist only while a job runs (class ecto_job) and are removed at the end.;
+#NOP Caveat: dispose and [send use the type word (armor, gloves) like the old aliases. An item of yours in the inventory with the same word can be picked first.;
+#NOP State file: chars/cable/private/ecto.tin (whitelist, minimums). Log: chars/cable/private/ecto.log (one line per make with its resistances).;
+#NOP To remove: delete this file, the #read line in config.tin and the ecto row in cable_tp_map (maintain.tin).;
+#NOP ======================================================================;
+
+#NOP -- Settings and state (outside the class so a reload keeps them);
+#if {&{ecto_state} == 0} {#var ecto_state idle};
+#if {&{ecto_types} == 0} {#var ecto_types {armor;shield;helmet;boots;gloves;cloak;amulet;other}};
+#if {&{ecto_cd} == 0} {#var ecto_cd 4};
+#if {&{ecto_reply} == 0 && &{ecto_reply_init} == 0} {#var ecto_reply_init 1; #var ecto_reply 0};
+#if {&{ecto_max} == 0} {#var ecto_max 60};
+#if {&{ecto_job_max} == 0} {#var ecto_job_max 120};
+#if {&{ecto_cd_until} == 0} {#var ecto_cd_until 0};
+#if {&{ecto_sent_n} == 0} {#var ecto_sent_n 0};
+#if {&{ecto_att_n} == 0} {#var ecto_att_n 0};
+#if {&{ecto_good_n} == 0} {#var ecto_good_n 0};
+#if {&{ecto_log} == 0} {#var ecto_log {chars/cable/private/ecto.log}};
+#if {&{ecto_wl} == 0} {#list ecto_wl clear};
+
+#class {ecto_mod} {kill};
+#class {ecto_mod} {open};
+
+#NOP -- Save and load the whitelist and settings;
+#alias {_ecto_save} {
+    #class ecto_saved kill;
+    #class ecto_saved open;
+    #var xecto_wl $ecto_wl;
+    #var xecto_min $ecto_min;
+    #var xecto_reply $ecto_reply;
+    #var xecto_cd $ecto_cd;
+    #class ecto_saved close;
+    #class ecto_saved write chars/cable/private/ecto.tin;
+    #class ecto_saved kill;
+};
+#alias {_ecto_load} {
+    #read chars/cable/private/ecto.tin;
+    #var ecto_wl $xecto_wl;
+    #if {"$ecto_wl" == "$xecto_wl"} {#list ecto_wl clear};
+    #var ecto_min $xecto_min;
+    #if {"$ecto_min" == "$xecto_min"} {#unvar ecto_min};
+    #var ecto_reply $xecto_reply;
+    #if {"$ecto_reply" != "0" && "$ecto_reply" != "1"} {#var ecto_reply 0};
+    #var ecto_cd $xecto_cd;
+    #if {"$ecto_cd" == "$xecto_cd"} {#var ecto_cd 4};
+    #foreach {$ecto_types} ecto_t {
+        #if {&{ecto_min[$ecto_t][e]} == 0} {
+            #if {"$ecto_t" == "armor"} {#var ecto_min[$ecto_t][e] 50; #var ecto_min[$ecto_t][b] 50} {#var ecto_min[$ecto_t][e] 24; #var ecto_min[$ecto_t][b] 24};
+        };
+    };
+};
+
+#NOP -- Register the strategy once, like scx.tin does;
+#if {&strategyList[] > 0} {
+    #list strategyList indexate name;
+    #list strategyList find {ecto} ecto_si;
+    #if {!$ecto_si} {
+        #list strategyList add {{{guild} {psicorps} {name} {ecto} {active} {0} {description} {Cable: answer "ecto <type>" tells from whitelisted players by making and sending ectoplasmic armor (ecto, tp.ecto)}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP -- ---------------------------------------------------------------------;
+#NOP -- Tell trigger. Priority 1 beats the chatlog tell action, so it sets the same flag first.;
+#NOP -- The $ anchor keeps it to exactly two words after the colon: any other tell still reaches the chatlog action.;
+#action {^%w tells you: ecto %w$} {
+    #var chat[act_tell][from] %1;
+    #delay 10 {#unvar chat[act_tell][from]};
+    _ecto_tell {%1} {%2};
+} {1};
+
+#alias {_ecto_strat} {
+    #var ecto_strat 0;
+    #foreach $strategyActive[%*] ecto_item {
+        #if {"$ecto_item[name]" == "ecto"} {#var ecto_strat 1};
+    };
+};
+
+#NOP -- _ecto_in <word> <semicolon list>: sets ecto_hit to 1 when the word is in the list;
+#alias {_ecto_in} {
+    #var ecto_hit 0;
+    #foreach {%2} ecto_w {
+        #if {"$ecto_w" == "%1"} {#var ecto_hit 1};
+    };
+};
+#alias {_ecto_listed} {
+    #var ecto_hit 0;
+    #foreach {$ecto_wl[%*]} ecto_w {
+        #if {"$ecto_w" == "%1"} {#var ecto_hit 1};
+    };
+};
+
+#NOP -- _ecto_reply <player> <text>: a tell back, only with ecto reply on;
+#alias {_ecto_reply} {
+    #if {$ecto_reply == 1} {tell %1 %2};
+};
+
+#NOP -- _ecto_tell <player> <type>: the checks, in order. Silent when the strategy is off or the player is not listed.;
+#alias {_ecto_tell} {
+    #var ecto_ok 1;
+    _ecto_strat;
+    #if {!$ecto_strat} {#var ecto_ok 0};
+    #format {ecto_pl} {%l} {%1};
+    #format {ecto_ty} {%l} {%2};
+    #if {$ecto_ok} {_ecto_listed {$ecto_pl}; #if {!$ecto_hit} {#var ecto_ok 0}};
+    #if {$ecto_ok} {
+        _ecto_in {$ecto_ty} {$ecto_types};
+        #if {!$ecto_hit} {
+            #var ecto_ok 0;
+            #showme {<178>ecto: %1 asked for "%2", types are $ecto_types<088>};
+            _ecto_reply {%1} {ecto types: $ecto_types};
+        };
+    };
+    #format {ecto_now} {%T};
+    #if {$ecto_ok && ("$ecto_state" != "idle" || $ecto_now < $ecto_cd_until)} {
+        #var ecto_ok 0;
+        #showme {<178>ecto: busy, ignored the tell from %1 ("%2")<088>};
+        _ecto_reply {%1} {ecto busy, try again in a few seconds};
+    };
+    #if {$ecto_ok} {_ecto_begin {%1} {$ecto_ty}};
+};
+
+#NOP -- The job's line actions. Defined at the start of a job and removed at its end (class ecto_job), so they never shadow other actions between jobs.;
+#alias {_ecto_arm} {
+    #class {ecto_job} {kill};
+    #class {ecto_job} {open};
+    #action {^$ecto_type: Taken.} {#var ecto_got 1} {1};
+    #action {^The %+ in perfect condition.} {_ecto_cond} {1};
+    #action {^This armor has the following resistances:} {_ecto_reshead} {1};
+    #NOP -- %%1 and %%2: this body is inside an alias, so single percent arguments would be filled with the alias arguments;
+    #action {^%d edged, %d blunt, %*} {_ecto_res %%1 %%2} {1};
+    #action {^**POOF** **KERBLOWIE** %* ectoplasmic %*} {_ecto_done} {1};
+    #action {^You cannot send another item so quickly.} {_ecto_sendwait} {1};
+    #action {^Send what to whom?} {_ecto_fail {the game rejected the send command}} {1};
+    #class {ecto_job} {close};
+};
+
+#alias {_ecto_end} {
+    #class {ecto_job} {kill};
+    #undelay {ecto_guard};
+    #undelay {ecto_next};
+    #undelay {ecto_job};
+    #var ecto_state idle;
+    #format {ecto_now} {%T};
+    #math ecto_cd_until {$ecto_now + $ecto_cd};
+};
+
+#alias {_ecto_stamp} {
+    #format {ecto_stamp} {%t} {%Y-%m-%d %H:%M:%S};
+};
+
+#NOP -- _ecto_begin <player> <type>;
+#alias {_ecto_begin} {
+    #var ecto_who {%1};
+    #var ecto_type {%2};
+    #var ecto_tries 0;
+    #var ecto_noget 0;
+    #var ecto_sendtry 0;
+    #var ecto_state wait;
+    _ecto_arm;
+    #undelay {ecto_job};
+    #delay {ecto_job} {_ecto_fail {the job took more than $ecto_job_max seconds}} {$ecto_job_max};
+    _ecto_stamp;
+    #line log {$ecto_log} {$ecto_stamp JOB player=$ecto_who type=$ecto_type min=$ecto_min[$ecto_type][e]/$ecto_min[$ecto_type][b]};
+    #showme {<178>ecto: making $ecto_type for $ecto_who (needs $ecto_min[$ecto_type][e] edged, $ecto_min[$ecto_type][b] blunt)<088>};
+    _ecto_attempt;
+};
+
+#NOP -- One make. [ea (commands.tin) makes it, picks it up and looks at it. The look output arrives as the lines above.;
+#alias {_ecto_attempt} {
+    #if {"$ecto_state" == "wait"} {
+        #math ecto_tries {$ecto_tries + 1};
+        #math ecto_att_n {$ecto_att_n + 1};
+        #if {$ecto_tries > $ecto_max} {
+            _ecto_fail {no good $ecto_type in $ecto_max makes};
+        } {
+            #var ecto_state look;
+            #var ecto_got 0;
+            #var ecto_res_seen 0;
+            #undelay {ecto_guard};
+            #delay {ecto_guard} {_ecto_none} {8};
+            [ea $ecto_type;
+            #if {$incombat} {#var action_round $mip[round]};
+        };
+    };
+};
+
+#NOP -- "The gloves are in perfect condition." ends the description. A block with resistances follows within the same packet, none for a dud: judge as a dud after 1.5 s.;
+#alias {_ecto_cond} {
+    #if {"$ecto_state" == "look" && $ecto_res_seen == 0} {
+        #undelay {ecto_guard};
+        #delay {ecto_guard} {_ecto_none} {1.5};
+    };
+};
+#alias {_ecto_reshead} {
+    #if {"$ecto_state" == "look"} {
+        #var ecto_res_seen 1;
+        #undelay {ecto_guard};
+        #delay {ecto_guard} {_ecto_none} {4};
+    };
+};
+
+#NOP -- _ecto_res <edged> <blunt>: the first line of the resistance block;
+#alias {_ecto_res} {
+    #if {"$ecto_state" == "look"} {
+        #undelay {ecto_guard};
+        #var ecto_e %1;
+        #var ecto_b %2;
+        #var ecto_state judge;
+        _ecto_stamp;
+        #line log {$ecto_log} {$ecto_stamp MAKE type=$ecto_type try=$ecto_tries e=$ecto_e b=$ecto_b};
+        #if {$ecto_e >= $ecto_min[$ecto_type][e] && $ecto_b >= $ecto_min[$ecto_type][b]} {
+            #math ecto_good_n {$ecto_good_n + 1};
+            _ecto_send;
+        } {
+            #showme {<178>ecto: $ecto_type try $ecto_tries is $ecto_e edged / $ecto_b blunt, too low, disposing<088>};
+            _ecto_bad;
+        };
+    };
+};
+
+#NOP -- No resistance block, or nothing came back at all;
+#alias {_ecto_none} {
+    #if {"$ecto_state" == "look"} {
+        #var ecto_state judge;
+        _ecto_stamp;
+        #if {$ecto_got} {
+            #var ecto_noget 0;
+            #line log {$ecto_log} {$ecto_stamp MAKE type=$ecto_type try=$ecto_tries noac};
+            #showme {<178>ecto: $ecto_type try $ecto_tries has no ac, disposing<088>};
+            _ecto_bad;
+        } {
+            #math ecto_noget {$ecto_noget + 1};
+            #line log {$ecto_log} {$ecto_stamp MAKE type=$ecto_type try=$ecto_tries nothing};
+            #if {$ecto_noget >= 3} {
+                _ecto_fail {[ea gave no item 3 times in a row (psi or stamina?)};
+            } {
+                #var ecto_state wait;
+                _ecto_schedule;
+            };
+        };
+    };
+};
+
+#NOP -- A bad piece: dispose it (only when it was picked up) and make the next one after the pace delay;
+#alias {_ecto_bad} {
+    #var ecto_noget 0;
+    #if {$ecto_got} {dispose $ecto_type};
+    #var ecto_state wait;
+    _ecto_schedule;
+};
+#alias {_ecto_schedule} {
+    #if {$incombat} {#var ecto_sp 2} {#var ecto_sp 0.4};
+    #undelay {ecto_next};
+    #delay {ecto_next} {_ecto_attempt} {$ecto_sp};
+};
+
+#NOP -- A good piece: send it;
+#alias {_ecto_send} {
+    #var ecto_state send;
+    #math ecto_sendtry {$ecto_sendtry + 1};
+    #undelay {ecto_guard};
+    #delay {ecto_guard} {_ecto_fail {no answer to [send, the $ecto_type is still in your inventory}} {8};
+    #showme {<178>ecto: sending $ecto_type to $ecto_who ($ecto_e edged / $ecto_b blunt)<088>};
+    [send $ecto_type to $ecto_who;
+};
+#alias {_ecto_sendwait} {
+    #if {"$ecto_state" == "send"} {
+        #if {$ecto_sendtry >= 5} {
+            _ecto_fail {[send was still on cooldown after 5 tries, the $ecto_type is in your inventory};
+        } {
+            #undelay {ecto_guard};
+            #delay {ecto_guard} {_ecto_send} {2.5};
+        };
+    };
+};
+
+#alias {_ecto_done} {
+    #if {"$ecto_state" == "send"} {
+        #math ecto_sent_n {$ecto_sent_n + 1};
+        _ecto_stamp;
+        #line log {$ecto_log} {$ecto_stamp SENT player=$ecto_who type=$ecto_type tries=$ecto_tries e=$ecto_e b=$ecto_b};
+        #showme {<179>ecto: sent $ecto_type to $ecto_who after $ecto_tries makes ($ecto_e edged / $ecto_b blunt)<088>};
+        _ecto_reply {$ecto_who} {ecto: sent you the $ecto_type};
+        _ecto_end;
+    };
+};
+
+#NOP -- _ecto_fail <reason>;
+#alias {_ecto_fail} {
+    #if {"$ecto_state" != "idle"} {
+        _ecto_stamp;
+        #line log {$ecto_log} {$ecto_stamp FAIL player=$ecto_who type=$ecto_type why=%0};
+        #showme {<faa>ecto: FAILED for $ecto_who, %0<088>};
+        _ecto_reply {$ecto_who} {ecto failed, try again later};
+        _ecto_end;
+    };
+};
+
+#NOP -- ---------------------------------------------------------------------;
+#NOP -- Commands;
+#NOP -- _ecto_names: the whitelist as plain text in ecto_names, the count in ecto_n;
+#alias {_ecto_names} {
+    #var ecto_names {};
+    #var ecto_n 0;
+    #foreach {$ecto_wl[%*]} ecto_w {
+        #cat ecto_names {$ecto_w };
+        #math ecto_n {$ecto_n + 1};
+    };
+    #if {$ecto_n == 0} {#var ecto_names {(nobody)}};
+};
+
+#alias {_ecto_wl} {
+    #if {"%1" == ""} {
+        _ecto_names;
+        #showme {<178>ecto whitelist ($ecto_n): $ecto_names<088>};
+    } {
+        #if {"%1" == "remove"} {
+            #format {ecto_nm} {%l} {%2};
+            #var ecto_new {};
+            #list ecto_new clear;
+            #foreach {$ecto_wl[%*]} ecto_w {
+                #if {"$ecto_w" != "$ecto_nm"} {#list ecto_new add {$ecto_w}};
+            };
+            #var ecto_wl $ecto_new;
+            _ecto_save;
+            #showme {<178>ecto whitelist: removed $ecto_nm<088>};
+        } {
+            #format {ecto_nm} {%l} {%1};
+            _ecto_listed {$ecto_nm};
+            #if {$ecto_hit} {
+                #showme {<178>ecto whitelist: $ecto_nm is already on it<088>};
+            } {
+                #list ecto_wl add {$ecto_nm};
+                _ecto_save;
+                #showme {<178>ecto whitelist: added $ecto_nm<088>};
+            };
+        };
+    };
+};
+
+#alias {_ecto_min} {
+    #var ecto_mt {%1};
+    #if {"%1" == "" || "%2" == "" || "%3" == ""} {
+        #showme {<118>usage: ecto min <type|all> <edged> <blunt><088>};
+    } {
+        #regexp {%2 %3} {^{\d+} {\d+}$} {
+            #if {"%1" == "all"} {
+                #foreach {$ecto_types} ecto_t {#var ecto_min[$ecto_t][e] %2; #var ecto_min[$ecto_t][b] %3};
+                _ecto_save;
+                #showme {<178>ecto min: every type needs %2 edged / %3 blunt<088>};
+            } {
+                _ecto_in {%1} {$ecto_types};
+                #if {$ecto_hit} {
+                    #var ecto_min[%1][e] %2;
+                    #var ecto_min[%1][b] %3;
+                    _ecto_save;
+                    #showme {<178>ecto min: %1 needs %2 edged / %3 blunt<088>};
+                } {
+                    #showme {<118>ecto min: unknown type, use one of $ecto_types or all<088>};
+                };
+            };
+        } {
+            #showme {<118>usage: ecto min <type|all> <edged> <blunt> (whole numbers)<088>};
+        };
+    };
+};
+
+#alias {_ecto_status} {
+    _ecto_strat;
+    #if {$ecto_strat} {#var ecto_st on} {#var ecto_st off};
+    _ecto_names;
+    #showme {<178>ecto $ecto_st: state $ecto_state, whitelist $ecto_n ($ecto_names), reply $ecto_reply, cooldown $ecto_cd s<088>};
+    #var ecto_line {};
+    #foreach {$ecto_types} ecto_t {#cat ecto_line {$ecto_t $ecto_min[$ecto_t][e]/$ecto_min[$ecto_t][b]  | };};
+    #showme {<178>minimums (edged/blunt): $ecto_line<088>};
+    #showme {<178>since load: $ecto_att_n makes, $ecto_good_n good, $ecto_sent_n sent. Log: $ecto_log<088>};
+    #showme {<178>ecto help lists the commands<088>};
+};
+
+#alias {_ecto_help} {
+    #showme {<179>ecto<088>                        status};
+    #showme {<179>ecto on|off<088>                 the ecto strategy (same as tp.ecto)};
+    #showme {<179>ecto whitelist<088>              list who may ask};
+    #showme {<179>ecto whitelist <name><088>       add a player};
+    #showme {<179>ecto whitelist remove <name><088>  take a player off};
+    #showme {<179>ecto min <type|all> <e> <b><088>   minimum edged and blunt (armor 50/50, others 24/24)};
+    #showme {<179>ecto cd <seconds><088>           wait after a send before the next tell is taken (4)};
+    #showme {<179>ecto reply on|off<088>           tell the player when busy, failed or sent};
+    #showme {<179>ecto stop<088>                   give up the running job};
+    #showme {<178>A whitelisted player tells you: ecto armor (exactly two words). Types: $ecto_types<088>};
+};
+
+#alias {ecto} {
+    #switch {"%1"} {
+        #case {"on"} {_cable_strategy_set {ecto} 1; #showme {<179>ecto <129>ON!<088>}; #if {&{cable_export_ready}} {_cable_export_soon}};
+        #case {"off"} {_cable_strategy_set {ecto} 0; #showme {<179>ecto <119>OFF!<088>}; #if {&{cable_export_ready}} {_cable_export_soon}};
+        #case {"whitelist"} {_ecto_wl {%2} {%3}};
+        #case {"min"} {_ecto_min {%2} {%3} {%4}};
+        #case {"cd"} {#regexp {%2} {^{\d+}$} {#var ecto_cd %2; _ecto_save; #showme {<178>ecto cd: %2 s<088>}} {#showme {<118>usage: ecto cd <seconds><088>}}};
+        #case {"reply"} {
+            #if {"%2" == "on"} {#var ecto_reply 1; _ecto_save; #showme {<178>ecto reply: on<088>}} {
+                #if {"%2" == "off"} {#var ecto_reply 0; _ecto_save; #showme {<178>ecto reply: off<088>}} {#showme {<118>usage: ecto reply on|off<088>}};
+            };
+        };
+        #case {"stop"} {_ecto_fail {stopped by hand}};
+        #case {"help"} {_ecto_help};
+        #default {_ecto_status};
+    };
+};
+
+#class {ecto_mod} {close};
+
+_ecto_load;
+#var ecto_loaded 1;
