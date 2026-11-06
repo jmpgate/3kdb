@@ -205,8 +205,13 @@
                         .check_room;
                     } {
                         #if $debug[bot] {#echo {<cfa>BOT DEBUG: No mob, no item, no check room - calling .botStep<088>}};
-                        #var bot[walk] 1;
-                        .botStep;
+                        #NOP -- psicorps: refill the pump in the gap between rooms (room clear, no mob, no fight), common/guilds/psicorps/actions.tin;
+                        #var pump_gap 0;
+                        #if {"$guild" == "psicorps"} {psi_pump_gap};
+                        #if {!$pump_gap} {
+                            #var bot[walk] 1;
+                            .botStep;
+                        };
                     };
                 };
             };
