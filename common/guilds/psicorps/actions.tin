@@ -221,7 +221,7 @@
 #action {^Your flaming shroud has diminished} {#var mob[flaming_shroud] 0} {2};
 
 #NOP ======================================================================;
-#NOP ADRENALINE PUMP REFILL. Strategy pumpfill (tp.pump in the cable config), manual: pump_refill, pump_status.;
+#NOP ADRENALINE PUMP REFILL. Strategy pumpfill (tp.apump in the cable config), manual: pump_refill, pump_status.;
 #NOP The pump shuts down when it runs dry ("Your pump has run out of adrenaline"). That sets pump_empty. After the next bot kill (psi_after_kill, called from the;
 #NOP BOT REGISTERED KILL action in common/bot/generic.tin, before the bot walks on) and when out of combat, the bot is paused and this runs:;
 #NOP   stage 1 fold reality to the guild (it only works in some rooms), stage 2 the route of refill_apump: bank, then Jim in the Implant Clinic ("refill"),;
