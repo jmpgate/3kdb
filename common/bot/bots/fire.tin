@@ -8,11 +8,13 @@
 #NOP -- Cable's focused fire bot. Starts at the Cave Mouth and loops back to it. Walks the entrance corridor (giants), the Obsidian Path spine and the two rich dead ends off it, then the portal and the full Plane of Fire sweep.;
 #NOP -- Compared with fire-giants it skips the giant nests (bed chambers, nursery, guard rooms, throne room), which had no mobs in the old logs, and the empty Obsidian stubs.;
 
-#var {bot[path]} {n;nw;se;ne;n;w;portal;e;n;e;e;s;s;w;s;n;w;sw;ne;e;e;n;w;portal;nw;nw;nw;nw;nw;nw;nw;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;nw;nw;nw;nw;nw;nw;nw;portal;e;s;w;w;n;w;portal;e;s;sw;s};
+#var {bot[path]} {n;ne;n;w;portal;e;n;e;e;s;s;w;s;n;w;sw;ne;e;e;n;w;portal;nw;nw;nw;nw;nw;nw;nw;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;e;e;e;e;e;nw;nw;nw;nw;nw;nw;nw;portal;e;s;w;w;n;w;portal;e;s;sw;s};
 
 #list botmobs clear;
 
-#NOP -- Mob list matches the old fire-giants bot. Fire elementals are ignored except the Large fire elemental in the Heart of the Fire, which blocks the portal to the Plane of Fire (the {room} field limits an entry to rooms whose name matches).;
+#NOP -- Mob list matches the old fire-giants bot. Fire elementals are ignored except the one in The House of Fire (first portal, 24035) and the Large fire elemental in the Heart of the Fire (second portal), which block the portals (the {room} field limits an entry to rooms whose name matches).;
+#NOP -- The fire elemental in The House of Fire (vnum 24035, the room with the first portal) blocks the portal too, so it is killed there. The room field matches the room name.;
+#list botmobs add {{{long} {Fire elemental} {target} {elemental} {room} {House of Fire}}};
 #list botmobs add {{{long} {Large fire elemental} {target} {elemental} {room} {Heart of the Fire}}};
 #list botmobs add {{{long} {Salamander Leader} {target} {leader}}};
 #list botmobs add {{{long} {Salamander Guard} {target} {guard}}};
