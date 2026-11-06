@@ -364,12 +364,20 @@
             #if $bot[active] {
                 #foreach $bot[mobs][%*] botmob {
                     #if !$bot[foundmob] {
+                        #NOP -- Optional {room} in a botmobs entry: a regexp on the room name, the mob only counts in a matching room;
+                        #var botmob_ok 1;
+                        #if {&{botmob[room]}} {
+                            #var botmob_ok 0;
+                            #regexp {$room[name]} {%i$botmob[room]} {#var botmob_ok 1};
+                        };
+                        #if {$botmob_ok} {
                         #regexp {$mob[long]} {%i$botmob[long]} {
                             #if $debug[bot] {#echo {<cfa>DEBUG BOT: MOB FOUND $mob[long] MATCHED $botmob[long]}};
                             #if $debug[bot] {#echo {<cfa>DEBUG BOT: SETTING TARGET TO $botmob[target]}};
                             #var bot[foundmob] 1;
                             #var mob[target] $botmob[target];
                             #var botTarget 1;
+                        };
                         };
                     };
                 };

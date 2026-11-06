@@ -12,16 +12,21 @@
 
 #list botmobs clear;
 
-#list botmobs add {{{long} {Large fire elemental} {target} {elemental}}};
-#list botmobs add {{{long} {Huge fire elemental} {target} {elemental}}};
-#list botmobs add {{{long} {Fire elemental} {target} {elemental}}};
+#NOP -- Mob list matches the old fire-giants bot. Fire elementals are ignored except the Large fire elemental in the Heart of the Fire, which blocks the portal to the Plane of Fire (the {room} field limits an entry to rooms whose name matches).;
+#list botmobs add {{{long} {Large fire elemental} {target} {elemental} {room} {Heart of the Fire}}};
 #list botmobs add {{{long} {Salamander Leader} {target} {leader}}};
 #list botmobs add {{{long} {Salamander Guard} {target} {guard}}};
 #list botmobs add {{{long} {Salamander} {target} {salamander}}};
 #list botmobs add {{{long} {Efreet} {target} {efreet}}};
+#list botmobs add {{{long} {Fire Dragon} {target} {dragon}}};
 #list botmobs add {{{long} {Male fire giant} {target} {giant}}};
+#list botmobs add {{{long} {Female fire giant} {target} {giant}}};
+#list botmobs add {{{long} {Fire giant cub} {target} {cub}}};
+#list botmobs add {{{long} {Fire giant guard} {target} {guard}}};
+#list botmobs add {{{long} {Fire giant chief} {target} {chief}}};
+#list botmobs add {{{long} {Fire giant shaman} {target} {shaman}}};
+#list botmobs add {{{long} {Fire giant queen} {target} {queen}}};
 #list botmobs add {{{long} {Fire snake} {target} {snake}}};
-
 
 #class {bot} {close}
 #read common/bot/generic.tin
