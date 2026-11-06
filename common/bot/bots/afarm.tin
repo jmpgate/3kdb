@@ -5,11 +5,18 @@
 #NOP -- afarm_mode: fast (default) sends each level sweep as chunked moves with the bot paused and no room checks, room steps room by room with the bot room checks.;
 #NOP -- afarm_chunk moves per send and afarm_gap seconds between sends (a chunk waits while a fight is on).;
 #if {&{afarm_mode} == 0} {#var afarm_mode fast};
+#NOP -- afarm_stack: stack mode (common/bot/stack.tin) at the end of each level: tt off once, one ww a round at the last mob, no soul crush, no extra kill commands. 1 = on (default).;
+#if {&{afarm_stack} == 0 && &{afarm_stack_init} == 0} {#var afarm_stack_init 1; #var afarm_stack 1};
 #if {&{afarm_chunk} == 0} {#var afarm_chunk 12};
 #if {&{afarm_gap} == 0} {#var afarm_gap 0.6};
 #alias {afarmset} {
     #switch {"%1"} {
         #case {"wait"} {#regexp {%2} {^{\d+}$} {#var afarm_hold_s %2; #showme {<178>afarm: waits %2 s at the end of each level<088>}} {#showme {<118>usage: afarmset wait <seconds><088>}}};
+        #case {"stack"} {
+            #if {"%2" == "on"} {#var afarm_stack 1; #showme {<178>afarm: stack mode at the level ends is ON (tt off, one ww a round)<088>}} {
+                #if {"%2" == "off"} {#var afarm_stack 0; #showme {<178>afarm: stack mode at the level ends is OFF (soul crush and kill zombie as before)<088>}} {#showme {<118>usage: afarmset stack <on|off> (now $afarm_stack)<088>}};
+            };
+        };
         #case {"mode"} {
             #if {"%2" == "fast" || "%2" == "room"} {#var afarm_mode %2; #showme {<178>afarm: mode %2, takes effect when the bot is started again<088>}} {#showme {<118>usage: afarmset mode <fast|room> (now $afarm_mode)<088>}};
         };
@@ -17,7 +24,7 @@
             #regexp {%2 %3} {^{\d+} {[0-9.]+}$} {#var afarm_chunk %2; #var afarm_gap %3; #showme {<178>afarm: fast mode sends %2 moves every %3 s<088>}} {#showme {<118>usage: afarmset speed <moves per send> <seconds between sends> (now $afarm_chunk, $afarm_gap)<088>}};
         };
         #case {"expect"} {#regexp {%2 %3} {^{[1-5]} {\d+}$} {#var afarm_exp[+%2] %3; #showme {<178>afarm: level %2 expects %3 zombies<088>}} {#showme {<118>usage: afarmset expect <level 1-5> <zombies><088>}}};
-        #default {#showme {<178>afarm: mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|expect<088>}};
+        #default {#showme {<178>afarm: stack $afarm_stack, mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|stack|expect<088>}};
     };
 };
 
@@ -34,7 +41,8 @@
 #NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the zombie targets come back.;
 #NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: the wait (afarm_hold_s, 5 s) is over, the level is out;
 #NOP -- of zombies (afarm_exp kills counted this level, 8 17 22 21 22), or the game says "There is no zombie here." After the wait a room with only robots or nothing in it moves on at once.;
-#NOP -- After each kill the bot sends kill zombie again when a zombie is in the room. Robots are never targets, but a robot that attacks you is still fought.;
+#NOP -- STACK (afarmset stack on, default): at the end of each level bot[stack] is on, so with 2 or more zombies in the room stack mode sends tt off once and one ww a round (action economy: more than one action a round costs 15 stamina each), targets the last zombie and gives tt back when the stack is gone.;
+#NOP -- Without stack, or with only one zombie: after each kill the bot sends kill zombie again when a zombie is in the room. Robots are never targets, but a robot that attacks you is still fought.;
 #NOP -- FAST MODE (default, afarmset mode fast|room): no bot room checks while walking. afarm_run pauses the bot, sends the sweep in chunks (afarm_chunk moves every afarm_gap s, a chunk waits while;
 #NOP -- you are in combat) and afarm_hold takes over at the end exactly as in room mode. Hunting zombies that catch you on the way are fought by the normal combat scripts.;
 #NOP -- How it works: check_room is on, so a room without a target calls .check_room (below) instead of stepping. Walking mode steps on, waiting mode glances every second.;
@@ -117,6 +125,7 @@ touch angel rune;
     #var afarm_wait 1;
     #format {afarm_start} {%T};
     #var bot[mobs] $botmobs;
+    #if {$afarm_stack && "$stack_loaded" == "1"} {#var bot[stack] 1};
     #showme {<178>afarm: end of level $afarm_lvl, $afarm_z of $afarm_exp[+$afarm_lvl] zombies down, waiting up to $afarm_hold_s s<088>};
     ..;
 };
@@ -142,6 +151,8 @@ touch angel rune;
     #if {$afarm_wait} {
         #undelay {afarm_glance};
         #var afarm_wait 0;
+        #if {"$stack_loaded" == "1"} {.stack_end};
+        #var bot[stack] 0;
         #var bot[mobs] {};
         #showme {<179>afarm: level $afarm_lvl done ($afarm_z of $afarm_exp[+$afarm_lvl] zombies killed), moving on<088>};
         #math afarm_lvl {$afarm_lvl + 1};
@@ -169,7 +180,7 @@ touch angel rune;
     };
 };
 #alias {afarm_retarget} {
-    #if {$afarm_wait && &room[mobs] > 0} {
+    #if {$afarm_wait && !$afarm_stack && &room[mobs] > 0} {
         #var afarm_zin 0;
         #foreach {$room[mobs][%*]} afarm_m {
             #if {"$afarm_m[botTarget]" == "1"} {#var afarm_zin 1};
