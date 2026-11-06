@@ -7,14 +7,16 @@
 #if {&{afarm_mode} == 0} {#var afarm_mode fast};
 #NOP -- afarm_stack: stack mode (common/bot/stack.tin) at the end of each level: tt off once, one ww a round at the last mob, no soul crush, no extra kill commands. 1 = on (default).;
 #if {&{afarm_stack} == 0 && &{afarm_stack_init} == 0} {#var afarm_stack_init 1; #var afarm_stack 1};
+#if {&{afarm_ww_pct} == 0} {#var afarm_ww_pct 33};
 #if {&{afarm_chunk} == 0} {#var afarm_chunk 12};
 #if {&{afarm_gap} == 0} {#var afarm_gap 0.6};
 #alias {afarmset} {
     #switch {"%1"} {
         #case {"wait"} {#regexp {%2} {^{\d+}$} {#var afarm_hold_s %2; #showme {<178>afarm: waits %2 s at the end of each level<088>}} {#showme {<118>usage: afarmset wait <seconds><088>}}};
+        #case {"ww"} {#regexp {%2} {^{\d+}$} {#var afarm_ww_pct %2; #showme {<178>afarm: ww only above %2 percent stamina<088>}} {#showme {<118>usage: afarmset ww <percent> (now $afarm_ww_pct)<088>}}};
         #case {"stack"} {
-            #if {"%2" == "on"} {#var afarm_stack 1; #showme {<178>afarm: stack mode at the level ends is ON (tt off, one ww a round)<088>}} {
-                #if {"%2" == "off"} {#var afarm_stack 0; #showme {<178>afarm: stack mode at the level ends is OFF (soul crush and kill zombie as before)<088>}} {#showme {<118>usage: afarmset stack <on|off> (now $afarm_stack)<088>}};
+            #if {"%2" == "on"} {#var afarm_stack 1; #showme {<178>afarm: stack is ON (tt off for the whole run, one ww a round in any fight and at the level ends)<088>}} {
+                #if {"%2" == "off"} {#var afarm_stack 0; #showme {<178>afarm: stack is OFF (soul crush and kill zombie as before)<088>}} {#showme {<118>usage: afarmset stack <on|off> (now $afarm_stack)<088>}};
             };
         };
         #case {"mode"} {
@@ -24,7 +26,7 @@
             #regexp {%2 %3} {^{\d+} {[0-9.]+}$} {#var afarm_chunk %2; #var afarm_gap %3; #showme {<178>afarm: fast mode sends %2 moves every %3 s<088>}} {#showme {<118>usage: afarmset speed <moves per send> <seconds between sends> (now $afarm_chunk, $afarm_gap)<088>}};
         };
         #case {"expect"} {#regexp {%2 %3} {^{[1-5]} {\d+}$} {#var afarm_exp[+%2] %3; #showme {<178>afarm: level %2 expects %3 zombies<088>}} {#showme {<118>usage: afarmset expect <level 1-5> <zombies><088>}}};
-        #default {#showme {<178>afarm: stack $afarm_stack, mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|stack|expect<088>}};
+        #default {#showme {<178>afarm: stack $afarm_stack, mode $afarm_mode ($afarm_chunk moves every $afarm_gap s), wait $afarm_hold_s s per level, zombies per level $afarm_exp[+1] $afarm_exp[+2] $afarm_exp[+3] $afarm_exp[+4] $afarm_exp[+5]. afarmset wait|mode|speed|stack|ww|expect<088>}};
     };
 };
 
@@ -41,7 +43,9 @@
 #NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the zombie targets come back.;
 #NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: the wait (afarm_hold_s, 5 s) is over, the level is out;
 #NOP -- of zombies (afarm_exp kills counted this level, 8 17 22 21 22), or the game says "There is no zombie here." After the wait a room with only robots or nothing in it moves on at once.;
-#NOP -- STACK (afarmset stack on, default): at the end of each level bot[stack] is on, so with 2 or more zombies in the room stack mode sends tt off once and one ww a round (action economy: more than one action a round costs 15 stamina each), targets the last zombie and gives tt back when the stack is gone.;
+#NOP -- STACK (afarmset stack on, default): ww hits everything in the room (no target) and fails in an empty room. So the whole run is soul crush free: tt off at the start, tt back at afarm_end,;
+#NOP -- scx paused. One ww per game round while in combat, and at a level end while a zombie (a name with "zombie") is in the room, when stamina is above afarm_ww_pct (33). No kill commands:;
+#NOP -- bot[mobs] stays empty, zombies are counted from the room list. Zombies do not follow you down, so every level ends with its own stack, finished before the d. If you stop the bot by hand, type tt.;
 #NOP -- Without stack, or with only one zombie: after each kill the bot sends kill zombie again when a zombie is in the room. Robots are never targets, but a robot that attacks you is still fought.;
 #NOP -- FAST MODE (default, afarmset mode fast|room): no bot room checks while walking. afarm_run pauses the bot, sends the sweep in chunks (afarm_chunk moves every afarm_gap s, a chunk waits while;
 #NOP -- you are in combat) and afarm_hold takes over at the end exactly as in room mode. Hunting zombies that catch you on the way are fought by the normal combat scripts.;
@@ -89,6 +93,10 @@ touch angel rune;
 #var afarm_start 0;
 #var afarm_z 0;
 #var afarm_mk 0;
+#var afarm_wwr -1;
+#var afarm_wwt 0;
+#var afarm_zin 0;
+#var afarm_tt 0;
 
 #NOP -- Fast mode: send the sweep of the current level in chunks, then hold. The bot stays paused so its own room stepping does not run alongside.;
 #alias {afarm_run} {
@@ -124,8 +132,7 @@ touch angel rune;
 #alias {afarm_hold} {
     #var afarm_wait 1;
     #format {afarm_start} {%T};
-    #var bot[mobs] $botmobs;
-    #if {$afarm_stack && "$stack_loaded" == "1"} {#var bot[stack] 1};
+    #if {!$afarm_stack} {#var bot[mobs] $botmobs};
     #showme {<178>afarm: end of level $afarm_lvl, $afarm_z of $afarm_exp[+$afarm_lvl] zombies down, waiting up to $afarm_hold_s s<088>};
     ..;
 };
@@ -135,7 +142,9 @@ touch angel rune;
     #if {$afarm_wait} {
         #format {afarm_now} {%T};
         #math afarm_held {$afarm_now - $afarm_start};
-        #if {$afarm_held >= $afarm_hold_s || $afarm_z >= $afarm_exp[+$afarm_lvl]} {
+        #var afarm_zin 0;
+        #if {$afarm_stack} {afarm_zcount};
+        #if {$afarm_zin == 0 && ($afarm_held >= $afarm_hold_s || $afarm_z >= $afarm_exp[+$afarm_lvl])} {
             afarm_leave;
         } {
             #undelay {afarm_glance};
@@ -151,8 +160,6 @@ touch angel rune;
     #if {$afarm_wait} {
         #undelay {afarm_glance};
         #var afarm_wait 0;
-        #if {"$stack_loaded" == "1"} {.stack_end};
-        #var bot[stack] 0;
         #var bot[mobs] {};
         #showme {<179>afarm: level $afarm_lvl done ($afarm_z of $afarm_exp[+$afarm_lvl] zombies killed), moving on<088>};
         #math afarm_lvl {$afarm_lvl + 1};
@@ -163,6 +170,11 @@ touch angel rune;
 };
 
 #alias {afarm_end} {
+    #if {$afarm_tt} {
+        #var afarm_tt 0;
+        tt;
+        #if {&{scx_pause}} {#var scx_pause $afarm_scxp};
+    };
     #showme {<179>afarm: all five levels done<088>};
 };
 
@@ -171,7 +183,38 @@ touch angel rune;
 
 #NOP -- Kill counter, once a second. A kill is a change of bot[stats][mobs]; deathReport[mob_killed] says what died. Robots are not counted.;
 #NOP -- After a kill while waiting, target a zombie again if one is in the room (the generic bot skips the kill command after an attack message).;
+#NOP -- Zombies in the room, from the room list names (bot[mobs] is empty in stack mode, so botTarget is not set);
+#alias {afarm_zcount} {
+    #var afarm_zin 0;
+    #if {&room[mobs] > 0} {
+        #foreach {$room[mobs][%*]} afarm_m {
+            #regexp {$afarm_m[name]} {%izombie} {#math afarm_zin {$afarm_zin + 1}};
+        };
+    };
+};
+
+#NOP -- One ww per game round: by mip round while fighting, at least 2 s apart otherwise. Only above afarm_ww_pct stamina.;
+#alias {afarm_ww} {
+    #var afarm_pct 0;
+    #if {&{my[gp2][max]} > 0} {#math afarm_pct {$my[gp2][current] * 100 / $my[gp2][max]}};
+    #if {$afarm_pct > $afarm_ww_pct} {
+        #format {afarm_now} {%T};
+        #if {$incombat && $mip[round] > 0} {
+            #if {$mip[round] != $afarm_wwr} {#var afarm_wwr $mip[round]; #var afarm_wwt $afarm_now; ww};
+        } {
+            #if {$afarm_now - $afarm_wwt >= 2} {#var afarm_wwt $afarm_now; ww};
+        };
+    };
+};
+
 #alias {afarm_tick} {
+    #if {$afarm_stack && !$idle_flag} {
+        #if {$incombat} {
+            afarm_ww;
+        } {
+            #if {$afarm_wait} {afarm_zcount; #if {$afarm_zin > 0} {afarm_ww}};
+        };
+    };
     #if {$bot[stats][mobs] != $afarm_mk} {
         #math afarm_dk {$bot[stats][mobs] - $afarm_mk};
         #var afarm_mk $bot[stats][mobs];
@@ -195,4 +238,11 @@ touch angel rune;
 #NOP -- generic.tin copied the list into bot[mobs]. Empty it for the first sweep and set the scaler (it applies to the next dungeon entry);
 #if {!$botResume} {#var bot[mobs] {}};
 #var afarm_mk $bot[stats][mobs];
+#NOP -- Stack: soul crush off for the whole run, scx paused. afarm_end restores both.;
+#if {$afarm_stack} {
+    #var afarm_tt 1;
+    #if {&{scx_pause}} {#var afarm_scxp $scx_pause; #var scx_pause 1};
+    tt off;
+    #showme {<178>afarm: tt is OFF for this run (ww only), afarm_end turns it back on, after a manual stop type tt<088>};
+};
 scaler 20;
