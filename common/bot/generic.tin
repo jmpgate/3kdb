@@ -129,6 +129,44 @@
     #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
 };
 
+#NOP -- pathrun: walks the rest of the loaded bot path (from bot[step] to the last step) without fighting or room checks, to pull every hunting mob into the last room. The bot is paused first, so no room check, kill or step logic runs on the way. It stays paused in the last room. .unpause continues (it resends the last step first), .stop ends the bot. pathrun stop cancels a run in progress. One step is sent every pathrun_gap seconds (default 0.3).;
+#if {&{pathrun_gap} == 0} {#var pathrun_gap 0.3};
+#alias {pathrun} {
+    #if {"%1" == "stop"} {
+        #undelay {pathrun_next};
+        #echo {<cfa>pathrun stopped at step $bot[step], the bot stays paused<088>};
+    } {
+        #if {"$bot[active]" != "1" || &bot[steps][] == 0} {
+            #echo {<cfa>pathrun: no bot is loaded<088>};
+        } {
+            #if {$bot[step] > &bot[steps][]} {
+                #echo {<cfa>pathrun: the path is already finished<088>};
+            } {
+                #undelay bot_kick;
+                #undelay bot_restart;
+                #undelay sew_hold;
+                #var sew_holding 0;
+                #var bot[paused] 1;
+                #echo {<cfa>pathrun: bot paused, sending steps $bot[step] to &bot[steps][], stops in the last room<088>};
+                pathrun_next;
+            };
+        };
+    };
+};
+
+#alias {pathrun_next} {
+    #var pr_i $bot[step];
+    #var pr_cmd {$bot[steps][$pr_i]};
+    #replace {pr_cmd} {;_sew_hold} {};
+    #if {$pr_i < &bot[steps][]} {
+        #math bot[step] {$pr_i + 1};
+        #delay {pathrun_next} {pathrun_next} {$pathrun_gap};
+    } {
+        #echo {<cfa>pathrun: done, standing in the last room. The bot is paused (.unpause to continue, .stop to end it)<088>};
+    };
+    $pr_cmd;
+};
+
 #alias .unpause {
     #var bot[paused] 0;
     #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
