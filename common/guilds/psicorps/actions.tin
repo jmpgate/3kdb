@@ -299,28 +299,19 @@
 #alias {psi_after_kill} {
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
-	#NOP -- superseded by psi_pump_gap (the kill-time try hit rooms where other mobs still fought); kept off with the 0 below;
-	#if {0 && $pump_on && $pump_empty && $pump_stage == 0 && "$bot[active]" == "1" && !$bot[paused]} {
-		#if {$incombat} {
-			#delay {pump_check} {psi_after_kill_late} {1.5};
-		} {
-			psi_after_kill_late;
-		};
+	#if {$pump_on && $pump_empty && $pump_stage == 0 && "$bot[active]" == "1" && !$bot[paused]} {
+		#NOP -- Queue it as a follow-up action on the 3kdb action stack (aliases.tin): generic.tin runs do_action right after this call, then .bot 2 s later (a no-op once we paused the bot). Direct #list add, because add_action adds its row 0.2 s late, after do_action already ran.;
+		#list actionStack add {{{name} {psi_pump} {action} {psi_pump_kill} {priority} {3}}};
+		#var actions_stacked 1;
 	};
 };
-#NOP -- psi_pump_gap: called by the bot (generic.tin .determineBotAction) when the room is clear and it is about to walk on. This is the gap between rooms, the only time the fold works in multi-mob rooms. Sets pump_gap 1 when it started a refill run (the bot must not step then).;
-#alias {psi_pump_gap} {
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {$pump_on && $pump_empty && $pump_stage == 0 && !$incombat && "$bot[active]" == "1" && !$bot[paused]} {
-		#var pump_gap 1;
-		.pause;
-		#var pump_paused 1;
-		#var pump_tries 0;
-		psi_pump_start;
+#alias {psi_pump_kill} {
+	#if {$incombat} {
+		#delay {pump_check} {psi_after_kill_late} {1.5};
+	} {
+		psi_after_kill_late;
 	};
 };
-
 #alias {psi_after_kill_late} {
 	#if {!$incombat && $pump_stage == 0 && $pump_empty && "$bot[active]" == "1" && !$bot[paused]} {
 		.pause;
