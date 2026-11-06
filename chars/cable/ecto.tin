@@ -1,11 +1,11 @@
 #NOP ======================================================================;
 #NOP ecto: make and send ectoplasmic armor to whitelisted players, private to cable.;
 #NOP TWO PARTS. (1) ALWAYS ON, strategy or not: every [ea you send (by hand, equip, eaforge or the bot) is watched. A piece with no resistance block (0 ac) is disposed at once,
-#NOP by its full name (dispose ectoplasmic gloves, the last word of the item's own name), never by the bare type word. See THE WATCHER below for the duplicate-name safety rule.
+#NOP at once with  dispose ectoplasm  (the keyword the game takes; the piece just picked up is first in the inventory). See THE WATCHER below.
 #NOP (2) Only with the ecto strategy on: answering tells and the make-and-send job below.
 #NOP A whitelisted player tells you exactly "ecto <type>" (two words). Types: armor shield helmet boots gloves cloak amulet other.;
 #NOP The script then loops [ea <type>, which makes the piece, picks it up and looks at it, and reads the resistances:;
-#NOP   no resistance block (no ac) or edged/blunt under the minimum: dispose ectoplasmic <noun> (its own name, e.g. ectoplasmic gloves) at once and make another;
+#NOP   no resistance block (no ac) or edged/blunt under the minimum: dispose ectoplasm at once and make another;
 #NOP   good piece: [send <type> to <player>. Done when the game says **POOF** **KERBLOWIE** ... disappears!;
 #NOP Pace: one make per 2 s in combat, up to 5 a round out of combat (0.4 s apart). Each make is judged before the next, so a dispose never hits the wrong copy.;
 #NOP [send works only every other round: "You cannot send another item so quickly." retries every 2.5 s (5 times). After a send the next tell waits ecto cd seconds (4).;
@@ -14,7 +14,7 @@
 #NOP Commands: ecto (status), ecto on|off, ecto whitelist [name | remove name], ecto min <type|all> <e> <b>, ecto cd <sec>, ecto reply on|off, ecto stop, ecto help.;
 #NOP The tell action runs at priority 1 and sets the chat[act_tell] flag the chatlog tell action (priority 2) would set, because tt++ fires only ONE action per line.;
 #NOP That keeps the tell flagged for the chat log. The job's own line actions exist only while a job runs (class ecto_job) and are removed at the end.;
-#NOP Caveat: dispose uses the full item name (ectoplasmic gloves), so only ectoplasmic pieces are touched. [send still uses the type word like your old aliases.;
+#NOP Caveat: dispose ectoplasm takes the first ectoplasm item in the inventory. [send uses the type word like your old aliases.;
 #NOP State file: chars/cable/private/ecto.tin (whitelist, minimums). Log: chars/cable/private/ecto.log (one line per make with its resistances).;
 #NOP To remove: delete this file, the #read line in config.tin and the ecto row in cable_tp_map (maintain.tin).;
 #NOP ======================================================================;
@@ -26,8 +26,8 @@
 #if {&{ecto_reply} == 0 && &{ecto_reply_init} == 0} {#var ecto_reply_init 1; #var ecto_reply 0};
 #if {&{ecto_max} == 0} {#var ecto_max 60};
 #if {&{ecto_job_max} == 0} {#var ecto_job_max 120};
-#NOP -- ecto_noac_s: seconds after the last description line before a piece without a resistance block counts as a dud. The block follows in the same packet, so it is short.;
-#if {&{ecto_noac_s} == 0} {#var ecto_noac_s 0.3};
+#NOP -- ecto_noac_w: seconds after the condition line before a piece without a resistance block counts as a dud. The block comes in the same packet, so this is almost nothing.;
+#if {&{ecto_noac_w} == 0} {#var ecto_noac_w 0.15};
 #if {&{ecto_watch_on} == 0} {#var ecto_watch_on 0};
 #if {&{ecto_ci_open} == 0} {#var ecto_ci_open 0};
 #if {&{ecto_cd_until} == 0} {#var ecto_cd_until 0};
@@ -233,12 +233,7 @@
                 _ecto_send;
             } {
                 #showme {<178>ecto: $ecto_type try $ecto_tries is $ecto_e edged / $ecto_b blunt, too low, disposing<088>};
-                #if {"%2" != ""} {
-                    dispose ectoplasmic %2;
-                    _ecto_dec ecto_good $ecto_type;
-                } {
-                    #showme {<118>ecto: could not read the item name, not disposing it (check the inventory)<088>};
-                };
+                dispose ectoplasm;
                 #var ecto_state wait;
                 _ecto_schedule;
             };
@@ -275,7 +270,6 @@
 #alias {_ecto_done} {
     #if {"$ecto_state" == "send"} {
         #math ecto_sent_n {$ecto_sent_n + 1};
-        _ecto_dec ecto_good $ecto_type;
         _ecto_stamp;
         #line log {$ecto_log} {$ecto_stamp SENT player=$ecto_who type=$ecto_type tries=$ecto_tries e=$ecto_e b=$ecto_b};
         #showme {<179>ecto: sent $ecto_type to $ecto_who after $ecto_tries makes ($ecto_e edged / $ecto_b blunt)<088>};
@@ -296,29 +290,16 @@
 };
 
 #NOP -- ---------------------------------------------------------------------;
-#NOP -- THE WATCHER (always on, strategy or not). commands.tin [ea calls _ecto_watch <type> first. That counts the request and arms the line actions (class ecto_watch);
-#NOP -- they stay for 8 s after the last [ea or item line, and while a job runs. Per piece: "<type>: Taken." starts it, "an ectoplasmic ..." gives its name (the last word is the noun),;
-#NOP -- the resistance block ("N edged, N blunt, ...") means it has ac, no block within ecto_noac_s after the condition line means 0 ac.;
-#NOP -- A 0 ac piece is disposed at once as  dispose ectoplasmic <noun>. Safety, because equal names make dispose pick any of them: it only disposes when no good piece of that type is;
-#NOP -- known (ecto_good[type]) and every [ea of that type has reported (seen >= requested). Otherwise it waits 1.5 s for the burst to end and then disposes only when no good one was seen,;
-#NOP -- else it says so and leaves the duds. Pieces with ac are never touched here (the job disposes its own low pieces). Counters reset when the window closes.;
-#alias {_ecto_inc} {
-    #if {&{%1[%2]} == 0} {#var %1[%2] 0};
-    #math %1[%2] {$%1[%2] + 1};
-};
-#alias {_ecto_dec} {
-    #if {&{%1[%2]} == 0} {#var %1[%2] 0};
-    #if {$%1[%2] > 0} {#math %1[%2] {$%1[%2] - 1}};
-};
-#alias {_ecto_zero} {
-    #if {&{%1[%2]} == 0} {#var %1[%2] 0};
-};
+#NOP -- THE WATCHER (always on, strategy or not). commands.tin [ea calls _ecto_watch <type> first. That arms the line actions (class ecto_watch);;
+#NOP -- they stay for 8 s after the last [ea or item line, and while a job runs. Per piece: "<type>: Taken." starts it, the resistance block ("N edged, N blunt, ...") means it has ac,;
+#NOP -- no block right after the condition line ("The gloves are in perfect condition.") means 0 ac. A 0 ac piece is disposed at once with  dispose ectoplasm  (the piece just picked up is;
+#NOP -- the first one in the inventory, and ectoplasm is the keyword the game takes; ectoplasmic gloves did not work). Pieces with ac are never touched here (the job disposes its own low ones).;
+#NOP -- In a quick burst of [ea the newest piece is the first in the inventory, not always the one being judged. That is accepted, ectoplasm pieces are cheap.;
 
 #NOP -- Called by [ea with the type word;
 #alias {_ecto_watch} {
     _ecto_in {%1} {$ecto_types};
     #if {$ecto_hit} {
-        _ecto_inc ecto_req %1;
         _ecto_watch_arm;
         _ecto_touch;
     };
@@ -331,7 +312,6 @@
         #class {ecto_watch} {kill};
         #class {ecto_watch} {open};
         #action {^%w: Taken.} {_ecto_taken %%1} {1};
-        #action {^an ectoplasmic %+$} {_ecto_name {%%1}} {1};
         #action {^The %+ in perfect condition.} {_ecto_cond} {1};
         #action {^This armor has the following resistances:} {_ecto_reshead} {1};
         #action {^%d edged, %d blunt, %*} {_ecto_res %%1 %%2} {1};
@@ -339,12 +319,10 @@
     };
 };
 
-#NOP -- Keep the window and the burst timer alive;
+#NOP -- Keep the window alive;
 #alias {_ecto_touch} {
     #undelay {ecto_wend};
     #delay {ecto_wend} {_ecto_wend} {8};
-    #undelay {ecto_pd};
-    #delay {ecto_pd} {_ecto_pending} {1.5};
 };
 
 #alias {_ecto_wend} {
@@ -352,38 +330,22 @@
         _ecto_touch;
     } {
         #class {ecto_watch} {kill};
-        #undelay {ecto_pd};
         #undelay {ecto_ci};
         #var ecto_watch_on 0;
         #var ecto_ci_open 0;
-        _ecto_pending;
-        #unvar ecto_req;
-        #unvar ecto_seen;
-        #unvar ecto_good;
-        #unvar ecto_pd;
-        #unvar ecto_pdn;
     };
 };
 
 #alias {_ecto_taken} {
     _ecto_in {%1} {$ecto_types};
     #if {$ecto_hit} {
-        #NOP -- A piece still open without a resistance block ended as a dud before this one started;
+        #NOP -- A piece still open after its condition line without a resistance block was a dud, before this one started;
         #if {$ecto_ci_open == 1 && $ecto_ci_cond == 1 && $ecto_ci_res == 0} {#undelay {ecto_ci}; _ecto_ci_none};
         #var ecto_ci_open 1;
         #var ecto_ci_type {%1};
-        #var ecto_ci_noun {};
         #var ecto_ci_cond 0;
         #var ecto_ci_res 0;
-        _ecto_inc ecto_seen %1;
         _ecto_touch;
-    };
-};
-
-#NOP -- The item's own name from its description line (an ectoplasmic pair of gloves, an ectoplasmic armour): the last word is the noun the game knows it by.;
-#alias {_ecto_name} {
-    #if {$ecto_ci_open == 1 && "$ecto_ci_noun" == ""} {
-        #regexp {%1} {{\w+}$} {#var ecto_ci_noun &1};
     };
 };
 
@@ -391,7 +353,7 @@
     #if {$ecto_ci_open == 1 && $ecto_ci_res == 0} {
         #var ecto_ci_cond 1;
         #undelay {ecto_ci};
-        #delay {ecto_ci} {_ecto_ci_none} {$ecto_noac_s};
+        #delay {ecto_ci} {_ecto_ci_none} {$ecto_noac_w};
     };
 };
 #alias {_ecto_reshead} {
@@ -407,54 +369,20 @@
     #if {$ecto_ci_open == 1} {
         #undelay {ecto_ci};
         #var ecto_ci_open 0;
-        _ecto_zero ecto_good $ecto_ci_type;
-        _ecto_inc ecto_good $ecto_ci_type;
         _ecto_touch;
-        _ecto_job_result {$ecto_ci_type} {$ecto_ci_noun} {%1} {%2};
+        _ecto_job_result {$ecto_ci_type} {} {%1} {%2};
     };
 };
 
-#NOP -- No resistance block: a 0 ac piece. Dispose it when that is safe, then tell a waiting job;
+#NOP -- No resistance block: a 0 ac piece. Dispose it at once, then tell a waiting job;
 #alias {_ecto_ci_none} {
     #if {$ecto_ci_open == 1} {
         #var ecto_ci_open 0;
-        #var ecto_ci_t $ecto_ci_type;
-        #var ecto_ci_n $ecto_ci_noun;
-        _ecto_zero ecto_req $ecto_ci_t;
-        _ecto_zero ecto_seen $ecto_ci_t;
-        _ecto_zero ecto_good $ecto_ci_t;
-        _ecto_zero ecto_pd $ecto_ci_t;
+        dispose ectoplasm;
         _ecto_stamp;
-        #if {"$ecto_ci_n" == ""} {
-            #showme {<118>ecto: a 0 ac $ecto_ci_t came out but its name was not read, not disposing it<088>};
-        } {
-            #if {$ecto_good[$ecto_ci_t] == 0 && $ecto_seen[$ecto_ci_t] >= $ecto_req[$ecto_ci_t] && $ecto_pd[$ecto_ci_t] == 0} {
-                dispose ectoplasmic $ecto_ci_n;
-                #line log {$ecto_log} {$ecto_stamp DUD type=$ecto_ci_t noun=$ecto_ci_n disposed};
-            } {
-                _ecto_inc ecto_pd $ecto_ci_t;
-                #var ecto_pdn[$ecto_ci_t] {$ecto_ci_n};
-            };
-        };
+        #line log {$ecto_log} {$ecto_stamp DUD type=$ecto_ci_type disposed};
         _ecto_touch;
-        _ecto_job_result {$ecto_ci_t} {$ecto_ci_n} {-1} {-1};
-    };
-};
-
-#NOP -- The burst is over (1.5 s quiet): dispose the waiting duds of a type only when no good piece of it was seen;
-#alias {_ecto_pending} {
-    #foreach {$ecto_types} ecto_pt {
-        #if {&{ecto_pd[$ecto_pt]} > 0 && $ecto_pd[$ecto_pt] > 0} {
-            _ecto_zero ecto_good $ecto_pt;
-            #if {$ecto_good[$ecto_pt] > 0} {
-                #showme {<118>ecto: $ecto_pd[$ecto_pt] 0 ac ectoplasmic $ecto_pdn[$ecto_pt] left in the inventory, a good one of the same name is there too (dispose by hand)<088>};
-            } {
-                #loop 1 $ecto_pd[$ecto_pt] ecto_pi {dispose ectoplasmic $ecto_pdn[$ecto_pt]};
-                _ecto_stamp;
-                #line log {$ecto_log} {$ecto_stamp DUD type=$ecto_pt noun=$ecto_pdn[$ecto_pt] disposed $ecto_pd[$ecto_pt] after the burst};
-            };
-            #var ecto_pd[$ecto_pt] 0;
-        };
+        _ecto_job_result {$ecto_ci_type} {} {-1} {-1};
     };
 };
 
@@ -547,7 +475,7 @@
     #showme {<179>ecto whitelist remove <name><088>  take a player off};
     #showme {<179>ecto min <type|all> <e> <b><088>   minimum edged and blunt (armor 50/50, others 24/24)};
     #showme {<179>ecto cd <seconds><088>           wait after a send before the next tell is taken (4)};
-    #showme {<179>ecto noacwait <sec><088>         how long a piece without a resistance block waits before it is disposed (0.3)};
+    #showme {<179>ecto noacwait <sec><088>         grace after the condition line before a piece without a resistance block is disposed (0.15)};
     #showme {<179>ecto reply on|off<088>           tell the player when busy, failed or sent};
     #showme {<179>ecto stop<088>                   give up the running job};
     #showme {<178>A whitelisted player tells you: ecto armor (exactly two words). Types: $ecto_types<088>};
@@ -560,7 +488,7 @@
         #case {"whitelist"} {_ecto_wl {%2} {%3}};
         #case {"min"} {_ecto_min {%2} {%3} {%4}};
         #case {"cd"} {#regexp {%2} {^{\d+}$} {#var ecto_cd %2; _ecto_save; #showme {<178>ecto cd: %2 s<088>}} {#showme {<118>usage: ecto cd <seconds><088>}}};
-        #case {"noacwait"} {#regexp {%2} {^[0-9.]+$} {#var ecto_noac_s %2; #showme {<178>ecto noacwait: %2 s<088>}} {#showme {<118>usage: ecto noacwait <seconds><088>}}};
+        #case {"noacwait"} {#regexp {%2} {^[0-9.]+$} {#var ecto_noac_w %2; #showme {<178>ecto noacwait: %2 s<088>}} {#showme {<118>usage: ecto noacwait <seconds><088>}}};
         #case {"reply"} {
             #if {"%2" == "on"} {#var ecto_reply 1; _ecto_save; #showme {<178>ecto reply: on<088>}} {
                 #if {"%2" == "off"} {#var ecto_reply 0; _ecto_save; #showme {<178>ecto reply: off<088>}} {#showme {<118>usage: ecto reply on|off<088>}};
