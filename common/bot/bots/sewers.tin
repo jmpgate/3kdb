@@ -24,11 +24,11 @@
 
 
 
-#NOP -- cable only: ktrig loots and hands everything to the steed, kill casts [sc target then attacks with kill target. Aliases live in the bot class so they go when the bot stops.;
+#NOP -- cable only: ktrig loots and hands everything to the steed, kill attacks with kill target first and then casts [sc target, so the kill is never sent at a target [sc already finished. Aliases live in the bot class so they go when the bot stops.;
 #if {"$user" == "cable"} {
     ktrig burn/divvy gold/get all/give all to steed;
-    #alias {kill} {#send {[sc %0};#send {kill %0}};
-    #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now [sc target then kill target};
+    #alias {kill} {#send {kill %0};#send {[sc %0}};
+    #showme {<179>sewers<088> cable: ktrig set to burn/divvy gold/get all/give all to steed, kill is now kill target then [sc target};
 };
 
 #NOP -- Slip ("flat on your butt"): you stay in the room. Same idea as the old sewer bot (map undo, then send the same exit again), but the exit is sent straight away. Priority 1 so it runs instead of the maphelper mapUndo action (one action per line). bot[step] is already one past the exit just sent, so that exit is step - 1 and bot[step] stays as it is.;
