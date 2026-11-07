@@ -259,8 +259,16 @@
 };
 
 #NOP -- tp.<name>: the old toggles, driven by the table above.;
+#NOP -- Screen rows (not powers): tp.profbar the PROF row, tp.regen the Net/round row (measured PE and Stam per round), tp.powers the Powers row. Each prints its own status.;
 #alias {tp.%1} {
-    #if {"%1" == "bb"} {_cable_bb_cycle} {#if {"%1" == "bp"} {bp} {#if {"%1" == "scx"} {_cable_tp_generic {scx}; _scx_mode} {_cable_tp_generic {%1}}}};
+    #switch {"%1"} {
+        #case {"profbar"} {profbar toggle};
+        #case {"regen"} {hpline rate toggle};
+        #case {"powers"} {hpline powers toggle};
+        #default {
+            #if {"%1" == "bb"} {_cable_bb_cycle} {#if {"%1" == "bp"} {bp} {#if {"%1" == "scx"} {_cable_tp_generic {scx}; _scx_mode} {_cable_tp_generic {%1}}}}
+        }
+    }
 };
 
 #alias {_cable_tp_generic} {
