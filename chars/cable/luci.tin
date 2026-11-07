@@ -8,7 +8,7 @@
 #NOP   +luci   only prints a hint: the way into the pit is too involved to start from anywhere, get there (go panda2, kill demon) and use -luci.;
 #NOP   luci    same as -luci.   luci status shows the state.   luci stop (or -luci stop) ends it, you are then fully manual, the triggers do nothing at state 0.;
 #NOP   +luci and -luci have alias priority 1 on purpose: 3kdb has a catch-all +%1 and -%1 pair that otherwise takes the name.;
-#NOP No guards at all: after 3 quiet beats in a tunnel room it steps the recorded way (w nw n ne e se s nw) by itself, so it also runs with the rooms empty.;
+#NOP No guards at all: after 2 quiet beats in a tunnel room it steps the recorded way (w nw n ne e se s nw) by itself, so it also runs with the rooms empty.;
 #NOP Flow: Orus dies, n, then in each hazy tunnel room two Daemon Guards step out onto the way on and block it. The message names the way on.;
 #NOP   First block (the west one): the guards cannot be moved, so ww until two guards are dead. Every later block: cast [su guard, one per game round,;
 #NOP   until two Daemon Guard leaves lines were seen, then step the named direction. After 8 casts without success it kills them with ww instead.;
@@ -128,7 +128,7 @@
 #alias {_luci_step} {
     #if {$luci_state == 2} {
         #math luci_idle {$luci_idle + 1};
-        #if {$luci_idle >= 3 && $luci_room >= 1 && $luci_room <= &luci_rt[]} {
+        #if {$luci_idle >= 2 && $luci_room >= 1 && $luci_room <= &luci_rt[]} {
             #var luci_dir {$luci_rt[$luci_room]};
             #showme {<178>luci: no guards here, taking the recorded way $luci_dir<088>};
             #var luci_moved 1;
