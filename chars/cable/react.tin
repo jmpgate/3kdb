@@ -195,6 +195,8 @@
 } {1};
 #NOP -- Manual refill trip. During a pumpfill run (pump_stage above 0) the bank was already visited first, so a shortage there fails the run instead (guild actions).;
 #action {^Jim says: It will cost you %1 coins to refuel} {#if {$pump_stage == 0} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill}} {4};
+#NOP -- The guild file has a priority 2 action on the same short-of-coins line that only acts during a pump run, and tt++ runs one trigger per line, so it hid the manual trip below. Priority 1 here takes the line first: manual trip when no pump run is going, the guild failure when stage 2.;
+#action {^Jim says: It will cost you %1 coins to refuel %*You don't have enough money} {#if {$pump_stage == 0} {#6 e;ne;e;withdraw %1;w;sw;#6 w;refill} {#if {$pump_stage == 2} {psi_pump_fail {not enough coins in the bank, Jim wants %1}}}} {1};
 #action {^The guacamole coating Cable finally oozes off.} {wear all} {4};
 #NOP -- DUPLICATE of common/actions.tin (say yes when the name is ours), same effect. Priority 6 so that one runs and this one;
 #NOP -- is only a fallback (it used to say yes twice).;
