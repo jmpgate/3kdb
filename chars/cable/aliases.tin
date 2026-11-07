@@ -108,6 +108,33 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #NOP -- ksc <target>: kill %1, then [sc %1 one game round later (ksc_gap seconds, 2.1). Two commands in the same 2 second round cost stamina, so the soul crush is not sent in the same burst.;
 #var ksc_gap 2.1;
 #alias {ksc} {kill %0; #undelay {ksc_sc}; #delay {ksc_sc} {[sc %0} {$ksc_gap}};
+#NOP -- .botnow <bot alias>: start a 3kdb bot from the room you stand in, now. Same as pressing macro 2 after -<bot>: the map is set to the bot start room, the bot file is read and the bot starts.;
+#NOP -- Use it only when you really are in the start room. .sew starts the Chaos Sewers bot (start room 18960) this way.;
+#alias {.botnow} {
+    #var bot[alias] %1;
+    #var bot[file] {};
+    #loop 1 &botlist_alias[] index {
+        #if {"%1" == "$botlist_alias[$index]"} {
+            #var bot[loop] $botlist_loop[$index];
+            #var bot[playercheck] $botlist_playercheck[$index];
+            #var bot[start_vnum] $botlist_start_vnum[$index];
+            #var bot[file] $botlist_file[$index]
+        }
+    };
+    #if {"$bot[file]" == ""} {
+        #showme {<118>botnow: no bot called %1 in the bot list<088>}
+    } {
+        #showme {<178>botnow: starting $bot[file] here, map set to $bot[start_vnum]<088>};
+        #map goto $bot[start_vnum];
+        #delay .5 {
+            #read common/bot/bots/$bot[file].tin;
+            update_xp start;
+            .pre_bot_check;
+            ..
+        }
+    }
+};
+#alias {.sew} {.botnow sewers};
 #alias zz {[sp %1;lesser mindlink %1};
 #alias bul {unwrap;ic;bulwark};
 #alias mw {[mw rod;[mw shard;[mw shard 2;[mw shard 3};
