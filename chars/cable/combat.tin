@@ -141,12 +141,12 @@
     };
 };
 
-#NOP -- Carnegie Hall mayor (Michael Rudolph Guilioomberg, 1.0 has Rudolph Guiliani): his blind special is worse when he is not stunned. The fight carries on from the bodyguard, so the stun strategy has not run since the start of the bodyguard fight.;
-#NOP -- Once the bodyguard is dead (deathReport) and a mayor is in room[mobs] (room.tin adds his attacking line), cast [gc in the first free round. With the stun strategy on this resets its state so _cable_stun casts, with retries. With it off, one direct [gc.;
+#NOP -- Carnegie Hall mayor (Michael Rudolph Guilioomberg in 2.0, Rudolph Guiliani in 1.0, carnegie and carnegie2 bots): his blind special is worse when he is not stunned.;
+#NOP -- FIRST APPEARANCE: the first fight round in which a mayor is in room[mobs] (bodyguard fight or not), cast [gc. It runs first in the beat, ahead of the torment cycler, so his blind is stunned before anything else goes out. With the stun strategy on this resets its state so _cable_stun casts, with retries. With it off, one direct [gc.;
 #NOP -- cable_mayor_done is cleared out of combat with the other stun state, so it is once per fight.;
 #var cable_mayor_done 0;
 #alias {_cable_mayor} {
-    #if {!$cable_mayor_done && "$deathReport[mob_killed]" == "The Bodyguard" && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
+    #if {!$cable_mayor_done && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
         #var cable_mayor_seen 0;
         #foreach $room[mobs][%*] cable_mm {
             #regexp {$cable_mm[name]} {%*{Guilioomberg|Guiliani}%*} {#var cable_mayor_seen 1};
@@ -164,7 +164,7 @@
                 #var cable_stun_last $mip[round];
                 #var action_round $mip[round];
             };
-            #showme {<179>mayor<088> bodyguard is dead and the mayor is here, stunning};
+            #showme {<179>mayor<088> the mayor is here, stunning first};
         };
     };
 };
@@ -287,7 +287,8 @@
         #if {"$cable_rv" != "$cable_bb_room"} {#var cable_bb_room 0};
     };
     #if {$incombat} {
-        #NOP -- Recall torment cycler goes first, before anything else in the round;
+        #NOP -- Mayor stun first (his blind), then the recall torment cycler, before anything else in the round;
+        _cable_mayor;
         _cable_torment;
         #NOP -- First round of a fight with the opener strategy on: copy the list into the queue, once.;
         #if {!$cable_opener_fired && $mip[round] > 0} {
@@ -302,7 +303,6 @@
         _cable_batch_mode;
         #NOP -- batch on (batch.tin) sends adapt body, constructs, dm, bb and the upkeep together later in the beat, so the one per round versions are skipped;
         #if {!$batch_on} {_cable_first_powers};
-        _cable_mayor;
         _cable_stun;
         #if {!$batch_on} {_cable_start_powers};
         _cable_rose;
