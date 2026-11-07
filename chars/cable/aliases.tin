@@ -41,7 +41,7 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias .h2 {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
 #alias .h3 {e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex};
 #alias .ud {.h2;.h3};
-#alias .h {go auro;[f;e;[f off};
+#alias .h {go auro;[float;e;[float off};
 #alias .jar {go aoe;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
 #alias .ant {go road;#16 e;#4 n;# e;n;n;e;d};
 #alias .ant12 {in;n;n;w;n;w;w;s;w;n;n;n;e;e;n;e;s;e;d};
