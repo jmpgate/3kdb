@@ -366,9 +366,14 @@
                     #if !$bot[foundmob] {
                         #NOP -- Optional {room} in a botmobs entry: a regexp on the room name, the mob only counts in a matching room;
                         #var botmob_ok 1;
-                        #if {&{botmob[room]}} {
+                        #NOP -- Optional {vnum} field: the mob only counts in that room, read from the mapper (room[name] can still be empty when the mob line comes in);
+                        #if {&{botmob[room]} || &{botmob[vnum]}} {
                             #var botmob_ok 0;
-                            #regexp {$room[name]} {%i$botmob[room]} {#var botmob_ok 1};
+                            #if {&{botmob[room]}} {#regexp {$room[name]} {%i$botmob[room]} {#var botmob_ok 1}};
+                            #if {&{botmob[vnum]}} {
+                                #map get roomvnum botmob_rv;
+                                #if {"$botmob_rv" == "$botmob[vnum]"} {#var botmob_ok 1};
+                            };
                         };
                         #if {$botmob_ok} {
                         #regexp {$mob[long]} {%i$botmob[long]} {

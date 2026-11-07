@@ -14,8 +14,8 @@
 
 #NOP -- Mob list matches the old fire-giants bot. Fire elementals are ignored except the one in The House of Fire (first portal, 24035) and the Large fire elemental in the Heart of the Fire (second portal), which block the portals (the {room} field limits an entry to rooms whose name matches).;
 #NOP -- The fire elemental in The House of Fire (vnum 24035, the room with the first portal) blocks the portal too, so it is killed there. The room field matches the room name.;
-#list botmobs add {{{long} {Fire elemental} {target} {elemental} {room} {House of Fire}}};
-#list botmobs add {{{long} {Large fire elemental} {target} {elemental} {room} {Heart of the Fire}}};
+#list botmobs add {{{long} {Fire elemental} {target} {elemental} {room} {House of Fire} {vnum} {24035}}};
+#list botmobs add {{{long} {Large fire elemental} {target} {elemental} {room} {Heart of the Fire} {vnum} {27683}}};
 #list botmobs add {{{long} {Salamander Leader} {target} {leader}}};
 #list botmobs add {{{long} {Salamander Guard} {target} {guard}}};
 #list botmobs add {{{long} {Salamander} {target} {salamander}}};
@@ -29,6 +29,15 @@
 #list botmobs add {{{long} {Fire giant shaman} {target} {shaman}}};
 #list botmobs add {{{long} {Fire giant queen} {target} {queen}}};
 #list botmobs add {{{long} {Fire snake} {target} {snake}}};
+
+#NOP -- Fallback: whatever the mob list did, the game says the portal is blocked. Step back so the portal step is sent again after the kill, and attack the elemental. The bot class goes with the bot.;
+#action {^The elemental won't let you enter the portal.} {
+    #if {$bot[active] && !$incombat && $bot[step] > 1} {
+        #math bot[step] {$bot[step] - 1};
+        #showme {<179>fire<088> portal blocked by an elemental, killing it and trying the portal again};
+        kill elemental;
+    };
+} {1};
 
 #class {bot} {close}
 #read common/bot/generic.tin
