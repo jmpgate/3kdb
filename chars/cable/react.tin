@@ -280,4 +280,26 @@
 #action {^You feel less sacrificy.$} {#var cable_pp_up 0} {4};
 #action {^You deactivate your psychofeedback.$} {#var cable_pp_up 0} {4};
 
+#NOP ----------------------------------------------------------------------;
+#NOP -- Auro guardian: stepping onto the Mountain Path (vnum 6280) just sw of the Dragon Realms entrance (6279) runs on to the;
+#NOP -- reef guardian by the .h alias (go auro, cast float, step e, float off). Skipped in a fight or while the bot runs.;
+#NOP -- The room is confirmed by map vnum half a second after the title line. A 20 second guard stops a re-trigger when another;
+#NOP -- run passes through the room. Toggle with autoauro.;
+#NOP ----------------------------------------------------------------------;
+#var cable_autoauro 1;
+#var cable_auro_busy 0;
+#alias {autoauro} {
+    #if {$cable_autoauro} {#var cable_autoauro 0; #showme {<178>autoauro: off<088>}} {#var cable_autoauro 1; #showme {<178>autoauro: on<088>}};
+};
+#alias {_cable_auro_check} {
+    #map get roomvnum cable_auro_v;
+    #if {"$cable_auro_v" == "6280" && !$incombat && !$bot[active] && !$cable_auro_busy} {
+        #var cable_auro_busy 1;
+        #delay {cable_auro_clr} {#var cable_auro_busy 0} {20};
+        #showme {<178>autoauro: running to the reef guardian with float<088>};
+        .h;
+    };
+};
+#action {^Mountain Path%*} {#if {$cable_autoauro && !$cable_auro_busy} {#delay {cable_auro_chk} {_cable_auro_check} {0.5}}} {4};
+
 #class {cable_react} {close}
