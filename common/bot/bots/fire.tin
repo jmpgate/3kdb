@@ -30,12 +30,16 @@
 #list botmobs add {{{long} {Fire giant queen} {target} {queen}}};
 #list botmobs add {{{long} {Fire snake} {target} {snake}}};
 
-#NOP -- Fallback: whatever the mob list did, the game says the portal is blocked. Step back so the portal step is sent again after the kill, and attack the elemental. The bot class goes with the bot.;
+#NOP -- Fallback: whatever the mob list did, the game says the portal is blocked. The portal step was just sent (the previous step is portal, so a portal typed by hand does not count). Step back so the portal step is sent again after the kill.;
+#NOP -- The elemental often attacks first (Large fire elemental attacking you!), so this works in combat too: the step goes back either way, kill elemental is only sent when no fight is on. The bot class goes with the bot.;
 #action {^The elemental won't let you enter the portal.} {
-    #if {$bot[active] && !$incombat && $bot[step] > 1} {
-        #math bot[step] {$bot[step] - 1};
-        #showme {<179>fire<088> portal blocked by an elemental, killing it and trying the portal again};
-        kill elemental;
+    #if {$bot[active] && $bot[step] > 1} {
+        #math fire_prev {$bot[step] - 1};
+        #if {"$bot[steps][$fire_prev]" == "portal"} {
+            #math bot[step] {$bot[step] - 1};
+            #showme {<179>fire<088> portal blocked by an elemental, the portal step repeats after the kill};
+            #if {!$incombat} {kill elemental};
+        };
     };
 } {1};
 
