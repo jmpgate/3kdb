@@ -21,9 +21,9 @@
 w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;s;w;w;w;w;w;w;w;n;n;e;s;e;e;n;e;e;s;e;n;n;e;n;e;n;w;w;w;s;s;w;w;n;w;w;n;w};
 #alias .paul {enter tv;e;e;e;e;e;e;e;e;e;e;n;enter;open case};
 #alias .dg {.h2;.h3;kill guardian};
-#NOP -- .hell: home, fantasy, East Forest portal (4297), the regular Underdark route (kill rooms 4853, 4856, 4866 with ww), then the Portal of Evil (10377). Replaced the stale go 9liv start. Route replayed on the map from 4297 to 10377.;
-#alias .hell {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
-#alias .dr {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d;e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex;kill dragon;[gc};
+#NOP -- go ud, the regular Underdark route (kill rooms 4853, 4856, 4866 with ww), then the Portal of Evil (10377). Replaced the stale go 9liv start. Route replayed on the map from 4297 to 10377.;
+#alias .hell {go ud;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
+#alias .dr {go ud;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d;e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex;kill dragon;[gc};
 #alias .jars {go aoe ;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
 #alias ss. {s;e;n;e;u;s;s;e;vortex;home;mm};
 #alias .ss {chaos;enter;e;e;s;e;e;look at hole;n;n;e;e;e;e;n;n;n;enter};
@@ -37,8 +37,8 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias .zosi {e;(pick pocket guyahi;go zosi;zosi amulet};
 #alias .zell {scaler 130;n;scaler 150;n;w;n;nw;n;e;e;e;s;s;#3 {[su golem};search shelves;get gloves;keep gloves};
 #NOP -- Underdark to the vortex as real paths (same route as .dr, replayed on the map from the East Forest portal 4297). The old go ud, go pol, go bdoor and go dragon_realms speedruns do not exist.;
-#NOP -- .h2: home, fantasy, East Forest portal, down the Underdark stairs (ww in 4853, 4856, 4866 path rooms and 4953) to Maze level 1 (4961). .h3: Maze level 1 to the vortex room (4991). .ud does both.;
-#alias .h2 {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
+#NOP -- .h2: go ud (the Stone Shed 4853, first blocker room, from anywhere), down the Underdark stairs (ww in 4853, 4856, 4866 path rooms and 4953) to Maze level 1 (4961). .h3: Maze level 1 to the vortex room (4991). .ud does both.;
+#alias .h2 {go ud;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
 #alias .h3 {e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex};
 #alias .ud {.h2;.h3};
 #alias .h {go auro;[float;e;[float off};
@@ -197,6 +197,7 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 };
 _cable_speedrun {mahjongg} {1900} {Mahjong (old spelling, same as mahjong)};
 _cable_speedrun {auro} {6490} {Neutral Dragon Realms};
+_cable_speedrun {ud} {4853} {Underdark: first blocker room, Stone Shed (same room as udark1)};
 _cable_speedrun {bern} {5814} {Westersea: crowded smithy};
 _cable_speedrun {dragon_realms} {6279} {Entrance to the Dragon Realms};
 _cable_speedrun {raric2} {27814} {Serinth: Forests of Eldain};
@@ -232,6 +233,27 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 
 #NOP -- autolook toggles the look at the mob when a fight starts (see react.tin);
 #alias {autolook} {#if {$cable_autolook == 1} {#var cable_autolook 0;#showme {<179>autolook <119>off<088>}} {#var cable_autolook 1;#showme {<179>autolook <129>on<088>}}};
+
+#NOP -- Celestial Zodiacs: every down and swim exit gets a huge map weight (1000), so go and map run route around them when any other way exists.;
+#NOP -- Those exits are often blocked by mobs and the burst walk would run into them. Loaded map only (nothing is saved), applied once per session by the first go.;
+#NOP -- If the down or swim exit is the only way the route still uses it. The hand written paths such as .ahelm are not changed by weights.;
+#var cable_zod_w 0;
+#alias {_cable_zod_weights} {
+    #if {$cable_zod_w != 1} {
+        #var cable_zod_w 1;
+        #map list {} {} {} {Celestial Zodiacs} {variable} {zw_list};
+        #foreach {*zw_list[]} {zw_v} {
+            #map at $zw_v {
+                #map get roomexits zw_ex;
+                #foreach {*zw_ex[]} {zw_k} {
+                    #if {"$zw_k" == "d" || "$zw_k" == "swim"} {#map exit {$zw_k} weight 1000}
+                }
+            }
+        };
+        #unvar zw_list;
+        #unvar zw_ex
+    }
+};
 
 #NOP -- go through the house: the house entrance has portals to the town hubs, so from anywhere else go home first, then take the portal.;
 #NOP -- cable_house_hub[vnum] marks a hub the house has a mapped portal to (from the exits of room 54604). gohouse toggles the shortcut.;
@@ -270,6 +292,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #var cable_go_house_max 2;
 #alias {_cable_go} {
     #local cgh_target {%1};
+    _cable_zod_weights;
     _cable_house_links;
     #map get roomvnum cgh_here;
     #var cgh_use 0;
@@ -301,5 +324,5 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
         #showme {<179>ksauto<088> this run: $szc_auto};
     };
 };
-#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse for the tattoo (placeholder below, you already have one), back e, then the full land route to Aeonos's room (53914). No down or swim into the pool (53915): repent is sent in the throne room instead, then the land route is walked back to the Threshold. Both legs replayed on the map. No ww in the route, tell me any room where a blocker stops you.;
-#alias .ahelm {go zodiacs;w;#NOP buy tattoo goes here (placeholder, tattoo already owned);e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent;out;ne;e;ne;e;ne;e;se;u;se;e;ne;se;s;d;sw;s;sw;s;se;s;sw;s;se;e;d;e;se;e;se;s;sw;se;d;s;sw;s;sw;nw;w;sw;nw;n;u;n;nw;n;nw;n;nw;u;w;nw;w;sw;w;nw;d;nw;w;sw;u;ne;n;ne;n;nw;n;ne;n;nw;w;sw};
+#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse for the tattoo (placeholder below, you already have one), back e, then the full land route to Aeonos's room (53914), then repent. No down or swim into the pool (53915). The run back is not part of the alias: repent takes a while, so react.tin runs the land route back when Aeonos answers it (see _cable_zod_back). No ww in the route, tell me any room where a blocker stops you.;
+#alias .ahelm {go zodiacs;w;#NOP buy tattoo goes here (placeholder, tattoo already owned);e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
