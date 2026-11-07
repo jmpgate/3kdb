@@ -142,15 +142,14 @@
 };
 
 #NOP -- Carnegie Hall mayor (Michael Rudolph Guilioomberg in 2.0, Rudolph Guiliani in 1.0, carnegie and carnegie2 bots): his blind special is worse when he is not stunned.;
-#NOP -- FIRST APPEARANCE: the first fight round in which a mayor is in room[mobs] (bodyguard fight or not), cast [gc. It runs first in the beat, ahead of the torment cycler, so his blind is stunned before anything else goes out. With the stun strategy on this resets its state so _cable_stun casts, with retries. With it off, one direct [gc.;
-#NOP -- cable_mayor_done is cleared out of combat with the other stun state, so it is once per fight.;
+#NOP -- FIRST ROUND AGAINST HIM: [gc hits the current target, so it goes out as soon as the mayor IS the current target (enemy[name] from MIP, set in the first round he is fought: alone in the 1.0 restroom, or right after the bodyguard in 2.0). No other condition, the slot cost does not matter.;
+#NOP -- Runs first in the beat, ahead of the torment cycler. With the stun strategy on this resets its state so _cable_stun casts, with retries. With it off, one direct [gc. Once per fight (cable_mayor_done, cleared out of combat).;
+#NOP -- Works for every Carnegie bot (carnegie 1.0, carnegie2, carnegie-celeb) because it lives in the combat code, not in a bot file.;
 #var cable_mayor_done 0;
 #alias {_cable_mayor} {
     #if {!$cable_mayor_done && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
         #var cable_mayor_seen 0;
-        #foreach $room[mobs][%*] cable_mm {
-            #regexp {$cable_mm[name]} {%*{Guilioomberg|Guiliani}%*} {#var cable_mayor_seen 1};
-        };
+        #regexp {$enemy[name]} {%i%*{Guilioomberg|Guiliani}%*} {#var cable_mayor_seen 1};
         #if {$cable_mayor_seen} {
             #var cable_mayor_done 1;
             #var cable_stun_last 0;
@@ -164,7 +163,7 @@
                 #var cable_stun_last $mip[round];
                 #var action_round $mip[round];
             };
-            #showme {<179>mayor<088> the mayor is here, stunning first};
+            #showme {<179>mayor<088> the mayor is the target, stunning first};
         };
     };
 };
