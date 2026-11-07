@@ -1,0 +1,239 @@
+#class {cable_luci} {kill}
+#class {cable_luci} {open}
+
+#NOP ======================================================================;
+#NOP LUCI: mini bot through Pandaemonium 2.0 from the Bottom of the Deep Pit to the two Black Guards in the Inner Sanctum of Lucifer.;
+#NOP Built from the log of a manual run on 2026-11-07. Start in the pit (Bottom of a Deep Pit, 49569) after the huge demon is dead.;
+#NOP   -luci   start HERE (manual start, you stand in the pit with the huge demon dead): runs .p2 (hound casts, walk to Orus, kill orus), then goes on by itself.;
+#NOP   +luci   only prints a hint: the way into the pit is too involved to start from anywhere, get there (go panda2, kill demon) and use -luci.;
+#NOP   luci    same as -luci.   luci status shows the state.   luci stop (or -luci stop) ends it, you are then fully manual, the triggers do nothing at state 0.;
+#NOP   +luci and -luci have alias priority 1 on purpose: 3kdb has a catch-all +%1 and -%1 pair that otherwise takes the name.;
+#NOP No guards at all: after 3 quiet beats in a tunnel room it steps the recorded way (w nw n ne e se s nw) by itself, so it also runs with the rooms empty.;
+#NOP Flow: Orus dies, n, then in each hazy tunnel room two Daemon Guards step out onto the way on and block it. The message names the way on.;
+#NOP   First block (the west one): the guards cannot be moved, so ww until two guards are dead. Every later block: cast [su guard, one per game round,;
+#NOP   until two Daemon Guard leaves lines were seen, then step the named direction. After 8 casts without success it kills them with ww instead.;
+#NOP   Back in the Vast Tunnel (se,n): n, w, ne into the Inner Sanctum, then ww against the Black Guards (ww repeats while in combat, 10 rounds at most).;
+#NOP The game takes one command or power per 2 second round, so one action runs per ticker beat. A guard kill or confuse may share a round with;
+#NOP the fight heartbeat, that is the same as typing by hand. Do not run it together with the pande2 bot (same spawn line).;
+#NOP Triggers are priority 3 and only act while luci_state is above 0.;
+#NOP ======================================================================;
+
+#var luci_state 0;
+#var luci_dir {};
+#var luci_spawns 0;
+#var luci_leaves 0;
+#var luci_casts 0;
+#var luci_gdead 0;
+#var luci_idle 0;
+#var luci_kt 0;
+#var luci_next {};
+#var luci_fin 0;
+#var luci_noprog 0;
+#var luci_room 0;
+#var luci_moved 0;
+#list luci_rt create {w;nw;n;ne;e;se;s;nw};
+
+#alias {_luci_ticker_on} {#ticker {luci_tick} {_luci_step} {2}};
+#alias {_luci_ticker_off} {#unticker {luci_tick}};
+
+#alias {luci} {
+    #if {"%1" == "stop"} {
+        _luci_end {stopped by hand}
+    } {
+        #if {"%1" == "status"} {
+            #showme {<178>luci: state $luci_state (0 off, 1 .p2 and Orus, 2 moving, 3 confuse, 4 kill, 5 final rooms, 6 guards) dir [$luci_dir] spawns $luci_spawns leaves $luci_leaves casts $luci_casts guards dead $luci_gdead<088>}
+        } {
+            #if {$luci_state != 0} {
+                #showme {<178>luci: already running (luci stop to end it)<088>}
+            } {
+                _luci_init;
+                #var luci_state 1;
+                #showme {<178>luci: start, .p2 first<088>};
+                _luci_ticker_on;
+                .p2
+            }
+        }
+    }
+};
+
+#alias {_luci_init} {
+    #var luci_dir {};
+    #var luci_spawns 0;
+    #var luci_leaves 0;
+    #var luci_casts 0;
+    #var luci_gdead 0;
+    #var luci_idle 0;
+    #var luci_kt 0;
+    #var luci_next {};
+    #var luci_fin 0;
+    #var luci_room 0;
+    #var luci_noprog 0;
+    #var luci_moved 0
+};
+
+#NOP -- -luci starts here, in the pit. +luci only prints a hint.;
+#alias {-luci} {
+    #if {"%1" == "stop" || "%1" == "status"} {luci %1} {luci}
+} {1};
+#alias {+luci} {
+    #showme {<178>luci: no auto walk. Get to the pit (go panda2, kill demon) and type -luci there<088>}
+} {1};
+
+#alias {_luci_end} {
+    #var luci_state 0;
+    _luci_ticker_off;
+    #showme {<178>luci: finished (%0)<088>}
+};
+
+#NOP -- Spawn word to direction, into luci_dir;
+#alias {_luci_dirword} {
+    #switch {"%1"} {
+        #case {"north"} {#var luci_dir n};
+        #case {"south"} {#var luci_dir s};
+        #case {"east"} {#var luci_dir e};
+        #case {"west"} {#var luci_dir w};
+        #case {"northeast"} {#var luci_dir ne};
+        #case {"northwest"} {#var luci_dir nw};
+        #case {"southeast"} {#var luci_dir se};
+        #case {"southwest"} {#var luci_dir sw};
+        #default {#var luci_dir {}}
+    }
+};
+
+#alias {_luci_spawn} {
+    #if {$luci_state == 2} {
+        #math luci_spawns {$luci_spawns + 1};
+        _luci_dirword {%1};
+        #var luci_leaves 0;
+        #var luci_casts 0;
+        #var luci_gdead 0;
+        #var luci_kt 0;
+        #var luci_idle 0;
+        #if {$luci_spawns == 1} {
+            #var luci_state 4;
+            #showme {<178>luci: guards block the way $luci_dir (first block), killing them<088>}
+        } {
+            #var luci_state 3;
+            #showme {<178>luci: guards block the way $luci_dir, confusing them<088>}
+        }
+    } {
+        #if {$luci_state == 3 || $luci_state == 4} {
+            #var luci_leaves 0;
+            #var luci_casts 0;
+            #var luci_idle 0
+        }
+    }
+};
+
+#alias {_luci_step} {
+    #if {$luci_state == 2} {
+        #math luci_idle {$luci_idle + 1};
+        #if {$luci_idle >= 3 && $luci_room >= 1 && $luci_room <= &luci_rt[]} {
+            #var luci_dir {$luci_rt[$luci_room]};
+            #showme {<178>luci: no guards here, taking the recorded way $luci_dir<088>};
+            #var luci_moved 1;
+            #var luci_idle 0;
+            #math luci_noprog {$luci_noprog + 1};
+            $luci_dir
+        };
+        #if {$luci_noprog > 6} {_luci_end {stuck, no progress}}
+    };
+    #if {$luci_state == 3} {
+        #if {$luci_leaves >= 2} {
+            #showme {<178>luci: both guards gone, moving $luci_dir<088>};
+            #var luci_state 2;
+            #var luci_idle 0;
+            #var luci_moved 1;
+            $luci_dir
+        } {
+            #if {$luci_casts < 8} {
+                #math luci_casts {$luci_casts + 1};
+                [su guard
+            } {
+                #showme {<178>luci: confuse did not clear them in 8 casts, killing them<088>};
+                #var luci_state 4;
+                #var luci_kt 0;
+                #var luci_gdead 0
+            }
+        }
+    } {
+        #if {$luci_state == 4} {
+            #math luci_kt {$luci_kt + 1};
+            #if {$luci_gdead >= 2 || $luci_kt > 14} {
+                #showme {<178>luci: guards dealt with, moving $luci_dir<088>};
+                #var luci_state 2;
+                #var luci_idle 0;
+                #var luci_moved 1;
+                $luci_dir
+            } {
+                ww
+            }
+        }
+    };
+    #if {$luci_state == 5} {
+        #if {$incombat} {
+            ww
+        } {
+            #if {"$luci_next" != ""} {
+                #local luci_go {$luci_next};
+                #var luci_next {};
+                $luci_go
+            }
+        }
+    };
+    #if {$luci_state == 6} {
+        #math luci_fin {$luci_fin + 1};
+        #if {$luci_fin > 10} {
+            _luci_end {at the Black Guards}
+        } {
+            ww
+        }
+    }
+};
+
+#action {Total damage to Orus%*} {
+    #if {$luci_state == 1} {
+        #var luci_state 2;
+        #var luci_idle 0;
+        #showme {<178>luci: Orus is dead, going n into the tunnels<088>};
+        #var luci_moved 1;
+        n
+    }
+} {3};
+#action {As you move further down the tunnel to the %w, you notice an%*} {_luci_spawn {%1}} {3};
+#action {Daemon Guard leaves %w.} {
+    #if {$luci_state == 3} {#math luci_leaves {$luci_leaves + 1}}
+} {3};
+#action {Total damage to Daemon Guard%*} {
+    #if {$luci_state == 4} {#math luci_gdead {$luci_gdead + 1}}
+} {3};
+#action {A hazy tunnel %*} {
+    #if {$luci_state == 2 && $luci_moved == 1} {
+        #math luci_room {$luci_room + 1};
+        #var luci_moved 0;
+        #var luci_noprog 0
+    };
+    #if {$luci_state == 2} {#var luci_idle 0}
+} {3};
+#action {Vast Tunnel %*se,n%*} {
+    #if {$luci_state >= 2 && $luci_state <= 5 && ($luci_spawns >= 1 || $luci_room >= 8)} {
+        #var luci_state 5;
+        #var luci_next n;
+        #var luci_idle 0
+    }
+} {3};
+#action {The Inner Circle of Pandaemonium %*s,w,ne%*} {
+    #if {$luci_state == 5} {#var luci_next w}
+} {3};
+#action {The Inner Circle of Pandaemonium %*e,ne,nw%*} {
+    #if {$luci_state == 5} {#var luci_next ne}
+} {3};
+#action {Inner Sanctum of Lucifer%*} {
+    #if {$luci_state == 5} {
+        #var luci_state 6;
+        #var luci_fin 0;
+        #showme {<178>luci: in the Inner Sanctum, attacking the guards<088>}
+    }
+} {3};
+
+#class {cable_luci} {close}

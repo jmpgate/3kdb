@@ -318,13 +318,12 @@
 #NOP ----------------------------------------------------------------------;
 #NOP -- Aeonos answers repent with Zephyrak's realm has already been opened (from the log of the repent test), and attacks right after.;
 #NOP -- In the Throne room (53914) that line starts the quick run back to the Zodiacs Threshold, the same land route .ahelm walks in, reversed. It never uses the pool (down or swim).;
-#NOP -- Only in room 53914, so a test elsewhere does nothing. Toggle with zodback.;
+#NOP -- No room check on purpose (the map may be out of step): only Aeonos says this line, in his throne room. Toggle with zodback.;
 #NOP ----------------------------------------------------------------------;
 #var cable_zodback 1;
 #alias {zodback} {#if {$cable_zodback} {#var cable_zodback 0; #showme {<178>zodback: off<088>}} {#var cable_zodback 1; #showme {<178>zodback: on<088>}}};
 #alias {_cable_zod_back} {
-    #map get roomvnum cable_zb_v;
-    #if {$cable_zodback && "$cable_zb_v" == "53914"} {
+    #if {$cable_zodback} {
         #showme {<178>zodback: running back to the Zodiacs Threshold by land<088>};
         out;ne;e;ne;e;ne;e;se;u;se;e;ne;se;s;d;sw;s;sw;s;se;s;sw;s;se;e;d;e;se;e;se;s;sw;se;d;s;sw;s;sw;nw;w;sw;nw;n;u;n;nw;n;nw;n;nw;u;w;nw;w;sw;w;nw;d;nw;w;sw;u;ne;n;ne;n;nw;n;ne;n;nw;w;sw
     };

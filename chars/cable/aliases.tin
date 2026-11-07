@@ -229,6 +229,8 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 
 #NOP -- Walking routes that are not on the map (shops, farms), kept in their own file;
 #read chars/cable/routes.tin;
+#NOP -- luci: Pandaemonium 2.0 mini bot (-luci), own file;
+#read chars/cable/luci.tin;
 #NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
 #read chars/cable/commands.tin;
 
