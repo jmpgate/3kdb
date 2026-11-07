@@ -219,7 +219,7 @@
 			#if {$mob[recall_pain] == 0} {
 				checkStrategy {rpain} {_use_power recall pain};
 				checkStrategy {ragony} {_use_power recall agony};
-				checkStrategy {rtorment} {_use_power recall torment};
+				checkStrategy {rtorment} {#if {"$cable_torm_own" != "1"} {_use_power recall torment}};
 			};
 		};
 	};

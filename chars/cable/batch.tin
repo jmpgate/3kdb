@@ -149,7 +149,7 @@
     #if {$my[gp1][percent] > $my[psicorps][recall_pain_min_gp1] && $mip[round] > 3 && $mob[recall_pain] == 0} {
         checkStrategy {rpain} {_cable_batch_do _use_power recall pain};
         checkStrategy {ragony} {_cable_batch_do _use_power recall agony};
-        checkStrategy {rtorment} {_cable_batch_do _use_power recall torment};
+        #NOP -- recall torment is cast by _cable_torment (combat.tin) first in the round, not here;
     };
     #if {$my[implants][Burst][active] && $my[gp1][current] > 1000 && $my[gp2][percent] > .1} {
         checkStrategy {burst} {_cable_batch_do _use_power burst};

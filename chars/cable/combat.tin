@@ -235,6 +235,33 @@
 #list cable_cmdq clear;
 
 #NOP -- Called from _player_heartbeat every 2 seconds, before the psicorps heartbeat.;
+#NOP -- RECALL TORMENT CYCLER (strategy rtorment, tp.rtorm). Casts recall torment in the first round of every fight, then every cable_torm_every rounds (default 10).;
+#NOP -- It goes FIRST in the beat, before batch, the opener, scx and the guild heartbeat, and ignores their gates (round over 3, recall pain psi percent, mob[recall_pain] timer). Only the psi cost (cable_torm_psi) and the one power a round rule apply.;
+#NOP -- It sets action_round like any sent command, so batch counts it as one action against the cap (batch_prior) and the rest of the round shares what is left. If psi is short it tries again next beat.;
+#NOP -- The old paths for torment (guild heartbeat, batch guild) are switched off while this runs (cable_torm_own 1).;
+#if {&{cable_torm_every} == 0} {#var cable_torm_every 10};
+#if {&{cable_torm_psi} == 0} {#var cable_torm_psi 320};
+#var cable_torm_own 1;
+#var cable_torm_fired 0;
+#var cable_torm_last 0;
+#alias {_cable_torment} {
+    #NOP -- The round counter went down: a new fight started, so the first round cast is due again;
+    #if {$mip[round] > 0 && $mip[round] < $cable_torm_last} {#var cable_torm_fired 0; #var cable_torm_last 0};
+    _cable_strategy_on {rtorment};
+    #if {$cable_strat_on && $mip[round] > 0 && $action_round < $mip[round] && !$my[dead]} {
+        #math cable_torm_gap {$mip[round] - $cable_torm_last};
+        #if {!$cable_torm_fired || $cable_torm_gap >= $cable_torm_every} {
+            #if {$my[gp1][current] >= $cable_torm_psi} {
+                recall torment;
+                #var cable_torm_fired 1;
+                #var cable_torm_last $mip[round];
+                #var action_round $mip[round];
+                #var hbp 1;
+            };
+        };
+    };
+};
+
 #alias {_cable_beat} {
     _cable_sync;
     #NOP -- scx follows its strategy (scx.tin), so tp.scx, strategy scx and a strategy restored at login all take effect here;
@@ -260,6 +287,8 @@
         #if {"$cable_rv" != "$cable_bb_room"} {#var cable_bb_room 0};
     };
     #if {$incombat} {
+        #NOP -- Recall torment cycler goes first, before anything else in the round;
+        _cable_torment;
         #NOP -- First round of a fight with the opener strategy on: copy the list into the queue, once.;
         #if {!$cable_opener_fired && $mip[round] > 0} {
             #var cable_opener_fired 1;
@@ -298,6 +327,8 @@
         #var cable_stun_retry 0;
         #var cable_stun_giveup 0;
         #var cable_mayor_done 0;
+        #var cable_torm_fired 0;
+        #var cable_torm_last 0;
         _cable_batch_reset;
         #var mob[brilliant_blast] 0;
         #list cable_cmdq clear;
