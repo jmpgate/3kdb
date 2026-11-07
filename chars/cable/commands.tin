@@ -104,14 +104,13 @@
 
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
 #NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
-#NOP -- The game takes the gloves off by itself when a ring comes off, so they only need wearing again at the end.;
+#NOP -- The gloves are not worn again at the end (taken out on purpose).;
 #alias {hh} {
     remove ring of pickling;
     wear ring of spite;
     tap stone;
     remove ring of spite;
     wear ring of pickling;
-    wear gloves;
 };
 
 #NOP -- rose turns the rose strategy on, unrose turns it off, rosemode hp|sp|either|always picks when it fires (see _cable_rose in combat.tin).;
