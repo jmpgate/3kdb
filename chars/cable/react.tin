@@ -293,7 +293,7 @@
 };
 #alias {_cable_auro_check} {
     #map get roomvnum cable_auro_v;
-    #if {"$cable_auro_v" == "6280" && !$incombat && !$bot[active] && !$cable_auro_busy} {
+    #if {"$cable_auro_v" == "6280" && !$incombat && "$bot[active]" != "1" && !$cable_auro_busy} {
         #var cable_auro_busy 1;
         #delay {cable_auro_clr} {#var cable_auro_busy 0} {20};
         #showme {<178>autoauro: running to the reef guardian with float<088>};
@@ -304,7 +304,7 @@
 #NOP -- Old trigger was mapgo dr1 then .h. dr1 is not a speedrun now, so the map is synced with mapgo dragon_realms (6279). Same guards and 20 second busy flag as the Mountain Path trigger.;
 #NOP -- One second delay so a kill sent right after the vortex (the .dr alias) is seen as combat and skips the run.;
 #alias {_cable_auro_vortex} {
-    #if {$cable_autoauro && !$incombat && !$bot[active] && !$cable_auro_busy} {
+    #if {$cable_autoauro && !$incombat && "$bot[active]" != "1" && !$cable_auro_busy} {
         #var cable_auro_busy 1;
         #delay {cable_auro_clr} {#var cable_auro_busy 0} {20};
         mapgo dragon_realms;
