@@ -300,9 +300,9 @@
         .h;
     };
 };
-#NOP -- Ported from the old project (3k/guilds/psicorps.tin): the vortex arrival text into the Dragon Realms runs on to the Aurothon guardian.;
+#NOP -- Ported from the old project (3k/guilds/psicorps.tin): the text printed when you step sw from the Dragon Realms entrance onto the Mountain Path runs on to the Aurothon guardian.;
 #NOP -- Old trigger was mapgo dr1 then .h. dr1 is not a speedrun now, so the map is synced with mapgo dragon_realms (6279). Same guards and 20 second busy flag as the Mountain Path trigger.;
-#NOP -- One second delay so a kill sent right after the vortex (the .dr alias) is seen as combat and skips the run.;
+#NOP -- No delay, it runs on the text line itself.;
 #alias {_cable_auro_vortex} {
     #if {$cable_autoauro && !$incombat && "$bot[active]" != "1" && !$cable_auro_busy} {
         #var cable_auro_busy 1;
@@ -312,7 +312,7 @@
         .h;
     };
 };
-#action {You fear for your life as you pass into the dragon realms...} {#if {$cable_autoauro} {#delay {cable_auro_vtx} {_cable_auro_vortex} {1}}} {4};
+#action {You fear for your life as you pass into the dragon realms...} {#if {$cable_autoauro} {_cable_auro_vortex}} {4};
 #action {^Mountain Path%*} {#if {$cable_autoauro && !$cable_auro_busy} {#delay {cable_auro_chk} {_cable_auro_check} {0.5}}} {4};
 
 #class {cable_react} {close}
