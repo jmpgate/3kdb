@@ -21,7 +21,8 @@
 w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;s;w;w;w;w;w;w;w;n;n;e;s;e;e;n;e;e;s;e;n;n;e;n;e;n;w;w;w;s;s;w;w;n;w;w;n;w};
 #alias .paul {enter tv;e;e;e;e;e;e;e;e;e;e;n;enter;open case};
 #alias .dg {go ud;ww;d;go dragon_realms;search;vortex;kill guardian};
-#alias .hell {go 9liv;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
+#NOP -- .hell: home, fantasy, East Forest portal (4297), the regular Underdark route (kill rooms 4853, 4856, 4866 with ww), then the Portal of Evil (10377). Replaced the stale go 9liv start. Route replayed on the map from 4297 to 10377.;
+#alias .hell {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
 #alias .dr {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d;e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex;kill dragon;[gc};
 #alias .jars {go aoe ;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
 #alias ss. {s;e;n;e;u;s;s;e;vortex;home;mm};
