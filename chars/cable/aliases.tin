@@ -231,6 +231,8 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #read chars/cable/routes.tin;
 #NOP -- luci: Pandaemonium 2.0 mini bot (-luci), own file;
 #read chars/cable/luci.tin;
+#NOP -- tattoo lock for .ahelm (buytat), own file;
+#read chars/cable/tattoo.tin;
 #NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
 #read chars/cable/commands.tin;
 
@@ -327,5 +329,5 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
         #showme {<179>ksauto<088> this run: $szc_auto};
     };
 };
-#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse for the tattoo (placeholder below, you already have one), back e, then the full land route to Aeonos's room (53914), then repent. No down or swim into the pool (53915). The run back is not part of the alias: repent takes a while, so react.tin runs the land route back when Aeonos answers it (see _cable_zod_back). No ww in the route, tell me any room where a blocker stops you.;
-#alias .ahelm {go zodiacs;w;#NOP buy tattoo goes here (placeholder, tattoo already owned);e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
+#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse and buytat (buys the Celestial Tattoo once, see tattoo.tin), back e, then the full land route to Aeonos's room (53914), then repent. No down or swim into the pool (53915). The run back is not part of the alias: repent takes a while, so react.tin runs the land route back when Aeonos answers it (see _cable_zod_back). No ww in the route, tell me any room where a blocker stops you.;
+#alias .ahelm {go zodiacs;w;buytat;e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};

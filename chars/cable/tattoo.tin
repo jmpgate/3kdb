@@ -1,0 +1,66 @@
+#class {cable_tattoo_act} {kill}
+#class {cable_tattoo_act} {open}
+
+#NOP ======================================================================;
+#NOP Celestial Tattoo lock for .ahelm. buytat sends buy tattoo only while the lock is off.;
+#NOP   You buy Celestial Tattoo.  sets the lock and saves it to chars/cable/private/tattoo.tin (gitignored).;
+#NOP   You are login #N this boot.  is printed only on a fresh login, never on a link death reconnect (which prints 3Kingdoms welcomes you back from linkdeath), so a fresh login clears the lock.;
+#NOP   tattoo shows the lock, tattoo set or tattoo reset changes it by hand.;
+#NOP The lock is read from the file when this file loads, so it survives ld and a restart of tt++, and goes away on the next fresh login.;
+#NOP ======================================================================;
+
+#var cable_tattoo 0;
+
+#alias {_cable_tattoo_save} {
+    #class cable_tattoo kill;
+    #unvar xcable_tattoo;
+    #class cable_tattoo open;
+    #var xcable_tattoo $cable_tattoo;
+    #class cable_tattoo close;
+    #class cable_tattoo write chars/cable/private/tattoo.tin
+};
+
+#alias {_cable_tattoo_load} {
+    #read chars/cable/private/tattoo.tin;
+    #if {"$xcable_tattoo" == "1"} {#var cable_tattoo 1} {#var cable_tattoo 0}
+};
+
+#alias {buytat} {
+    #if {$cable_tattoo == 1} {
+        #showme {<178>tattoo: already bought, skipping the buy (tattoo reset clears the lock)<088>}
+    } {
+        buy tattoo
+    }
+};
+
+#alias {tattoo} {
+    #if {"%1" == "set"} {
+        #var cable_tattoo 1;
+        _cable_tattoo_save;
+        #showme {<178>tattoo: lock on<088>}
+    } {
+        #if {"%1" == "reset"} {
+            #var cable_tattoo 0;
+            _cable_tattoo_save;
+            #showme {<178>tattoo: lock off<088>}
+        } {
+            #showme {<178>tattoo: lock $cable_tattoo (1 means bought, buytat skips the buy)<088>}
+        }
+    }
+};
+
+#action {You buy Celestial Tattoo.} {
+    #var cable_tattoo 1;
+    _cable_tattoo_save;
+    #showme {<178>tattoo: bought, further buys are locked until the next fresh login<088>}
+} {4};
+
+#action {^You are login #%d this boot.} {
+    #if {$cable_tattoo == 1} {#showme {<178>tattoo: fresh login, lock cleared<088>}};
+    #var cable_tattoo 0;
+    _cable_tattoo_save
+} {4};
+
+_cable_tattoo_load;
+
+#class {cable_tattoo_act} {close}
