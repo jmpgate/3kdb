@@ -301,3 +301,5 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
         #showme {<179>ksauto<088> this run: $szc_auto};
     };
 };
+#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse for the tattoo (placeholder below, you already have one), back e, then the full land route to Aeonos's room (53914). No down or swim into the pool (53915): repent is sent in the throne room instead, then the land route is walked back to the Threshold. Both legs replayed on the map. No ww in the route, tell me any room where a blocker stops you.;
+#alias .ahelm {go zodiacs;w;#NOP buy tattoo goes here (placeholder, tattoo already owned);e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent;out;ne;e;ne;e;ne;e;se;u;se;e;ne;se;s;d;sw;s;sw;s;se;s;sw;s;se;e;d;e;se;e;se;s;sw;se;d;s;sw;s;sw;nw;w;sw;nw;n;u;n;nw;n;nw;n;nw;u;w;nw;w;sw;w;nw;d;nw;w;sw;u;ne;n;ne;n;nw;n;ne;n;nw;w;sw};
