@@ -12,8 +12,8 @@
 #alias .b2 {d;sw;sw;e;smash boulder;d;sw;sw;w;w;w;k elf;};
 #alias .b3 {d;#3 {[su elf};s;w;w;getphy};
 #alias .huri {mapgo serinth;go raric2;enter city;#5 s;sw;sw;s;e;up;search boards;up;unlock door;open door;w;look at huri};
-#NOP -- .pool: go panda2 (Bottom of a Deep Pit, 49569) then .p2 (the Lake of Fire hound run to Orus). The old go pool, dive pool and kill demon steps are gone, pool is not a speedrun.;
-#alias .pool {go panda2;.p2};
+#NOP -- .pool: go panda2 (Bottom of a Deep Pit, 49569) and kill the first mob there, A huge demon blood-soaked. .p2 is a separate step you run after that kill, it is not part of .pool.;
+#alias .pool {go panda2;kill demon};
 #alias .p2 {n;[ec hound;[ec hound 2;n;[ec hound;[ec hound 2;w;[ec hound;[ec hound 2;n;[ec hound;[ec hound 2;w;[ec hound;[ec hound 2;n;kill orus;adapt body edged};
 #alias .p3 {nw;[su dagon;n;w;[su;[su;ne};
 #alias .pod {exit;w;w;w;w;d;d;w;enter};
