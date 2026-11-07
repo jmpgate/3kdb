@@ -42,36 +42,8 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias .h2 {go ud;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
 #alias .h3 {e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex};
 #alias .ud {.h2;.h3};
-#NOP -- .viz: run to each of the four crystal shard rooms in turn (crystal_shard1 to 4, the yellow, red, blue and green vizier rooms), then to the yellow runes (crystal_runes).;
-#NOP -- go sends the whole walk as one burst and the map cannot tell when you arrive, so each leg waits its walking length times viz_step seconds plus 2 before the next leg starts.;
-#NOP -- .viz stop ends it. Raise viz_step if a leg is cut short, for example #var viz_step 0.5.;
-#var viz_step 0.3;
-#var viz_i 0;
-#list viz_names create {crystal_shard1;crystal_shard2;crystal_shard3;crystal_shard4;crystal_runes};
-#alias {_viz_next} {
-    #math viz_i {$viz_i + 1};
-    #if {$viz_i > &viz_names[]} {
-        #showme {<178>viz: done, standing at the yellow runes<088>}
-    } {
-        #var viz_t {$viz_names[$viz_i]};
-        #showme {<178>viz: leg $viz_i of &viz_names[], going to $viz_t<088>};
-        go $viz_t;
-        #path get length viz_len;
-        #math viz_wait {$viz_len * $viz_step + 2};
-        #delay {viz_next} {_viz_next} {$viz_wait}
-    }
-};
-#alias {.viz} {
-    #if {"%1" == "stop"} {
-        #undelay {viz_next};
-        #var viz_i 0;
-        #showme {<178>viz: stopped<088>}
-    } {
-        #undelay {viz_next};
-        #var viz_i 0;
-        _viz_next
-    }
-};
+#NOP -- .viz: one flat run, no waits. go crystal_shard1 (12427, yellow vizier), then the walks 12427 to 12369 (red), to 12354 (blue), to 12378 (green) and to 12133 (the yellow runes), all replayed on the map. The vizier mobs arrive hunting, so there is no kill step.;
+#alias .viz {go crystal_shard1;se;ne;nw;nw;sw;sw;se;se;se;se;se;se;se;se;ne;se;se;sw;sw;nw;ne;sw;se;ne;ne;nw;nw;sw;sw;sw;sw;sw;sw;sw;sw;se;sw;sw;nw;nw;ne;se;nw;sw;se;se;ne;ne;nw;nw;nw;nw;nw;nw;nw;nw;sw;nw;nw;ne;ne;se;sw;ne;nw;sw;sw;se;se;ne;se;se;se;ne;ne;ne;ne};
 #alias .h {go auro;[float;e;[float off};
 #alias .jar {go aoe;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
 #alias .ant {go road;#16 e;#4 n;# e;n;n;e;d};
