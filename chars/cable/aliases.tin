@@ -20,7 +20,7 @@
 #alias barra. {
 w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;s;w;w;w;w;w;w;w;n;n;e;s;e;e;n;e;e;s;e;n;n;e;n;e;n;w;w;w;s;s;w;w;n;w;w;n;w};
 #alias .paul {enter tv;e;e;e;e;e;e;e;e;e;e;n;enter;open case};
-#alias .dg {go ud;ww;d;go dragon_realms;search;vortex;kill guardian};
+#alias .dg {.h2;.h3;kill guardian};
 #NOP -- .hell: home, fantasy, East Forest portal (4297), the regular Underdark route (kill rooms 4853, 4856, 4866 with ww), then the Portal of Evil (10377). Replaced the stale go 9liv start. Route replayed on the map from 4297 to 10377.;
 #alias .hell {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;n;n;n;nw;w;w;w;s;s;s;ww;s;s;s;s;s;s;s;w;w;w;sw;se;e;e;e;se;portal;ww};
 #alias .dr {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d;e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex;kill dragon;[gc};
@@ -36,14 +36,11 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias {.port} {enter;enter;e;s;e;climb;climb;climb};
 #alias .zosi {e;(pick pocket guyahi;go zosi;zosi amulet};
 #alias .zell {scaler 130;n;scaler 150;n;w;n;nw;n;e;e;e;s;s;#3 {[su golem};search shelves;get gloves;keep gloves};
-#alias .ud {go pol;
-		#delay .5 go bdoor;
-		#delay 1 {go ud;ww;d};
-		#delay 1.5 {go dragon_realms;search;vortex}
-		};
-#alias .h1 {go bdoor};
-#alias .h2 {go ud;ww;d};
-#alias .h3 {go dragon_realms;search;vortex};
+#NOP -- Underdark to the vortex as real paths (same route as .dr, replayed on the map from the East Forest portal 4297). The old go ud, go pol, go bdoor and go dragon_realms speedruns do not exist.;
+#NOP -- .h2: home, fantasy, East Forest portal, down the Underdark stairs (ww in 4853, 4856, 4866 path rooms and 4953) to Maze level 1 (4961). .h3: Maze level 1 to the vortex room (4991). .ud does both.;
+#alias .h2 {home;mapgo home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
+#alias .h3 {e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex};
+#alias .ud {.h2;.h3};
 #alias .h {go auro;[f;e;[f off};
 #alias .jar {go aoe;ne;ne;ww;ga;sw;sw;nw;nw;ww;ga;se;se;sw;sw;ww;ga;ne;ne;se;se;ww;ga;nw;nw};
 #alias .ant {go road;#16 e;#4 n;# e;n;n;e;d};
