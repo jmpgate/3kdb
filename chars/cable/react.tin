@@ -331,4 +331,19 @@
 };
 #action {Zephyrak's realm has already been opened} {_cable_zod_back} {4};
 
+#NOP ----------------------------------------------------------------------;
+#NOP -- Rod of Lordly Might: the shared rolm.tin (priority 2) answers the wield message The grace of an ancient god courses through you. with touch diamond rune and examine runes,;
+#NOP -- which prints the whole rod description. This takes the line first (priority 1, a pattern written differently so it does not replace the shared one) and does that once per session,;
+#NOP -- after that the message does nothing. cable_rod_look_done is a plain variable that is not saved, so a new login starts it again. rodlook resets it by hand.;
+#NOP ----------------------------------------------------------------------;
+#var cable_rod_look_done 0;
+#action {%*The grace of an ancient god courses through you%*} {
+    #if {$cable_rod_look_done != 1} {
+        #var cable_rod_look_done 1;
+        touch diamond rune;
+        examine runes
+    }
+} {1};
+#alias {rodlook} {#var cable_rod_look_done 0; #showme {<178>rodlook: the next wield message looks at the rod again<088>}};
+
 #class {cable_react} {close}
