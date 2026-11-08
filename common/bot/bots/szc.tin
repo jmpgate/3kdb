@@ -33,4 +33,5 @@ touch angel rune;
 
 
 
+#read common/bot/bots/sz-end.tin;
 #read common/bot/bots/szc-core.tin;

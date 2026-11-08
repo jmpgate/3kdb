@@ -17,6 +17,8 @@
     #if {"${toggles[emote_dungeon_clear]}" == ""} {#var toggles[emote_dungeon_clear] 1};
     #if {"${toggles[farsight_notify]}" == ""} {#var toggles[farsight_notify] 0};
     #if {"${toggles[teleport]}" == ""} {#var toggles[teleport] 1};
+    #if {"${toggles[szpause]}" == ""} {#var toggles[szpause] 0};
+    #if {"${toggles[szbarrier]}" == ""} {#var toggles[szbarrier] 1};
 
     #if {"$guild" == "necromancer"} {
         #if {"${toggles[emote_aid]}" == ""} {#var toggles[emote_aid] 1};

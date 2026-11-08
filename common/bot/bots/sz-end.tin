@@ -1,0 +1,64 @@
+#NOP -- Section Z end-of-run sequence, read by every sz bot inside its class bot block;
+#NOP -- Hooks the printed BOT COMPLETE line (our own #showme in .botComplete), runs before .stop;
+#NOP -- Brain is in the last room of every sz path so this line means the Brain is dead;
+#NOP -- Toggles: szbarrier (default 1) = check for a barrier shield, szpause (default 0) = go down and say hi, 1 = pause game;
+
+#alias {_sz_end} {
+    #if {"$area" == "Section Z" && "$bot[paused]" != "1" && "$sz_end_busy" != "1"} {
+        #var sz_end_busy 1;
+        #send {get all};
+        #delay {sz_end_s2} {_sz_end_barrier} {2};
+    };
+};
+
+#alias {_sz_end_barrier} {
+    #if {"${toggles[szbarrier]}" == "0"} {
+        _sz_end_mode;
+    } {
+        #NOP -- One-shot replies, armed just before the send and removed by _sz_end_disarm;
+        #action {You keep %*swirling and humming barrier shield%*} {_sz_end_have} {1};
+        #action {You have no barrier.} {_sz_end_none} {1};
+        #delay {sz_end_to} {_sz_end_timeout} {4};
+        #send {keep barrier};
+    };
+};
+
+#alias {_sz_end_disarm} {
+    #unaction {You keep %*swirling and humming barrier shield%*};
+    #unaction {You have no barrier.};
+    #undelay {sz_end_to};
+};
+
+#alias {_sz_end_have} {
+    _sz_end_disarm;
+    #delay {sz_end_s3} {_sz_end_mode} {2};
+};
+
+#alias {_sz_end_none} {
+    _sz_end_disarm;
+    #send {get barrier};
+    #delay {sz_end_s3} {_sz_end_confirm} {2};
+};
+
+#alias {_sz_end_confirm} {
+    #send {keep barrier};
+    #delay {sz_end_s4} {_sz_end_mode} {2};
+};
+
+#alias {_sz_end_timeout} {
+    #unaction {You keep %*swirling and humming barrier shield%*};
+    #unaction {You have no barrier.};
+    _sz_end_mode;
+};
+
+#alias {_sz_end_mode} {
+    #if {"${toggles[szpause]}" == "1"} {
+        #send {pause game};
+    } {
+        #send {d};
+        #delay {sz_end_s5} {#send {say hi}} {2};
+    };
+    #delay {sz_end_done} {#var sz_end_busy 0} {5};
+};
+
+#action {------- BOT COMPLETE -----} {_sz_end} {1};
