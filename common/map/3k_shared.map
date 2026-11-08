@@ -58686,7 +58686,7 @@ E {10300}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10306}{n}{n}{1}{0}{}{1.000}{}{0.00}
 E {10290}{s}{s}{4}{0}{}{1.000}{}{0.00}
 
-R {10300}{0}{}{A Noisy Battleground (w,e,n,s)}{<148>B<088>}{There are scorch marks everywhere.  A hunk of what appears to be flesh is seared to a crisp, still smoking.  The smell of smoke, metal, and seared flesh overwhelm your senses.  A trail of smoke can be seen trailing from the sky into the far horizon, the telltale signs of a downed battle ship.   }{Kayos Wars}{bunker1}{}{}{1.000}{1}
+R {10300}{0}{}{A Noisy Battleground (w,e,n,s)}{}{There are scorch marks everywhere.  A hunk of what appears to be flesh is seared to a crisp, still smoking.  The smell of smoke, metal, and seared flesh overwhelm your senses.  A trail of smoke can be seen trailing from the sky into the far horizon, the telltale signs of a downed battle ship.   }{Kayos Wars}{bunker1}{}{}{1.000}{1}
 E {10299}{w}{w}{8}{0}{}{1.000}{}{0.00}
 E {10301}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10289}{s}{s}{4}{0}{}{1.000}{}{0.00}
@@ -58699,7 +58699,7 @@ E {10302}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10304}{n}{n}{1}{0}{}{1.000}{}{0.00}
 E {10288}{s}{s}{4}{0}{}{1.000}{}{0.00}
 
-R {10302}{0}{}{A Noisy Battleground (w,n,s)}{<148>B<088>}{There are scorch marks everywhere.  The noise is unbelievable, and you cannot focus on a single sound to separate out from the others.  Explosions, lasers, screams, all merge into a single overwhelming cacaphony.   }{Kayos Wars}{bunker2}{}{}{1.000}{1}
+R {10302}{0}{}{A Noisy Battleground (w,n,s)}{}{There are scorch marks everywhere.  The noise is unbelievable, and you cannot focus on a single sound to separate out from the others.  Explosions, lasers, screams, all merge into a single overwhelming cacaphony.   }{Kayos Wars}{bunker2}{}{}{1.000}{1}
 E {10301}{w}{w}{8}{0}{}{1.000}{}{0.00}
 E {10303}{n}{n}{1}{0}{}{1.000}{}{0.00}
 E {10287}{s}{s}{4}{0}{}{1.000}{}{0.00}
@@ -58885,13 +58885,13 @@ E {10334}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10336}{n}{n}{1}{0}{}{1.000}{}{0.00}
 E {10320}{s}{s}{4}{0}{}{1.000}{}{0.00}
 
-R {10334}{0}{}{A Noisy Battleground (w,n,s)}{<148>B<088>}{The noise is unbelievable, and you cannot focus on a single sound to separate out from the others.  Explosions, lasers, screams, all merge into a single overwhelming cacaphony.  Shrapnel is buried into a small mound, and the mound is covered in blood.  The smell of smoke, metal, and seared flesh overwhelm your senses.   }{Kayos Wars}{bunker3}{}{}{1.000}{1}
+R {10334}{0}{}{A Noisy Battleground (w,n,s)}{}{The noise is unbelievable, and you cannot focus on a single sound to separate out from the others.  Explosions, lasers, screams, all merge into a single overwhelming cacaphony.  Shrapnel is buried into a small mound, and the mound is covered in blood.  The smell of smoke, metal, and seared flesh overwhelm your senses.   }{Kayos Wars}{bunker3}{}{}{1.000}{1}
 E {10333}{w}{w}{8}{0}{}{1.000}{}{0.00}
 E {10335}{n}{n}{1}{0}{}{1.000}{}{0.00}
 E {10319}{s}{s}{4}{0}{}{1.000}{}{0.00}
 E {22675}{enter}{unlock bunker;enter}{0}{0}{}{1.000}{}{0.00}
 
-R {10335}{0}{}{A Noisy Battleground (w,s)}{<188>B<088>}{There are scorch marks everywhere.  The sky overhead is purple, when you get a glimpse of it through the haze and the smoke.  A hunk of what appears to be flesh is seared to a crisp, still smoking.   }{Kayos Wars}{beacon}{}{}{1.000}{1}
+R {10335}{0}{}{A Noisy Battleground (w,s)}{}{There are scorch marks everywhere.  The sky overhead is purple, when you get a glimpse of it through the haze and the smoke.  A hunk of what appears to be flesh is seared to a crisp, still smoking.   }{Kayos Wars}{beacon}{}{}{1.000}{1}
 E {10334}{s}{s}{4}{0}{}{1.000}{}{0.00}
 E {10336}{w}{w}{8}{0}{}{1.000}{}{0.00}
 
@@ -58920,7 +58920,7 @@ E {10339}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10341}{w}{w}{8}{0}{}{1.000}{}{0.00}
 E {10329}{s}{s}{4}{0}{}{1.000}{}{0.00}
 
-R {10341}{0}{}{A Noisy Battleground (w,e,s)}{<128>P<088>}{The sky overhead is purple, when you get a glimpse of it through the haze and the smoke.  A hunk of what appears to be flesh is seared to a crisp, still smoking.  The smell of smoke, metal, and seared flesh overwhelm your senses.  A trail of smoke can be seen trailing from the sky into the far horizon, the telltale signs of a downed battle ship.  }{Kayos Wars}{pad}{}{}{1.000}{1}
+R {10341}{0}{}{A Noisy Battleground (w,e,s)}{}{The sky overhead is purple, when you get a glimpse of it through the haze and the smoke.  A hunk of what appears to be flesh is seared to a crisp, still smoking.  The smell of smoke, metal, and seared flesh overwhelm your senses.  A trail of smoke can be seen trailing from the sky into the far horizon, the telltale signs of a downed battle ship.  }{Kayos Wars}{pad}{}{}{1.000}{1}
 E {10340}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {10342}{w}{w}{8}{0}{}{1.000}{}{0.00}
 E {10328}{s}{s}{4}{0}{}{1.000}{}{0.00}
@@ -58987,7 +58987,7 @@ E {10354}{s}{s}{4}{0}{}{1.000}{}{0.00}
 R {10356}{0}{}{Inside a Crippled Spaceship (n)}{}{It's unnervingly quiet.  The faint scent of smoke can be smelled everywhere you go.  Through a porthole you can see the planet below spinning slowly away from you.  Broken cabling hangs from the ceiling. A panel on the wall flashes the same symbol over and over, a bright red that can only mean EMERGENCY.  You can feel a faint breeze but you cannot determine the source.   }{Kayos Wars}{}{}{}{1.000}{1}
 E {10354}{n}{n}{1}{0}{}{1.000}{}{0.00}
 
-R {10357}{0}{}{Hills (s,e)}{<188>B<088>}{You are caught inside a bubble in the maelstrom of time and space.  Purple and pink whorls of temporal energy explode all around you.  A faint shimmer is all that protects you from eternal oblivion.  You can exit the void tunnel either back to the general safety of the world you know, or you can dive ahead into dimensions unknown. }{Kayos Wars}{beacon}{}{}{1.000}{1}
+R {10357}{0}{}{Hills (s,e)}{}{You are caught inside a bubble in the maelstrom of time and space.  Purple and pink whorls of temporal energy explode all around you.  A faint shimmer is all that protects you from eternal oblivion.  You can exit the void tunnel either back to the general safety of the world you know, or you can dive ahead into dimensions unknown. }{Kayos Wars}{beacon}{}{}{1.000}{1}
 E {10354}{w}{w}{8}{0}{}{1.000}{}{0.00}
 
 R {10358}{0}{<278>}{The Vigilant: HQ (sw,w,e)}{<278>[ ]<088>}{You've stepped through a dimensional rift of some kind.  What looked to be nondescript from the outside is actually a giant spaceship of some kind.  Purple lighting reflects off shiny chrome surfaces, causing glare everywhere you look.  Women and men in long flowing purple robes rush hither and yon, occasionally disappearing through what seemed to be a solid wall.  A small force bubble keeps you relatively confined within this space and the hallway to the east. }{Kayos Wars}{vigilant}{}{}{1.000}{1}
