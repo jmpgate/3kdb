@@ -60,7 +60,8 @@
         };
         #NOP -- arrival already looked at every mob (see .botStopWalking), only look again if this room was not looked at;
         #if {"$szc_looked" != "$szc_here"} {_szc_looksall; #var szc_looked {$szc_here}};
-        _szc_cast;
+        #NOP -- The first cast waits 2 seconds so the look replies are read first, a white capsule in them cancels this delay and the mob is not pushed;
+        #delay {szc_push} {_szc_cast} {2};
     };
 };
 #alias {_szc_cast} {
