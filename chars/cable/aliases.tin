@@ -273,6 +273,8 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #read chars/cable/luci.tin;
 #NOP -- tattoo lock for .ahelm (buytat), own file;
 #read chars/cable/tattoo.tin;
+#NOP -- flame survey and rune guide for the Ant Hole quest (flame in, flame guide), own file, read after tattoo.tin;
+#read chars/cable/flames.tin;
 #NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
 #read chars/cable/commands.tin;
 

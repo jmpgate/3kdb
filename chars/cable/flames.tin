@@ -1,0 +1,377 @@
+#class {cable_flames} {kill}
+#class {cable_flames} {open}
+
+#NOP ======================================================================;
+#NOP FLAMES: read-and-walk assistant for the Ant Hole crystal gateway quest. It records, shows and walks. It NEVER throws a shard and sends nothing at the flames or the gateway.;
+#NOP Why it exists: the flame colors and the exits of the four flame rooms change every boot, so the map cannot be trusted there. This keeps this boot's survey.;
+#NOP   flame in <n>        start recording the direction moves you type (1 to 4, the flame number of cf1 to cf4). Walk into the flame room yourself.;
+#NOP                       It finishes by itself when it sees the flame (A flickering, <color> flame. or A simple, <color> flame burns softly).;
+#NOP                       The exits line seen last is stored as that room's exits, the moves as the way in, the reverse as the way back.;
+#NOP   flame guide         the guide: the four runes as printed, a copy colored by the flame color of each slot (slot k = cf k), and a line under them with number, direction (n e s w) and color. Shown by itself after the runes are looked at and after each flame is recorded.
+#NOP   flame stop          cancel a recording.   flame show  the table.   flame back [n]  walk the way back (default: the last finished flame), then set the map to the speedrun room.;
+#NOP   flame fix <n> <moves>   set the way in by hand, moves separated by commas (flame fix 1 ne,w).   flame runes  same as flame guide.;
+#NOP   flame apply         overlay for this boot on the map in memory only: blocks the mapped exits of a flame room that you did not see, and prints where the map route differs. Nothing is saved to the map.;
+#NOP   flame log           append one line (login number, the four colors, the runes) to chars/cable/private/flames_boots.log, to learn over several boots.;
+#NOP   flame reset         forget everything for this boot and undo the overlay.;
+#NOP The survey is kept in chars/cable/private/flames.tin (gitignored). A new boot clears it: the You are login #N this boot line is checked in tattoo.tin and calls _flame_boot, N not above the last one means a new boot.;
+#NOP The recording uses the SEND OUTPUT event only while a recording is on (echo_on and debug from the 3kdb aliases replace that event).;
+#NOP ======================================================================;
+
+#var flame_rec 0;
+#var flame_moves {};
+#var flame_lastx {};
+#var flame_last 0;
+#var flame_login 0;
+#var flame_rune {};
+#var flame_rcap 0;
+#var flame_blocked {};
+#var flame_sp[1] 12238;
+#var flame_sp[2] 12318;
+#var flame_sp[3] 12295;
+#var flame_sp[4] 12268;
+#var flame_fr[1] 12242;
+#var flame_fr[2] 12322;
+#var flame_fr[3] 12299;
+#var flame_fr[4] 12272;
+#var flame_rt[1] {ne;w};
+#var flame_rt[2] {ne;s};
+#var flame_rt[3] {se;w};
+#var flame_rt[4] {w};
+#loop 1 4 flame_n {
+    #if {&flame_c[$flame_n] == 0} {#var flame_c[$flame_n] {}};
+    #if {&flame_x[$flame_n] == 0} {#var flame_x[$flame_n] {}};
+    #if {&flame_i[$flame_n] == 0} {#var flame_i[$flame_n] {}};
+    #if {&flame_b[$flame_n] == 0} {#var flame_b[$flame_n] {}}
+};
+
+#NOP -- Word helpers;
+#alias {_flame_ab} {
+    #switch {"%1"} {
+        #case {"north"} {#var flame_w n};
+        #case {"south"} {#var flame_w s};
+        #case {"east"} {#var flame_w e};
+        #case {"west"} {#var flame_w w};
+        #case {"northeast"} {#var flame_w ne};
+        #case {"northwest"} {#var flame_w nw};
+        #case {"southeast"} {#var flame_w se};
+        #case {"southwest"} {#var flame_w sw};
+        #case {"up"} {#var flame_w u};
+        #case {"down"} {#var flame_w d};
+        #default {#var flame_w {%1}}
+    }
+};
+#alias {_flame_inv} {
+    #switch {"%1"} {
+        #case {"n"} {#var flame_v s};
+        #case {"s"} {#var flame_v n};
+        #case {"e"} {#var flame_v w};
+        #case {"w"} {#var flame_v e};
+        #case {"ne"} {#var flame_v sw};
+        #case {"sw"} {#var flame_v ne};
+        #case {"nw"} {#var flame_v se};
+        #case {"se"} {#var flame_v nw};
+        #case {"u"} {#var flame_v d};
+        #case {"d"} {#var flame_v u};
+        #default {#var flame_v {?}}
+    }
+};
+#alias {_flame_color} {
+    #switch {"%1"} {
+        #case {"vermilion"} {#var flame_col red};
+        #case {"cobalt"} {#var flame_col blue};
+        #case {"golden"} {#var flame_col yellow};
+        #case {"chartreuese"} {#var flame_col green};
+        #case {"chartreuse"} {#var flame_col green};
+        #default {#var flame_col {%1}}
+    }
+};
+#alias {_flame_rev} {
+    #var flame_bk {};
+    #foreach {%1} {flame_m} {
+        _flame_inv {$flame_m};
+        #if {"$flame_bk" == ""} {#var flame_bk {$flame_v}} {#var flame_bk {$flame_v;$flame_bk}}
+    }
+};
+
+#NOP -- Saving and loading, same pattern as tattoo.tin (x names live in a closed class that is written out);
+#alias {_flame_save} {
+    #class cable_flames_data kill;
+    #unvar xflame_c;
+    #unvar xflame_x;
+    #unvar xflame_i;
+    #unvar xflame_b;
+    #unvar xflame_login;
+    #unvar xflame_last;
+    #unvar xflame_rune;
+    #unvar xflame_row;
+    #class cable_flames_data open;
+    #loop 1 4 flame_n {
+        #var xflame_c[$flame_n] {$flame_c[$flame_n]};
+        #var xflame_x[$flame_n] {$flame_x[$flame_n]};
+        #var xflame_i[$flame_n] {$flame_i[$flame_n]};
+        #var xflame_b[$flame_n] {$flame_b[$flame_n]}
+    };
+    #var xflame_login {$flame_login};
+    #var xflame_last {$flame_last};
+    #var xflame_rune {$flame_rune};
+    #loop 1 5 flame_ri {#var xflame_row[$flame_ri] {$flame_row[$flame_ri]}};
+    #class cable_flames_data close;
+    #class cable_flames_data write chars/cable/private/flames.tin
+};
+#alias {_flame_load} {
+    #read chars/cable/private/flames.tin;
+    #loop 1 4 flame_n {
+        #if {&xflame_c[$flame_n] > 0} {#var flame_c[$flame_n] {$xflame_c[$flame_n]}};
+        #if {&xflame_x[$flame_n] > 0} {#var flame_x[$flame_n] {$xflame_x[$flame_n]}};
+        #if {&xflame_i[$flame_n] > 0} {#var flame_i[$flame_n] {$xflame_i[$flame_n]}};
+        #if {&xflame_b[$flame_n] > 0} {#var flame_b[$flame_n] {$xflame_b[$flame_n]}}
+    };
+    #if {&xflame_login > 0} {#var flame_login {$xflame_login}};
+    #if {&xflame_last > 0} {#var flame_last {$xflame_last}};
+    #if {&xflame_rune > 0} {#var flame_rune {$xflame_rune}};
+    #loop 1 5 flame_ri {#if {&xflame_row[$flame_ri] > 0} {#var flame_row[$flame_ri] {$xflame_row[$flame_ri]}}}
+};
+
+#NOP -- Recording of typed direction moves, only while flame_rec is above 0. The pattern ends in %s$ because that is what matched the real SEND OUTPUT text in a live session test.;
+#alias {_flame_hook_on} {#event {SEND OUTPUT} {_flame_sent {%%0}}};
+#alias {_flame_hook_off} {#unevent {SEND OUTPUT}};
+#alias {_flame_sent} {
+    #if {$flame_rec > 0} {
+        #regexp {%1} {^{northeast|northwest|southeast|southwest|north|south|east|west|up|down|ne|nw|se|sw|n|s|e|w|u|d}%s$} {
+            _flame_ab {&1};
+            #if {"$flame_moves" == ""} {#var flame_moves {$flame_w}} {#var flame_moves {$flame_moves;$flame_w}}
+        }
+    }
+};
+
+#NOP -- The exits line seen last while recording, the flame itself ends the recording;
+#action {There are %w obvious exits: %*} {
+    #if {$flame_rec > 0} {#var flame_lastx {%2}}
+} {3};
+#action {There is %w obvious exit: %*} {
+    #if {$flame_rec > 0} {#var flame_lastx {%2}}
+} {3};
+#alias {_flame_seen} {
+    #if {$flame_rec > 0} {
+        _flame_color {%1};
+        #var flame_k $flame_rec;
+        #var flame_c[$flame_k] {$flame_col};
+        #var flame_x[$flame_k] {$flame_lastx};
+        #var flame_i[$flame_k] {$flame_moves};
+        _flame_rev {$flame_moves};
+        #var flame_b[$flame_k] {$flame_bk};
+        #var flame_last $flame_k;
+        #var flame_rec 0;
+        _flame_hook_off;
+        _flame_save;
+        #showme {<178>flame $flame_k recorded: $flame_col, exits [$flame_lastx], in [$flame_moves], back [$flame_bk]<088>};
+        #if {&flame_row[1] > 0 && "$flame_row[1]" != ""} {_flame_guide}
+    }
+};
+#action {A flickering, %w flame.} {_flame_seen {%1}} {3};
+#action {A simple, %w flame burns softly%*} {_flame_seen {%1}} {3};
+
+#NOP -- The four runes of l at runes on ground: the five art lines after the heading are caught by a short lived action;
+#action {You see four large runes etched into the cavern wall.} {
+    #var flame_rcap 5;
+    #var flame_rune {};
+    #loop 1 5 flame_ri {#var flame_row[$flame_ri] {}};
+    #action {^%*$} {_flame_rline {%%1}} {1}
+} {3};
+#alias {_flame_rline} {
+    #if {$flame_rcap > 0} {
+        #math flame_ri {6 - $flame_rcap};
+        #var flame_row[$flame_ri] {%1};
+        #if {"$flame_rune" == ""} {#var flame_rune {%1}} {#var flame_rune {$flame_rune ~ %1}};
+        #math flame_rcap {$flame_rcap - 1};
+        #if {$flame_rcap == 0} {
+            #unaction {^%*$};
+            _flame_save;
+            #showme {<178>flame: the four runes were recorded<088>};
+            #delay {flame_gd} {_flame_guide} {0.3}
+        }
+    }
+};
+
+#NOP -- New boot check, called from the login line action in tattoo.tin with the login number;
+#alias {_flame_boot} {
+    #if {$flame_login > 0 && %1 <= $flame_login} {
+        #showme {<178>flame: new boot (login %1, last was $flame_login), survey cleared<088>};
+        _flame_clear
+    };
+    #var flame_login %1;
+    _flame_save
+};
+#alias {_flame_clear} {
+    _flame_unblock;
+    #var flame_rec 0;
+    #var flame_moves {};
+    #var flame_lastx {};
+    #var flame_last 0;
+    #var flame_rune {};
+    #loop 1 5 flame_ri {#var flame_row[$flame_ri] {}};
+    #var flame_rcap 0;
+    _flame_hook_off;
+    #loop 1 4 flame_n {
+        #var flame_c[$flame_n] {};
+        #var flame_x[$flame_n] {};
+        #var flame_i[$flame_n] {};
+        #var flame_b[$flame_n] {}
+    }
+};
+#alias {_flame_unblock} {
+    #foreach {$flame_blocked} {flame_e} {
+        #regexp {$flame_e} {^{.*}:{.*}$} {#map at &1 {#map exitflag &2 BLOCK off}}
+    };
+    #var flame_blocked {}
+};
+
+#alias {_flame_show} {
+    #showme {<178>flame survey for this boot (login $flame_login), last finished: $flame_last<088>};
+    #loop 1 4 flame_n {
+        #if {"$flame_c[$flame_n]" == ""} {
+            #showme {  cf$flame_n  not surveyed yet (map route $flame_rt[$flame_n])}
+        } {
+            #var flame_match {differs from the map route};
+            #if {"$flame_i[$flame_n]" == "$flame_rt[$flame_n]"} {#var flame_match {same as the map route}};
+            #showme {  cf$flame_n  $flame_c[$flame_n]  exits [$flame_x[$flame_n]]  in [$flame_i[$flame_n]]  back [$flame_b[$flame_n]]  ($flame_match)}
+        }
+    }
+};
+
+#alias {_flame_back} {
+    #var flame_bn {%1};
+    #if {"$flame_bn" == ""} {#var flame_bn $flame_last};
+    #if {$flame_bn < 1 || $flame_bn > 4 || "$flame_b[$flame_bn]" == ""} {
+        #showme {<118>flame back: nothing recorded for that flame (flame show)<088>}
+    } {
+        #var flame_rec 0;
+        _flame_hook_off;
+        #showme {<178>flame back from cf$flame_bn: $flame_b[$flame_bn]<088>};
+        $flame_b[$flame_bn];
+        #map goto $flame_sp[$flame_bn]
+    }
+};
+
+#alias {_flame_apply} {
+    _flame_unblock;
+    #loop 1 4 flame_n {
+        #if {"$flame_x[$flame_n]" != ""} {
+            #var flame_room $flame_fr[$flame_n];
+            #map at $flame_room {#map get roomexits flame_mx};
+            #var flame_obs {$flame_x[$flame_n]};
+            #replace flame_obs {east} {e};
+            #replace flame_obs {west} {w};
+            #replace flame_obs {north} {n};
+            #replace flame_obs {south} {s};
+            #replace flame_obs {, } {;};
+            #foreach {*flame_mx[]} {flame_d} {
+                #list flame_ol create {$flame_obs};
+                #list flame_ol find {$flame_d} flame_hit;
+                #if {!$flame_hit} {
+                    #map at $flame_room {#map exitflag $flame_d BLOCK on};
+                    #cat flame_blocked {$flame_room:$flame_d;};
+                    #showme {  cf$flame_n: map exit $flame_d of $flame_room not seen this boot, blocked in memory}
+                }
+            };
+            #if {"$flame_i[$flame_n]" != "$flame_rt[$flame_n]"} {
+                #showme {  cf$flame_n: way in [$flame_i[$flame_n]] differs from the map [$flame_rt[$flame_n]] (not changed, go cf$flame_n lands in the speedrun room only)}
+            }
+        }
+    };
+    #showme {<178>flame apply done (memory only, flame reset undoes it)<088>}
+};
+
+#alias {_flame_log} {
+    #format flame_now {%t} {%Y-%m-%d %H:%M};
+    #line log {chars/cable/private/flames_boots.log} {$flame_now login $flame_login cf1=$flame_c[1] cf2=$flame_c[2] cf3=$flame_c[3] cf4=$flame_c[4] x1=[$flame_x[1]] x2=[$flame_x[2]] x3=[$flame_x[3]] x4=[$flame_x[4]] runes=$flame_rune};
+    #showme {<178>flame log: line added to chars/cable/private/flames_boots.log<088>}
+};
+
+#NOP -- The guide. Rune slot k is paired with flame k (cf1 to cf4) as a working guess, nothing here claims it is the real order. The game prints the runes without color;
+#NOP -- the second copy is colored by the flame color recorded for that slot. Directions are the flame rooms as the map has them from the gateway (n e s w).;
+#var flame_dir[1] N;
+#var flame_dir[2] E;
+#var flame_dir[3] S;
+#var flame_dir[4] W;
+#alias {_flame_tag} {
+    #switch {"$flame_c[%1]"} {
+        #case {"red"} {#var flame_cc {<faa>}};
+        #case {"blue"} {#var flame_cc {<adf>}};
+        #case {"yellow"} {#var flame_cc {<ffa>}};
+        #case {"green"} {#var flame_cc {<afa>}};
+        #default {#var flame_cc {<bbb>}}
+    };
+    #if {"$flame_c[%1]" == ""} {#var flame_cn {?}} {#var flame_cn {$flame_c[%1]}}
+};
+#alias {_flame_guide} {
+    #if {&flame_row[1] == 0 || "$flame_row[1]" == ""} {
+        #showme {<118>flame guide: no runes recorded yet, do l at runes on ground in a rune room first<088>}
+    } {
+        #showme {<178>RUNES as the game printed them<088>};
+        #loop 1 5 flame_ri {#showme {$flame_row[$flame_ri]}};
+        #showme {<178>GUIDE (rune slot 1 to 4 = flame cf1 to cf4, colored by the flame color seen this boot, ? = not surveyed)<088>};
+        #loop 1 5 flame_ri {
+            #regexp {$flame_row[$flame_ri]} {^{...........}{...........}{...........}{.*}$} {
+                #var flame_s1 {&1};
+                #var flame_s2 {&2};
+                #var flame_s3 {&3};
+                #var flame_s4 {&4}
+            };
+            _flame_tag 1; #var flame_t1 {$flame_cc};
+            _flame_tag 2; #var flame_t2 {$flame_cc};
+            _flame_tag 3; #var flame_t3 {$flame_cc};
+            _flame_tag 4; #var flame_t4 {$flame_cc};
+            #showme {$flame_t1$flame_s1$flame_t2$flame_s2$flame_t3$flame_s3$flame_t4$flame_s4<088>}
+        };
+        #var flame_lab {};
+        #loop 1 4 flame_ri {
+            _flame_tag $flame_ri;
+            #format flame_item {%-11s} {$flame_ri $flame_dir[$flame_ri] $flame_cn};
+            #cat flame_lab {$flame_cc$flame_item};
+        };
+        #showme {$flame_lab<088>}
+    }
+};
+
+#alias {flame} {
+    #switch {"%1"} {
+        #case {"in"} {
+            #if {"%2" == "1" || "%2" == "2" || "%2" == "3" || "%2" == "4"} {
+                #var flame_rec %2;
+                #var flame_moves {};
+                #var flame_lastx {};
+                _flame_hook_on;
+                #showme {<178>flame: recording cf%2, walk into the flame room yourself, it ends when the flame is seen<088>}
+            } {
+                #showme {<118>flame in <1 to 4><088>}
+            }
+        };
+        #case {"stop"} {#var flame_rec 0; _flame_hook_off; #showme {<178>flame: recording stopped<088>}};
+        #case {"show"} {_flame_show};
+        #case {"back"} {_flame_back {%2}};
+        #case {"fix"} {
+            #if {"%2" == "1" || "%2" == "2" || "%2" == "3" || "%2" == "4"} {
+                #var flame_fx {%3};
+                #replace flame_fx {,} {;};
+                #var flame_i[%2] {$flame_fx};
+                _flame_rev {$flame_fx};
+                #var flame_b[%2] {$flame_bk};
+                _flame_save;
+                #showme {<178>flame: cf%2 way in [$flame_fx], back [$flame_bk]<088>}
+            } {
+                #showme {<118>flame fix <1 to 4> <moves with commas><088>}
+            }
+        };
+        #case {"runes"} {_flame_guide};
+        #case {"guide"} {_flame_guide};
+        #case {"apply"} {_flame_apply};
+        #case {"log"} {_flame_log};
+        #case {"reset"} {_flame_clear; _flame_save; #showme {<178>flame: survey cleared for this boot<088>}};
+        #default {_flame_show}
+    }
+};
+
+_flame_load;
+
+#class {cable_flames} {close}

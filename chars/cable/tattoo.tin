@@ -5,6 +5,7 @@
 #NOP Celestial Tattoo lock for .ahelm. buytat sends buy tattoo only while the lock is off.;
 #NOP   You buy Celestial Tattoo.  sets the lock and saves it to chars/cable/private/tattoo.tin (gitignored).;
 #NOP   You are login #N this boot.  is printed only on a fresh login, never on a link death reconnect (which prints 3Kingdoms welcomes you back from linkdeath), so a fresh login clears the lock.;
+#NOP   The same line also calls _flame_boot (flames.tin) with the login number, to clear the flame survey on a new boot.;
 #NOP   tattoo shows the lock, tattoo set or tattoo reset changes it by hand.;
 #NOP The lock is read from the file when this file loads, so it survives ld and a restart of tt++, and goes away on the next fresh login.;
 #NOP ======================================================================;
@@ -58,7 +59,8 @@
 #action {^You are login #%d this boot.} {
     #if {$cable_tattoo == 1} {#showme {<178>tattoo: fresh login, lock cleared<088>}};
     #var cable_tattoo 0;
-    _cable_tattoo_save
+    _cable_tattoo_save;
+    _flame_boot {%1}
 } {4};
 
 _cable_tattoo_load;
