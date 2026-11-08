@@ -96,6 +96,26 @@
     }
 };
 
+#NOP -- A slot is surveyed only when its color is red, blue, yellow or green. Empty table values come back as the literal text $flame_c[1] after a save and load, so nothing reads a slot without this check.;
+#alias {_flame_ok} {
+    #switch {"$flame_c[%1]"} {
+        #case {"red"} {#var flame_okv 1};
+        #case {"blue"} {#var flame_okv 1};
+        #case {"yellow"} {#var flame_okv 1};
+        #case {"green"} {#var flame_okv 1};
+        #default {#var flame_okv 0}
+    }
+};
+#alias {_flame_xok} {
+    #switch {"$xflame_c[%1]"} {
+        #case {"red"} {#var flame_okv 1};
+        #case {"blue"} {#var flame_okv 1};
+        #case {"yellow"} {#var flame_okv 1};
+        #case {"green"} {#var flame_okv 1};
+        #default {#var flame_okv 0}
+    }
+};
+
 #NOP -- Saving and loading, same pattern as tattoo.tin (x names live in a closed class that is written out);
 #alias {_flame_save} {
     #class cable_flames_data kill;
@@ -109,10 +129,13 @@
     #unvar xflame_row;
     #class cable_flames_data open;
     #loop 1 4 flame_n {
-        #var xflame_c[$flame_n] {$flame_c[$flame_n]};
-        #var xflame_x[$flame_n] {$flame_x[$flame_n]};
-        #var xflame_i[$flame_n] {$flame_i[$flame_n]};
-        #var xflame_b[$flame_n] {$flame_b[$flame_n]}
+        _flame_ok $flame_n;
+        #if {$flame_okv == 1} {
+            #var xflame_c[$flame_n] {$flame_c[$flame_n]};
+            #var xflame_x[$flame_n] {$flame_x[$flame_n]};
+            #var xflame_i[$flame_n] {$flame_i[$flame_n]};
+            #var xflame_b[$flame_n] {$flame_b[$flame_n]}
+        }
     };
     #var xflame_login {$flame_login};
     #var xflame_last {$flame_last};
@@ -124,10 +147,18 @@
 #alias {_flame_load} {
     #read chars/cable/private/flames.tin;
     #loop 1 4 flame_n {
-        #if {&xflame_c[$flame_n] > 0} {#var flame_c[$flame_n] {$xflame_c[$flame_n]}};
-        #if {&xflame_x[$flame_n] > 0} {#var flame_x[$flame_n] {$xflame_x[$flame_n]}};
-        #if {&xflame_i[$flame_n] > 0} {#var flame_i[$flame_n] {$xflame_i[$flame_n]}};
-        #if {&xflame_b[$flame_n] > 0} {#var flame_b[$flame_n] {$xflame_b[$flame_n]}}
+        _flame_xok $flame_n;
+        #if {$flame_okv == 1} {
+            #var flame_c[$flame_n] {$xflame_c[$flame_n]};
+            #var flame_x[$flame_n] {$xflame_x[$flame_n]};
+            #var flame_i[$flame_n] {$xflame_i[$flame_n]};
+            #var flame_b[$flame_n] {$xflame_b[$flame_n]}
+        } {
+            #var flame_c[$flame_n] {};
+            #var flame_x[$flame_n] {};
+            #var flame_i[$flame_n] {};
+            #var flame_b[$flame_n] {}
+        }
     };
     #if {&xflame_login > 0} {#var flame_login {$xflame_login}};
     #if {&xflame_last > 0} {#var flame_last {$xflame_last}};
@@ -148,18 +179,12 @@
 };
 
 #NOP -- The exits line seen last while recording, the flame itself ends the recording;
-#action {There are %w obvious exits: %*} {
-    #if {$flame_rec > 0} {#var flame_lastx {%2}}
-} {3};
-#action {There is %w obvious exit: %*} {
-    #if {$flame_rec > 0} {#var flame_lastx {%2}}
-} {3};
+#NOP -- Exits: no trigger on the exits line, it is a general line that the mapper and room capture use. The room exits are read from room[exits] (modules/mip/room.tin) half a second after the flame shows.;
 #alias {_flame_seen} {
     #if {$flame_rec > 0} {
         _flame_color {%1};
         #var flame_k $flame_rec;
         #var flame_c[$flame_k] {$flame_col};
-        #var flame_x[$flame_k] {$flame_lastx};
         #var flame_i[$flame_k] {$flame_moves};
         _flame_rev {$flame_moves};
         #var flame_b[$flame_k] {$flame_bk};
@@ -170,8 +195,10 @@
         #delay {flame_msg} {_flame_seen_msg} {0.5}
     }
 };
-#action {A flickering, %w flame.} {_flame_seen {%1}} {3};
-#action {A simple, %w flame burns softly%*} {_flame_seen {%1}} {3};
+#NOP -- The game sends the room line as -i-A flickering, vermilion flame then a hidden color reset and the period (same shape as the runes line), so the pattern starts and ends with %*.;
+#NOP -- With the prefix %*, %1 is the marker and %2 the color word. Priority 1 like the runelook trigger, the patterns are unique to the flames.;
+#action {%*A flickering, %w flame%*} {_flame_seen {%2}} {1};
+#action {%*A simple, %w flame burns softly%*} {_flame_seen {%2}} {1};
 
 #NOP -- Entering a room that shows the runes object: look at them by themselves. Only a look.;
 #NOP -- Priority 1 on purpose, and no period in the pattern: the game sends -i-A series of four runes then a hidden color reset and then the period (seen in a raw capture),;
@@ -218,6 +245,8 @@
     _flame_guide
 };
 #alias {_flame_seen_msg} {
+    #var flame_x[$flame_last] {$room[exits]};
+    _flame_save;
     #showme {<178>flame $flame_last recorded: $flame_c[$flame_last], exits [$flame_x[$flame_last]], in [$flame_i[$flame_last]], back [$flame_b[$flame_last]]<088>};
     #if {&flame_row[1] > 0 && "$flame_row[1]" != ""} {_flame_guide}
 };
@@ -258,7 +287,8 @@
 #alias {_flame_show} {
     #showme {<178>flame survey for this boot (login $flame_login), last finished: $flame_last<088>};
     #loop 1 4 flame_n {
-        #if {"$flame_c[$flame_n]" == ""} {
+        _flame_ok $flame_n;
+        #if {$flame_okv == 0} {
             #showme {  cf$flame_n  not surveyed yet (map route $flame_rt[$flame_n])}
         } {
             #var flame_match {differs from the map's old route};
@@ -271,7 +301,9 @@
 #alias {_flame_back} {
     #var flame_bn {%1};
     #if {"$flame_bn" == ""} {#var flame_bn $flame_last};
-    #if {$flame_bn < 1 || $flame_bn > 4 || "$flame_b[$flame_bn]" == ""} {
+    #var flame_okv 0;
+    #if {$flame_bn >= 1 && $flame_bn <= 4} {_flame_ok $flame_bn};
+    #if {$flame_okv == 0} {
         #showme {<118>flame back: nothing recorded for that flame (flame show)<088>}
     } {
         #var flame_rec 0;
@@ -285,7 +317,8 @@
 #alias {_flame_apply} {
     _flame_unblock;
     #loop 1 4 flame_n {
-        #if {"$flame_x[$flame_n]" != ""} {
+        _flame_ok $flame_n;
+        #if {$flame_okv == 1} {
             #var flame_room $flame_fr[$flame_n];
             #map at $flame_room {#map get roomexits flame_mx};
             #var flame_obs {$flame_x[$flame_n]};
@@ -331,7 +364,8 @@
         #case {"green"} {#var flame_cc {<afa>}};
         #default {#var flame_cc {<bbb>}}
     };
-    #if {"$flame_c[%1]" == ""} {#var flame_cn {?}} {#var flame_cn {$flame_c[%1]}}
+    _flame_ok %1;
+    #if {$flame_okv == 1} {#var flame_cn {$flame_c[%1]}} {#var flame_cn {?}}
 };
 #alias {_flame_guide} {
     #if {&flame_row[1] == 0 || "$flame_row[1]" == ""} {
