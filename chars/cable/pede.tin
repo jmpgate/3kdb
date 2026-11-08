@@ -1,0 +1,36 @@
+#NOP ======================================================================;
+#NOP PEDE: the 12 Primal Centipedes on the floor of the Ant Hole (the pedes_* speedruns). The map already marks them with the first letter of their name.;
+#NOP Rooms: tempus 13221, loderia 13253, sinder 13248, vacuual 13306, pallatau 13325, vestral 13331, mistral 13301, salinaal 13240, solaris 13241, wistana 13272, azuria 13265, tempyst 13275.;
+#NOP Left out on purpose: scythius 13213, toxylia 13625 and hydronius 13634.;
+#NOP   .pede     go pedes (room 13208, the first room), then one flat speed run of 146 moves through all 12 pede rooms that ends back in the first room 13208. No checks along the way.;
+#NOP             The route is a short closed loop, replayed move by move on the map. Once the walk should be over (steps times pede_step plus 3 seconds) it waits for a;
+#NOP             Primal Centipede to arrive hunting you and then sends three ww, once.;
+#NOP   pedestop cancels the wait. pede_step is the seconds per step used for that timer (default 0.3), raise it if the ww go out too early.;
+#NOP ======================================================================;
+
+#var pede_step 0.3;
+
+#alias {.pede} {
+    go pedes;
+    #path get length pede_gl;
+    s;s;s;s;s;n;sw;w;nw;nw;nw;sw;w;n;s;e;ne;se;se;se;e;ne;n;n;ne;e;e;sw;sw;n;s;ne;ne;w;w;sw;n;n;n;n;sw;w;w;ne;ne;s;n;sw;sw;e;e;ne;n;n;n;ne;sw;s;ne;e;se;se;se;s;n;nw;nw;nw;w;sw;s;s;s;s;w;w;se;s;s;nw;nw;e;w;se;se;n;n;nw;w;w;w;sw;s;n;ne;e;nw;n;ne;ne;ne;e;w;sw;sw;sw;s;se;e;e;e;e;e;e;e;e;e;w;se;s;sw;sw;sw;w;e;ne;ne;ne;n;nw;w;w;nw;n;n;se;se;w;e;nw;nw;s;s;se;w;w;
+    #math pede_wait {($pede_gl + 146) * $pede_step + 3};
+    #undelay {pede_arm};
+    #delay {pede_arm} {_pede_arm} {$pede_wait};
+    #showme {<178>pede: running, $pede_gl steps to the first room and 146 through the pedes and back, ww armed in $pede_wait seconds<088>}
+};
+#alias {_pede_arm} {
+    #unaction {%*Primal Centipede%*arrives hunting%*};
+    #action {%*Primal Centipede%*arrives hunting%*} {_pede_fire} {1};
+    #showme {<178>pede: the walk is done, waiting for a pede to arrive hunting<088>}
+};
+#alias {_pede_fire} {
+    #unaction {%*Primal Centipede%*arrives hunting%*};
+    #showme {<178>pede: one arrived hunting, 3 ww<088>};
+    ww;ww;ww
+};
+#alias {pedestop} {
+    #undelay {pede_arm};
+    #unaction {%*Primal Centipede%*arrives hunting%*};
+    #showme {<178>pede: stopped<088>}
+};

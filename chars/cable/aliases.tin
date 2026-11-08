@@ -276,6 +276,8 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #read chars/cable/tattoo.tin;
 #NOP -- runes: the only automation for the Ant Hole crystal quest for now (auto look at the runes, record them, showrunes). flames.tin, the bigger tracker, is NOT loaded.;
 #read chars/cable/runes.tin;
+#NOP -- .pede: speed run through the 12 Primal Centipedes of the Ant Hole floor, own file;
+#read chars/cable/pede.tin;
 #NOP -- Extra commands (shortcuts, stun and quicken tickers, [ea helper), also in their own file;
 #read chars/cable/commands.tin;
 
