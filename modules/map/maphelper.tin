@@ -103,6 +103,9 @@
     };
 };
 
+#NOP -- cable branch: every character except cable gets the shared go back. cable has its own go in chars/cable/routes.tin.;
+#if {"$user" != "cable"} {#alias {go} {_maphelper_go %0}};
+
 #NOP -- Slowwalks based on getting new rooms;
 #alias {go1} {
 	
