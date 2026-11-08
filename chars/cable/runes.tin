@@ -1,0 +1,102 @@
+#class {cable_runes} {kill}
+#class {cable_runes} {open}
+
+#NOP ======================================================================;
+#NOP RUNES: the only automation for the Ant Hole crystal quest right now. Everything else is by hand.;
+#NOP   1. Entering a room that shows A series of four runes: the client sends  l at runes on ground  by itself (only a look). runelook turns that off and on.;
+#NOP   2. The five art lines of that look are recorded as printed (the game sends them without color).;
+#NOP   3. showrunes echoes the recorded runes back. runes_where shows where and when they were recorded.;
+#NOP The record is saved to chars/cable/private/runes.tin (gitignored), so it survives ld, and is cleared when You are login #N this boot shows a number that is not above the last one (new boot).;
+#NOP The login line action lives in tattoo.tin and calls _runes_boot. The older bigger tracker (survey, guide, back walks) is in flames.tin and is NOT loaded now.;
+#NOP ======================================================================;
+
+#var runes_look 1;
+#var runes_busy 0;
+#var runes_rcap 0;
+#var runes_login 0;
+#var runes_where {};
+#loop 1 5 runes_i {#if {&runes_row[$runes_i] == 0} {#var runes_row[$runes_i] {}}};
+
+#NOP -- The game sends the room line as -i-A series of four runes then a hidden color reset and the period, so: priority 1, no period, a 5 second guard against the look's own heading.;
+#action {%*A series of four runes%*} {
+    #if {$runes_look == 1 && $runes_busy == 0} {
+        #var runes_busy 1;
+        #delay {runes_busy_clr} {#var runes_busy 0} {5};
+        l at runes on ground
+    }
+} {1};
+#alias {runelook} {
+    #if {$runes_look == 1} {#var runes_look 0; #showme {<178>runelook: off<088>}} {#var runes_look 1; #showme {<178>runelook: on<088>}}
+};
+
+#NOP -- Recording: the heading line starts it, a short lived action takes the next five non blank lines. %%1 is doubled because the outer action would replace %1 first.;
+#action {You see four large runes etched into the cavern wall.} {
+    #var runes_rcap 5;
+    #loop 1 5 runes_i {#var runes_row[$runes_i] {}};
+    #action {^%*$} {_runes_line {%%1}} {1}
+} {3};
+#alias {_runes_line} {
+    #if {"%1" == ""} {#nop blank line between the heading and the art} {#regexp {%1} {^%s*$} {#nop blank line} {_runes_row {%1}}}
+};
+#alias {_runes_row} {
+    #if {$runes_rcap > 0} {
+        #math runes_i {6 - $runes_rcap};
+        #var runes_row[$runes_i] {%1};
+        #math runes_rcap {$runes_rcap - 1};
+        #if {$runes_rcap == 0} {
+            #unaction {^%*$};
+            #format runes_when {%t} {%Y-%m-%d %H:%M};
+            #var runes_rn {a rune room};
+            #map get roomname runes_rn;
+            #var runes_where {$runes_rn at $runes_when, login $runes_login};
+            _runes_save;
+            #delay {runes_done} {#showme {<178>runes recorded, showrunes shows them<088>}} {0.5}
+        }
+    }
+};
+
+#NOP -- showrunes: echo the recorded runes back, plain, exactly as the game printed them;
+#alias {showrunes} {
+    #if {&runes_row[1] == 0 || "$runes_row[1]" == ""} {
+        #showme {<118>showrunes: nothing recorded yet, look at the runes in a rune room first<088>}
+    } {
+        #showme {<178>RUNES ($runes_where)<088>};
+        #loop 1 5 runes_i {#showme {$runes_row[$runes_i]}}
+    }
+};
+#alias {runes_where} {#showme {<178>runes: $runes_where<088>}};
+
+#NOP -- Saving and loading, same pattern as tattoo.tin;
+#alias {_runes_save} {
+    #class cable_runes_data kill;
+    #unvar xrunes_row;
+    #unvar xrunes_login;
+    #unvar xrunes_where;
+    #class cable_runes_data open;
+    #loop 1 5 runes_i {#var xrunes_row[$runes_i] {$runes_row[$runes_i]}};
+    #var xrunes_login {$runes_login};
+    #var xrunes_where {$runes_where};
+    #class cable_runes_data close;
+    #class cable_runes_data write chars/cable/private/runes.tin
+};
+#alias {_runes_load} {
+    #read chars/cable/private/runes.tin;
+    #if {&xrunes_login > 0} {#var runes_login {$xrunes_login}};
+    #if {&xrunes_where > 0} {#var runes_where {$xrunes_where}};
+    #loop 1 5 runes_i {#if {&xrunes_row[$runes_i] > 0} {#var runes_row[$runes_i] {$xrunes_row[$runes_i]}}}
+};
+
+#NOP -- New boot: called by the login line action in tattoo.tin with the login number;
+#alias {_runes_boot} {
+    #if {$runes_login > 0 && %1 <= $runes_login} {
+        #loop 1 5 runes_i {#var runes_row[$runes_i] {}};
+        #var runes_where {};
+        #showme {<178>runes: new boot (login %1, last was $runes_login), recorded runes cleared<088>}
+    };
+    #var runes_login %1;
+    _runes_save
+};
+
+_runes_load;
+
+#class {cable_runes} {close}
