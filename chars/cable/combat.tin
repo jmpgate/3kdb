@@ -261,7 +261,10 @@
     };
 };
 
+#NOP -- High mortal portals off avoid by default: the shared map ships the Fantasy entrance portal exits (portal eforest and so on) flagged avoid, hmfollow clears it once per session (hmavoid sets it again).;
+#var cable_hm_done 0;
 #alias {_cable_beat} {
+    #if {$cable_hm_done != 1} {#var cable_hm_done 1; hmfollow};
     _cable_sync;
     #NOP -- scx follows its strategy (scx.tin), so tp.scx, strategy scx and a strategy restored at login all take effect here;
     #if {&{scx_prev}} {_scx_mode};
