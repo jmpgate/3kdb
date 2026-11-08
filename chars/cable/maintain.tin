@@ -40,6 +40,17 @@
     _cable_export_soon;
 };
 
+#NOP -- bb OFF, not a toggle: turns the bblast strategy off when it is on and leaves it alone when it is already off. gc calls it.;
+#alias {_cable_bb_off} {
+    _cable_strategy_on {bblast};
+    #if {$cable_strat_on} {
+        strategy bblast;
+        #showme {<179>bb <119>OFF<088> (gc)};
+        _cable_save;
+        _cable_export_soon;
+    };
+};
+
 #alias {_cable_save} {
     #system {mkdir -p chars/cable/private};
     #class cable_state kill;

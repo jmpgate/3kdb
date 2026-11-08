@@ -225,8 +225,8 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
     imprint charisma;quaff flask;
 };
 
-#NOP -- Queen room: adapt body, then kill the queen in every direction;
-#alias {gc} {adapt body energy;n;kill queen;nw;kill queen;w;kill queen;sw;kill queen;s;kill queen;se;kill queen;e;kill queen;ne;kill queen;#action {You demoralize} {[gc}};
+#NOP -- Queen room: bb strategy off first (_cable_bb_off in maintain.tin), adapt body, then kill the queen in every direction;
+#alias {gc} {_cable_bb_off;adapt body energy;n;kill queen;nw;kill queen;w;kill queen;sw;kill queen;s;kill queen;se;kill queen;e;kill queen;ne;kill queen;#action {You demoralize} {[gc}};
 
 #NOP -- Disables the quit alias on purpose so a typo cannot drop the character. Use ld instead.;
 #alias {quit} {#NOP};
