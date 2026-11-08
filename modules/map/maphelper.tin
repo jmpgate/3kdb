@@ -85,6 +85,7 @@
 
 #NOP -- cable branch: renamed from go. This file is read last at login and on every reload, so its go replaced chars/cable/routes.tin go (hmfollow, house links, short quest names). The cable go in routes.tin is the one in use.;
 #alias {_maphelper_go} {
+    #if {"$map_fixes_loaded" == "1"} {_map_fixes_check};
     #if {$bloodarc_active} {
         #echo {<cfb>   BLOODARC IS ACTIVE!    <088>};
         #var bloodarc_active 0;

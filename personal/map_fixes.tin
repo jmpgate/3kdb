@@ -1,0 +1,32 @@
+#NOP ======================================================================;
+#NOP MAP FIXES for our characters: rewrites parts of the loaded map IN MEMORY, never the shared map file (nothing here is saved, never mapsave from this).;
+#NOP Read for every character from common/private.tin. The map is not loaded yet when this file is read at login, so the fixes are applied by _map_fixes_check,;
+#NOP which go calls before it plans a route (cable go in routes.tin, and _maphelper_go for every other character). The check looks at the house room weight and applies;
+#NOP the fixes whenever it is still the shared map value, so a map reload (mapload) is repaired on the next go.;
+#NOP   1. House: room 54604 (the house entrance) has room weight 1000 in the shared map, which made every route avoid the house. It is set to 1.;
+#NOP   2. House links: each hub gets a home <id> exit to 54604, so go home and routes through the house work from every hub. The id is my[home_id] when set, otherwise 383.;
+#NOP      A plain home in the game goes to house 726 (room 152), the explicit home 383 is the right house.;
+#NOP   3. High mortal portals: hmfollow clears the avoid flag on the Fantasy entrance portal exits (portal eforest and so on).;
+#NOP Not here yet: the forest corridor fixes for go cae and go ud (fake diagonal links near rooms 4928 to 4935). They are still being tested.;
+#NOP ======================================================================;
+
+#var map_fixes_loaded 1;
+#var map_home_id 383;
+
+#alias {_map_fixes} {
+    #NOP -- an unset variable expands to its own name, so only a real number counts;
+    #format mf_id {%d} {$my[home_id]};
+    #if {$mf_id > 0} {#var map_home_id $mf_id} {#var map_home_id 383};
+    #map at 54604 {#map set roomweight 1};
+    #foreach {6673;24;148;17;17537;71;2;107;85;7;67;113} {mf_hub} {
+        #map at $mf_hub {#map dig {home $map_home_id} {54604}}
+    };
+    hmfollow
+};
+
+#NOP -- Cheap check, safe to call as often as you like: applies the fixes only when the house room still has the shared map weight;
+#alias {_map_fixes_check} {
+    #var mf_w {};
+    #map at 54604 {#map get roomweight mf_w};
+    #if {"$mf_w" != "" && "$mf_w" != "1.000"} {_map_fixes}
+};
