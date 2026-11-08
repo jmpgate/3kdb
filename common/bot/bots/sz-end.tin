@@ -3,15 +3,41 @@
 #class {sz_end} {open};
 #NOP -- Section Z end-of-run sequence, read by every sz bot inside its class bot block;
 #NOP -- Hooks the printed BOT COMPLETE line (our own #showme in .botComplete), runs before .stop;
-#NOP -- Brain is in the last room of every sz path so this line means the Brain is dead;
+#NOP -- BOT COMPLETE prints when the last path step is sent, which is BEFORE the Brain is dead. So _sz_end only waits;
+#NOP -- and polls once a second until corpsetrig has recorded deathReport[mob_killed] == Brain, then runs the sequence;
 #NOP -- Toggles: szbarrier (default 1) = check for a barrier shield, szpause (default 0) = go down and say hi, 1 = pause game;
+
+#NOP -- Cleared on read so a Brain from an earlier run cannot satisfy the wait;
+#var deathReport[mob_killed] {};
 
 #alias {_sz_end} {
     #if {"$area" == "Section Z" && "$bot[paused]" != "1" && "$sz_end_busy" != "1"} {
         #var sz_end_busy 1;
-        #send {get all};
-        #delay {sz_end_s2} {_sz_end_barrier} {2};
+        #var sz_end_wn 0;
+        #echo {<cfa>sz end: waiting for the Brain to die<088>};
+        _sz_end_wait;
     };
+};
+
+#NOP -- Poll once a second, give up after 120 s without going down;
+#alias {_sz_end_wait} {
+    #if {"$deathReport[mob_killed]" == "Brain"} {
+        #var deathReport[mob_killed] {};
+        _sz_end_go;
+    } {
+        #math sz_end_wn {$sz_end_wn + 1};
+        #if {$sz_end_wn >= 120 || "$bot[paused]" == "1"} {
+            #echo {<cfa>sz end: Brain not dead, sequence cancelled<088>};
+            #var sz_end_busy 0;
+        } {
+            #delay {sz_end_poll} {_sz_end_wait} {1};
+        };
+    };
+};
+
+#alias {_sz_end_go} {
+    #send {get all};
+    #delay {sz_end_s2} {_sz_end_barrier} {2};
 };
 
 #alias {_sz_end_barrier} {
