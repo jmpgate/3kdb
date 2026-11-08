@@ -4,7 +4,8 @@
 #NOP Left out on purpose: scythius 13213, toxylia 13625 and hydronius 13634.;
 #NOP   .pede     go pedes (room 13208, the first room), then one flat speed run of 146 moves through all 12 pede rooms that ends back in the first room 13208. No checks along the way.;
 #NOP             The route is a short closed loop, replayed move by move on the map. Once the walk should be over (steps times pede_step plus 3 seconds) it waits for a;
-#NOP             Primal Centipede to arrive hunting you and then sends three ww, once.;
+#NOP             Primal Centipede to arrive hunting you and then sends three ww. It stays armed: pedes that arrive in the same round are ignored, ones that arrive a round later fire three ww again.;
+#NOP             It disarms itself 30 seconds after the last volley, or at once with pedestop.;
 #NOP   pedestop cancels the wait. pede_step is the seconds per step used for that timer (default 0.3), raise it if the ww go out too early.;
 #NOP ======================================================================;
 
@@ -22,15 +23,29 @@
 #alias {_pede_arm} {
     #unaction {%*Primal Centipede%*arrives hunting%*};
     #action {%*Primal Centipede%*arrives hunting%*} {_pede_fire} {1};
-    #showme {<178>pede: the walk is done, waiting for a pede to arrive hunting<088>}
+    #var pede_last 0;
+    #undelay {pede_off};
+    #delay {pede_off} {_pede_off} {90};
+    #showme {<178>pede: the walk is done, waiting for the pedes to arrive hunting<088>}
 };
+#NOP -- A volley is three ww. Arrivals within 1.8 seconds of the last volley are the same round and are ignored, later ones fire again. The disarm timer restarts on every volley;
 #alias {_pede_fire} {
+    #format pede_now {%U};
+    #math pede_gap {$pede_now - $pede_last};
+    #if {$pede_gap >= 1800000} {
+        #var pede_last $pede_now;
+        #showme {<178>pede: one arrived hunting, 3 ww<088>};
+        ww;ww;ww
+    };
+    #undelay {pede_off};
+    #delay {pede_off} {_pede_off} {30}
+};
+#alias {_pede_off} {
     #unaction {%*Primal Centipede%*arrives hunting%*};
-    #showme {<178>pede: one arrived hunting, 3 ww<088>};
-    ww;ww;ww
+    #undelay {pede_off};
+    #showme {<178>pede: disarmed<088>}
 };
 #alias {pedestop} {
     #undelay {pede_arm};
-    #unaction {%*Primal Centipede%*arrives hunting%*};
-    #showme {<178>pede: stopped<088>}
+    _pede_off
 };
