@@ -4,8 +4,8 @@
 #NOP ======================================================================;
 #NOP FLAMES: read-and-walk assistant for the Ant Hole crystal gateway quest. It records, shows and walks. It NEVER throws a shard and sends nothing at the flames or the gateway.;
 #NOP Why it exists: the flame colors and the exits of the four flame rooms change every boot, so the map cannot be trusted there. This keeps this boot's survey.;
-#NOP   cf1 to cf4          run to the speedrun room, then 1.5 seconds later arm the recorder (so the moves of the run itself are never recorded): every direction you type after that is the way into the flame room (random each boot, nothing is assumed).;
-#NOP   flame in <n>        the manual version (arm now). cf<n> calls flame arm <n> after the run.;
+#NOP   .cf1 to .cf4        run to the speedrun room, then 1.5 seconds later arm the recorder (so the moves of the run itself are never recorded): every direction you type after that is the way into the flame room (random each boot, nothing is assumed).;
+#NOP   flame in <n>        the manual version (arm now). the .cf<n> alias calls flame arm <n> after the run.;
 #NOP                       It finishes by itself when it sees the flame (A flickering, <color> flame. or A simple, <color> flame burns softly).;
 #NOP                       The exits line seen last is stored as that room's exits, the moves as the way in, the reverse as the way back.;
 #NOP   flame guide         the guide: the four runes as printed, a copy colored by the flame color of each slot (slot k = cf k), and a line under them with number, direction (n e s w) and color. Shown by itself after the runes are looked at and after each flame is recorded.
@@ -167,8 +167,7 @@
         #var flame_rec 0;
         _flame_hook_off;
         _flame_save;
-        #showme {<178>flame $flame_k recorded: $flame_col, exits [$flame_lastx], in [$flame_moves], back [$flame_bk]<088>};
-        #if {&flame_row[1] > 0 && "$flame_row[1]" != ""} {_flame_guide}
+        #delay {flame_msg} {_flame_seen_msg} {0.5}
     }
 };
 #action {A flickering, %w flame.} {_flame_seen {%1}} {3};
@@ -190,6 +189,9 @@
     #action {^%*$} {_flame_rline {%%1}} {1}
 } {3};
 #alias {_flame_rline} {
+    #if {"%1" == ""} {#nop blank line between the heading and the art} {#regexp {%1} {^%s*$} {#nop blank line} {_flame_rrow {%1}}}
+};
+#alias {_flame_rrow} {
     #if {$flame_rcap > 0} {
         #math flame_ri {6 - $flame_rcap};
         #var flame_row[$flame_ri] {%1};
@@ -198,10 +200,19 @@
         #if {$flame_rcap == 0} {
             #unaction {^%*$};
             _flame_save;
-            #showme {<178>flame: the four runes were recorded<088>};
-            #delay {flame_gd} {_flame_guide} {0.3}
+            #delay {flame_gd} {_flame_runes_done} {0.5}
         }
     }
+};
+
+#NOP -- Printed half a second after the last art line, so nothing lands in the middle of the runes;
+#alias {_flame_runes_done} {
+    #showme {<178>flame: the four runes were recorded<088>};
+    _flame_guide
+};
+#alias {_flame_seen_msg} {
+    #showme {<178>flame $flame_last recorded: $flame_c[$flame_last], exits [$flame_x[$flame_last]], in [$flame_i[$flame_last]], back [$flame_b[$flame_last]]<088>};
+    #if {&flame_row[1] > 0 && "$flame_row[1]" != ""} {_flame_guide}
 };
 
 #NOP -- New boot check, called from the login line action in tattoo.tin with the login number;
