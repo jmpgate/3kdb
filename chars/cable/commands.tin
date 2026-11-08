@@ -105,19 +105,39 @@
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
 #NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
 #NOP -- The gloves are not worn again at the end (taken out on purpose).;
+#NOP -- rose wear (see rose below) sets cable_rose_wear to 1: the ring of spite is already worn, so hh only taps the stone and never swaps rings. The rose strategy calls hh, so it follows the same switch.;
+#var cable_rose_wear 0;
 #alias {hh} {
-    remove ring of pickling;
-    wear ring of spite;
-    tap stone;
-    remove ring of spite;
-    wear ring of pickling;
+    #if {$cable_rose_wear == 1} {
+        tap stone
+    } {
+        remove ring of pickling;
+        wear ring of spite;
+        tap stone;
+        remove ring of spite;
+        wear ring of pickling
+    }
 };
 
 #NOP -- rose turns the rose strategy on, unrose turns it off, rosemode hp|sp|either|always picks when it fires (see _cable_rose in combat.tin).;
 #NOP -- tp.rose and strategy rose switch the same strategy.;
+#NOP -- rose wear: toggles the no swap mode. The strategy fires on the same rosemode rules and the same 21 second spacing, but hh just taps the stone (no ring swap). Saved with the other cable settings.;
 #alias {rose} {
-    _cable_strategy_set {rose} 1;
-    #showme {<179>rose <129>ON<088>, mode $cable_rosemode (rosemode hp, sp, either or always)};
+    #if {"%1" == "wear"} {
+        #if {$cable_rose_wear == 1} {
+            #var cable_rose_wear 0;
+            #showme {<179>rose wear <119>OFF<088>: hh swaps the rings again}
+        } {
+            #var cable_rose_wear 1;
+            #showme {<179>rose wear <129>ON<088>: hh only taps the stone, no ring swap (keep the ring of spite on)}
+        };
+        _cable_strategy_on {rose};
+        #if {!$cable_strat_on} {#showme {<179>note<088>: the rose strategy is off, type rose to turn it on}};
+        _cable_save
+    } {
+        _cable_strategy_set {rose} 1;
+        #showme {<179>rose <129>ON<088>, mode $cable_rosemode, wear mode $cable_rose_wear (rosemode hp, sp, either or always, rose wear = no ring swap)}
+    }
 };
 #alias {unrose} {
     _cable_strategy_set {rose} 0;

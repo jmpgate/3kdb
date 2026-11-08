@@ -60,6 +60,7 @@
     #var xcable_boost_auto $cable_boost_auto;
     #var xcable_bbmode $cable_bbmode;
     #var xcable_rosemode $cable_rosemode;
+    #var xcable_rose_wear $cable_rose_wear;
     #var xcable_installed $cable_installed;
     #var xcable_apump_init $cable_apump_init;
     #var xpp_from $pp_from;
@@ -75,6 +76,8 @@
     #var cable_opener $xcable_opener;
     #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
     #var cable_rosemode $xcable_rosemode;
+    #var cable_rose_wear $xcable_rose_wear;
+    #if {"$cable_rose_wear" != "1"} {#var cable_rose_wear 0};
     #if {"$cable_rosemode" != "hp" && "$cable_rosemode" != "sp" && "$cable_rosemode" != "either" && "$cable_rosemode" != "always"} {#var cable_rosemode hp};
     #var cable_bbmode $xcable_bbmode;
     #if {"$cable_bbmode" != "single" && "$cable_bbmode" != "always"} {#var cable_bbmode single};
