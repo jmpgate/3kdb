@@ -37,6 +37,7 @@
     #switch {"%1"} {
         #case {"cgate"} {.cgate};
         #case {"crune"} {.crune};
+        #case {"crune2"} {.crune2};
         #case {"cf1"} {.cf1};
         #case {"cf2"} {.cf2};
         #case {"cf3"} {.cf3};
