@@ -283,6 +283,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #NOP -- autolook toggles the look at the mob when a fight starts (see react.tin);
 #alias {autolook} {#if {$cable_autolook == 1} {#var cable_autolook 0;#showme {<179>autolook <119>off<088>}} {#var cable_autolook 1;#showme {<179>autolook <129>on<088>}}};
 
+#NOP -- go calls hmfollow first: the shared map marks the Fantasy entrance portal exits (portal eforest and so on) as avoid, so go walked Wayhaven on foot (44 steps from the Center of Town to ud, 25 with the portal).;
 #NOP -- Celestial Zodiacs: every down and swim exit gets a huge map weight (1000), so go and map run route around them when any other way exists.;
 #NOP -- Those exits are often blocked by mobs and the burst walk would run into them. Loaded map only (nothing is saved), applied once per session by the first go.;
 #NOP -- If the down or swim exit is the only way the route still uses it. The hand written paths such as .ahelm are not changed by weights.;
@@ -342,6 +343,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #alias {_cable_go} {
     #local cgh_target {%1};
     _cable_zod_weights;
+    hmfollow;
     _cable_house_links;
     #map get roomvnum cgh_here;
     #var cgh_use 0;

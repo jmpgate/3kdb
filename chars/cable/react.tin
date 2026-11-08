@@ -293,18 +293,19 @@
 };
 #alias {_cable_auro_check} {
     #map get roomvnum cable_auro_v;
-    #if {"$cable_auro_v" == "6280" && !$incombat && "$bot[active]" != "1" && !$cable_auro_busy} {
+    #if {"$cable_auro_v" == "6280" && !$cable_auro_busy} {
         #var cable_auro_busy 1;
         #delay {cable_auro_clr} {#var cable_auro_busy 0} {20};
         #showme {<178>autoauro: running to the reef guardian with float<088>};
         .h;
     };
 };
+#NOP -- ALWAYS ON unless autoauro is switched off: no bot check and no combat check (a stale active but paused bot, and a fight just ended, both hid it once). Only the 20 second busy flag stops a double run.;
 #NOP -- Ported from the old project (3k/guilds/psicorps.tin): the text printed when you step sw from the Dragon Realms entrance onto the Mountain Path runs on to the Aurothon guardian.;
 #NOP -- Old trigger was mapgo dr1 then .h. dr1 is not a speedrun now, so the map is synced with mapgo dragon_realms (6279). Same guards and 20 second busy flag as the Mountain Path trigger.;
 #NOP -- No delay, it runs on the text line itself.;
 #alias {_cable_auro_vortex} {
-    #if {$cable_autoauro && !$incombat && "$bot[active]" != "1" && !$cable_auro_busy} {
+    #if {$cable_autoauro && !$cable_auro_busy} {
         #var cable_auro_busy 1;
         #delay {cable_auro_clr} {#var cable_auro_busy 0} {20};
         mapgo dragon_realms;
