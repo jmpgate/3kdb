@@ -4,10 +4,12 @@
 #NOP ======================================================================;
 #NOP FLAMES: read-and-walk assistant for the Ant Hole crystal gateway quest. It records, shows and walks. It NEVER throws a shard and sends nothing at the flames or the gateway.;
 #NOP Why it exists: the flame colors and the exits of the four flame rooms change every boot, so the map cannot be trusted there. This keeps this boot's survey.;
-#NOP   flame in <n>        start recording the direction moves you type (1 to 4, the flame number of cf1 to cf4). Walk into the flame room yourself.;
+#NOP   cf1 to cf4          run to the speedrun room, then 1.5 seconds later arm the recorder (so the moves of the run itself are never recorded): every direction you type after that is the way into the flame room (random each boot, nothing is assumed).;
+#NOP   flame in <n>        the manual version (arm now). cf<n> calls flame arm <n> after the run.;
 #NOP                       It finishes by itself when it sees the flame (A flickering, <color> flame. or A simple, <color> flame burns softly).;
 #NOP                       The exits line seen last is stored as that room's exits, the moves as the way in, the reverse as the way back.;
 #NOP   flame guide         the guide: the four runes as printed, a copy colored by the flame color of each slot (slot k = cf k), and a line under them with number, direction (n e s w) and color. Shown by itself after the runes are looked at and after each flame is recorded.
+#NOP   runelook            toggle the trigger that sends  l at runes on ground  by itself when a room shows A series of four runes. (default on, it is only a look).
 #NOP   flame stop          cancel a recording.   flame show  the table.   flame back [n]  walk the way back (default: the last finished flame), then set the map to the speedrun room.;
 #NOP   flame fix <n> <moves>   set the way in by hand, moves separated by commas (flame fix 1 ne,w).   flame runes  same as flame guide.;
 #NOP   flame apply         overlay for this boot on the map in memory only: blocks the mapped exits of a flame room that you did not see, and prints where the map route differs. Nothing is saved to the map.;
@@ -18,6 +20,7 @@
 #NOP ======================================================================;
 
 #var flame_rec 0;
+#var flame_runelook 1;
 #var flame_moves {};
 #var flame_lastx {};
 #var flame_last 0;
@@ -171,6 +174,14 @@
 #action {A flickering, %w flame.} {_flame_seen {%1}} {3};
 #action {A simple, %w flame burns softly%*} {_flame_seen {%1}} {3};
 
+#NOP -- Entering a room that shows the runes object: look at them by themselves. Only a look. The room line has a period, the look output title does not, so it cannot fire itself.;
+#action {%*A series of four runes.} {
+    #if {$flame_runelook == 1} {l at runes on ground}
+} {4};
+#alias {runelook} {
+    #if {$flame_runelook == 1} {#var flame_runelook 0; #showme {<178>runelook: off<088>}} {#var flame_runelook 1; #showme {<178>runelook: on<088>}}
+};
+
 #NOP -- The four runes of l at runes on ground: the five art lines after the heading are caught by a short lived action;
 #action {You see four large runes etched into the cavern wall.} {
     #var flame_rcap 5;
@@ -232,8 +243,8 @@
         #if {"$flame_c[$flame_n]" == ""} {
             #showme {  cf$flame_n  not surveyed yet (map route $flame_rt[$flame_n])}
         } {
-            #var flame_match {differs from the map route};
-            #if {"$flame_i[$flame_n]" == "$flame_rt[$flame_n]"} {#var flame_match {same as the map route}};
+            #var flame_match {differs from the map's old route};
+            #if {"$flame_i[$flame_n]" == "$flame_rt[$flame_n]"} {#var flame_match {matches the map's old route}};
             #showme {  cf$flame_n  $flame_c[$flame_n]  exits [$flame_x[$flame_n]]  in [$flame_i[$flame_n]]  back [$flame_b[$flame_n]]  ($flame_match)}
         }
     }
@@ -339,12 +350,23 @@
         #case {"in"} {
             #if {"%2" == "1" || "%2" == "2" || "%2" == "3" || "%2" == "4"} {
                 #var flame_rec %2;
-                #var flame_moves {};
+                                #var flame_moves {};
                 #var flame_lastx {};
                 _flame_hook_on;
                 #showme {<178>flame: recording cf%2, walk into the flame room yourself, it ends when the flame is seen<088>}
             } {
                 #showme {<118>flame in <1 to 4><088>}
+            }
+        };
+        #case {"arm"} {
+            #if {"%2" == "1" || "%2" == "2" || "%2" == "3" || "%2" == "4"} {
+                #var flame_rec %2;
+                #var flame_moves {};
+                #var flame_lastx {};
+                _flame_hook_on;
+                #showme {<178>flame: armed for cf%2, every direction you type from now on is recorded until the flame shows<088>}
+            } {
+                #showme {<118>flame arm <1 to 4><088>}
             }
         };
         #case {"stop"} {#var flame_rec 0; _flame_hook_off; #showme {<178>flame: recording stopped<088>}};
