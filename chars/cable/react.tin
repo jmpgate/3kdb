@@ -347,27 +347,29 @@
 #alias {rodlook} {#var cable_rod_look_done 0; #showme {<178>rodlook: the next wield message looks at the rod again<088>}};
 
 #NOP ----------------------------------------------------------------------;
-#NOP -- Room mob watch (ported from the old psicorps and aliases files). Looks at the Rejected Game mobs and unties the Beta Tester.;
+#NOP -- Room mob watch (ported from the old psicorps and aliases files). Looks at the Rejected Game mobs, unties the Beta Tester.;
 #NOP -- NOT an action on the mob line: common/room.tin has a priority 2 action on every -M-_ line that builds room[mobs] and;
-#NOP -- the bot target, and tt++ runs only one action per line. So this reads room[mobs] once per heartbeat instead.;
-#NOP -- It reacts once per room and mob set, the signature resets when the room has no mobs.;
-#var cable_mw_sig {};
+#NOP -- tt++ runs only one action per line. Instead a VARIABLE UPDATED room event fires right after each mob is added to;
+#NOP -- room[mobs], so the command goes out as soon as the mob line is parsed (before the bot acts). No combat check on purpose.;
+#NOP -- VARIABLE UPDATE fires just before the add, so the handler runs one tick later (delay 0). cable_mw_done is how many list;
+#NOP -- entries were already handled: each entry is looked at once, a burst of mob lines in one tick is covered, and it resets;
+#NOP -- when the list is shorter (room change or look refresh).;
+#var cable_mw_done 0;
+#var cable_mw_lastrv {};
 #alias {_cable_mobwatch} {
-    #if {&room[mobs][] == 0} {
-        #var cable_mw_sig {};
-    } {
-        #map get roomvnum cable_mw_rv;
-        #var cable_mw_names {};
-        #foreach {$room[mobs][%*]} cable_mw_m {#var cable_mw_names {$cable_mw_names|$cable_mw_m[name]}};
-        #if {"$cable_mw_rv$cable_mw_names" != "$cable_mw_sig"} {
-            #var cable_mw_sig {$cable_mw_rv$cable_mw_names};
-            #regexp {$cable_mw_names} {%iSwole Capacitor} {look at capacitor};
-            #regexp {$cable_mw_names} {%iJacked Transistor} {look at transistor};
-            #regexp {$cable_mw_names} {%iYoked Resistor} {look at resistor};
-            #regexp {$cable_mw_names} {%iInductor} {look at inductor};
-            #regexp {$cable_mw_names} {%iBeta Tester%*bound and gagged} {untie beta tester};
-        };
+    #var cable_mw_n &room[mobs][];
+    #map get roomvnum cable_mw_rv;
+    #if {$cable_mw_n < $cable_mw_done || "$cable_mw_rv" != "$cable_mw_lastrv"} {#var cable_mw_done 0; #var cable_mw_lastrv {$cable_mw_rv}};
+    #while {$cable_mw_done < $cable_mw_n} {
+        #math cable_mw_done {$cable_mw_done + 1};
+        #var cable_mw_nm {$room[mobs][$cable_mw_done][name]};
+        #regexp {$cable_mw_nm} {%iBeta Tester%*bound and gagged} {untie beta tester};
+        #regexp {$cable_mw_nm} {%iSwole Capacitor} {look at capacitor};
+        #regexp {$cable_mw_nm} {%iJacked Transistor} {look at transistor};
+        #regexp {$cable_mw_nm} {%iYoked Resistor} {look at resistor};
+        #regexp {$cable_mw_nm} {%iInductor} {look at inductor};
     };
 };
+#event {VARIABLE UPDATE room} {#if {"%2" == "room[mobs]"} {#delay {cable_mw} {_cable_mobwatch} {0}}};
 
 #class {cable_react} {close}
