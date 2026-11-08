@@ -304,6 +304,9 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     }
 };
 
+#NOP -- Your house is home id 383 (room 54604). A plain home in the game goes to house 726, whose door is room 152 (that is what the shared map hub home exits show), so go uses home 383 explicitly.;
+#NOP -- cable_home_id is my[home_id] when that is set, otherwise 383.;
+#var cable_home_id 383;
 #NOP -- go through the house: the house entrance has portals to the town hubs, so from anywhere else go home first, then take the portal.;
 #NOP -- cable_house_hub[vnum] marks a hub the house has a mapped portal to (from the exits of room 54604). gohouse toggles the shortcut.;
 #var cable_go_house 1;
@@ -322,9 +325,10 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #NOP -- Two way house portals: the house has a mapped portal to each hub, but the way back (the home command, which works from anywhere) is only mapped from room 85.;
 #NOP -- This adds a home exit to every hub, only in the loaded map (nothing is saved). It is safe to run again, a map reload removes the exits and the next go adds them back.;
 #alias {_cable_house_links} {
-    #if {"$my[home_id]" != ""} {
+    #if {"$my[home_id]" != ""} {#var cable_home_id $my[home_id]};
+    #if {"$cable_home_id" != ""} {
         #foreach {6673;24;148;17;17537;71;2;107;85;7;67;113} cgh_hub {
-            #map at $cgh_hub {#map dig {home $my[home_id]} {54604}}
+            #map at $cgh_hub {#map dig {home $cable_home_id} {54604}}
         }
     }
 };
@@ -346,7 +350,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     _cable_house_links;
     #map get roomvnum cgh_here;
     #var cgh_use 0;
-    #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$my[home_id]" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
+    #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$cable_home_id" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
         #NOP -- Walking length to the target, 0 when there is no known path.;
         #path destroy;
         #map find {$cgh_target};
