@@ -1,32 +1,115 @@
 #NOP ======================================================================;
-#NOP MAP FIXES for our characters: rewrites parts of the loaded map IN MEMORY, never the shared map file (nothing here is saved, never mapsave from this).;
-#NOP Read for every character from common/private.tin. The map is not loaded yet when this file is read at login, so the fixes are applied by _map_fixes_check,;
-#NOP which go calls before it plans a route (cable go in routes.tin, and _maphelper_go for every other character). The check looks at the house room weight and applies;
-#NOP the fixes whenever it is still the shared map value, so a map reload (mapload) is repaired on the next go.;
-#NOP   1. House: room 54604 (the house entrance) has room weight 1000 in the shared map, which made every route avoid the house. It is set to 1.;
-#NOP   2. House links: each hub gets a home <id> exit to 54604, so go home and routes through the house work from every hub. The id is my[home_id] when set, otherwise 383.;
-#NOP      A plain home in the game goes to house 726 (room 152), the explicit home 383 is the right house.;
-#NOP   3. High mortal portals: hmfollow clears the avoid flag on the Fantasy entrance portal exits (portal eforest and so on).;
-#NOP Not here yet: the forest corridor fixes for go cae and go ud (fake diagonal links near rooms 4928 to 4935). They are still being tested.;
+#NOP MAP FIXES v2 for our characters. It rewrites parts of the loaded map IN MEMORY and the shared map file never keeps any of it. Read for every character from common/private.tin.;
+#NOP What it changes. 1: house room 54604 weight 1000 becomes 1 so routes can pass through the house. 2: every room my house has a portal to (computed from the exits of room 54604) gets a;
+#NOP home <id> exit to the house, the id is my[home_id] when it is a real number and 383 otherwise, a hub that already has that exit is left alone. 3: the home exits of rooms that are not;
+#NOP portals of my house are avoided, the game only lets me go home from a portal room. 4: hmfollow clears the avoid flag on the Fantasy entrance portal exits.;
+#NOP When it runs. A READ FILE event applies it right after mapper.tin loads the map (login) and again after maphelper.tin loads. go calls _map_fixes_check as a safety net. This is the only READ FILE event, keep it that way.;
+#NOP Guards. mapsave, mapload and mapbackup are replaced here: undo, write, apply again, so a saved map never contains these changes.;
+#NOP Undo is exact. It puts back the original weight of 54604, removes only the home exits it added (room 85 already has its own home 383 and keeps it), clears the avoid flags it set and re-avoids the portals.;
+#NOP   mapfixes on or off or status switches it. off undoes everything.;
+#NOP Not here yet. The forest corridor fixes for go cae and go ud, they are still being tested.;
 #NOP ======================================================================;
 
+#var map_fixes_on 1;
 #var map_fixes_loaded 1;
-#var map_home_id 383;
+#var mf_applied 0;
+#var mf_id 383;
+#var mf_w0 {};
+#var mf_dug {};
+#var mf_avoided {};
+#NOP -- Rooms of the shared map that have an exit named home. The ones that are not portals of my house get that exit avoided;
+#var mf_homerooms {2;7;17;20;24;26;67;71;85;88;107;113;137;148;6673;17537;25344};
 
-#alias {_map_fixes} {
-    #NOP -- an unset variable expands to its own name, so only a real number counts;
-    #format mf_id {%d} {$my[home_id]};
-    #if {$mf_id > 0} {#var map_home_id $mf_id} {#var map_home_id 383};
+#alias {_map_fixes_apply} {
+    #if {"$map_fixes_on" != "1" || $mf_applied == 1} {#return};
+    #NOP -- an unset variable expands to its own name, so only a real number counts as my home id;
+    #format mf_n {%d} {$my[home_id]};
+    #if {$mf_n > 0} {#var mf_id $mf_n} {#var mf_id 383};
+    #var mf_w0 {};
+    #map at 54604 {#map get roomweight mf_w0};
+    #if {"$mf_w0" == ""} {#return};
     #map at 54604 {#map set roomweight 1};
-    #foreach {6673;24;148;17;17537;71;2;107;85;7;67;113} {mf_hub} {
-        #map at $mf_hub {#map dig {home $map_home_id} {54604}}
+    #NOP -- portal rooms = where the exits of the house lead, the rooms inside the house (54600 to 54700) are not portals;
+    #map at 54604 {#map get roomexits mf_hx};
+    #var mf_ps {};
+    #foreach {*mf_hx[]} {mf_d} {
+        #var mf_t {$mf_hx[$mf_d]};
+        #if {$mf_t < 54600 || $mf_t > 54700} {
+            #if {"$mf_ps" == ""} {#var mf_ps {$mf_t}} {#var mf_ps {$mf_ps;$mf_t}}
+        }
     };
-    hmfollow
+    #var mf_dug {};
+    #foreach {$mf_ps} {mf_h} {
+        #map at $mf_h {#map get roomexits mf_ex};
+        #if {&mf_ex[home $mf_id] == 0} {
+            #map at $mf_h {#map dig {home $mf_id} {54604}};
+            #if {"$mf_dug" == ""} {#var mf_dug {$mf_h}} {#var mf_dug {$mf_dug;$mf_h}}
+        }
+    };
+    #var mf_avoided {};
+    #foreach {$mf_homerooms} {mf_r} {
+        #if {";$mf_ps;" != "%*;$mf_r;%*"} {
+            #map at $mf_r {#map exitflag home avoid on};
+            #if {"$mf_avoided" == ""} {#var mf_avoided {$mf_r}} {#var mf_avoided {$mf_avoided;$mf_r}}
+        }
+    };
+    hmfollow;
+    #var mf_applied 1
 };
 
-#NOP -- Cheap check, safe to call as often as you like: applies the fixes only when the house room still has the shared map weight;
+#alias {_map_fixes_undo} {
+    #if {$mf_applied != 1} {#return};
+    #map at 54604 {#map set roomweight $mf_w0};
+    #foreach {$mf_dug} {mf_h} {#map at $mf_h {#map unlink {home $mf_id}}};
+    #foreach {$mf_avoided} {mf_r} {#map at $mf_r {#map exitflag home avoid off}};
+    hmavoid;
+    #var mf_applied 0;
+    #var mf_dug {};
+    #var mf_avoided {}
+};
+
+#NOP -- Cheap safety net, go calls it before it plans a route;
 #alias {_map_fixes_check} {
-    #var mf_w {};
-    #map at 54604 {#map get roomweight mf_w};
-    #if {"$mf_w" != "" && "$mf_w" != "1.000"} {_map_fixes}
+    #if {"$map_fixes_on" == "1" && $mf_applied != 1} {_map_fixes_apply}
+};
+
+#NOP -- The dated backup of maphelper.tin as a helper, so the guarded mapbackup below holds no variable that would be expanded when the alias is defined;
+#alias {_mf_backup} {
+    #unvar filename;
+    #format time %t {%m-%d-%y};
+    #var filename common/map/3k_shared_$time.tin;
+    #map write $filename;
+    .map_restore_static_if_not_mapping
+};
+
+#NOP -- Replaces mapsave, mapload and mapbackup of maphelper.tin, called when maphelper.tin has been read;
+#alias {_map_fixes_guards} {
+    #alias {mapsave} {_map_fixes_undo;#map write common/map/3k_shared.map force;#echo {Map saved.};.map_restore_static_if_not_mapping;_map_fixes_apply};
+    #alias {mapload} {#map read common/map/3k_shared.map;#var mf_applied 0;#echo {Map loaded.};.map_restore_static_if_not_mapping;_map_fixes_apply};
+    #alias {mapbackup} {_map_fixes_undo;_mf_backup;_map_fixes_apply}
+};
+
+#event {READ FILE} {
+    #if {"$map_fixes_on" == "1"} {
+        #regexp {%0} {modules/map/mapper.tin$} {#var mf_applied 0; #delay {map_fixes} {_map_fixes_apply} {0}};
+        #regexp {%0} {modules/map/maphelper.tin$} {_map_fixes_guards; #delay {map_fixes} {_map_fixes_apply} {0}}
+    }
+};
+
+#alias {mapfixes} {
+    #switch {"%1"} {
+        #case {"off"} {
+            #var map_fixes_on 0;
+            _map_fixes_undo;
+            #showme {<178>mapfixes OFF, the shared map values are back<088>}
+        };
+        #case {"on"} {
+            #var map_fixes_on 1;
+            _map_fixes_apply;
+            #showme {<178>mapfixes ON<088>}
+        };
+        #default {
+            #showme {<178>mapfixes: switch $map_fixes_on, applied $mf_applied, house weight was $mf_w0, home exits added to: $mf_dug, home exits avoided in: $mf_avoided<088>}
+        }
+    }
 };
