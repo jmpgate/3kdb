@@ -365,7 +365,7 @@
             #regexp {$cable_mw_names} {%iJacked Transistor} {look at transistor};
             #regexp {$cable_mw_names} {%iYoked Resistor} {look at resistor};
             #regexp {$cable_mw_names} {%iInductor} {look at inductor};
-            #regexp {$cable_mw_names} {%iBeta Tester.*bound and gagged} {untie beta tester};
+            #regexp {$cable_mw_names} {%iBeta Tester%*bound and gagged} {untie beta tester};
         };
     };
 };
