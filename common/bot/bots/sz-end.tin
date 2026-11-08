@@ -1,3 +1,6 @@
+#NOP -- Own class on purpose: .stop kills class bot right after the BOT COMPLETE line, and these aliases must survive it to finish the sequence;
+#class {sz_end} {kill};
+#class {sz_end} {open};
 #NOP -- Section Z end-of-run sequence, read by every sz bot inside its class bot block;
 #NOP -- Hooks the printed BOT COMPLETE line (our own #showme in .botComplete), runs before .stop;
 #NOP -- Brain is in the last room of every sz path so this line means the Brain is dead;
@@ -62,3 +65,6 @@
 };
 
 #action {------- BOT COMPLETE -----} {_sz_end} {1};
+#class {sz_end} {close};
+#NOP -- Hand the rest of the including bot file back to class bot;
+#class {bot} {open};
