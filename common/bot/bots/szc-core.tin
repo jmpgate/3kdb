@@ -191,6 +191,7 @@
     #var bot[walk] 0;
     #if {"$draw[status][active]" == "on"} {_caption_data_bot};
     #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
+    #if {"$szc_capdone" != "$bot[curVnum]"} {#var szc_capdone {}};
     #NOP -- Look at every mob in the room once on arrival, before any push or kill, bol 2 and up first and bol last. Not while a push is running.;
     #if {"$szc_looked" != "$bot[curVnum]" && "$szc_pm" == ""} {
         #var szc_looked {$bot[curVnum]};
@@ -200,7 +201,7 @@
 #class {bot} {close}
 
 #NOP -- A white capsule (bright, dimly glowing or plain) on the ground or on a mob we look at: kill in this room instead of pushing. The bot does not pause.;
-#NOP -- szc_capr holds the room, kill treats it like a ks marked room (not saved). A push already running is cancelled and the mob is killed.;
+#NOP -- szc_capr holds the room, kill treats it like a ks marked room (not saved). A push already running is cancelled and every mob in the room is queued to be killed.;
 #class {bot} {open}
 #action {%*white capsule%*} {
     #map get roomvnum szc_capr;
@@ -209,8 +210,12 @@
         #undelay {szc_push};
         .unpause;
         #var szc_fresh 1;
-        #send {kill $szc_pm};
         #var szc_pm {};
+    };
+    #NOP -- Queue every mob in the room once per room (the capsule text shows on several lines), the first goes now, the rest as each fight ends;
+    #if {"$szc_capdone" != "$szc_capr"} {
+        #var szc_capdone {$szc_capr};
+        _szc_killq;
     };
 } {3};
 #class {bot} {close}
