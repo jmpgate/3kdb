@@ -372,4 +372,14 @@
 };
 #event {VARIABLE UPDATE room} {#if {"%2" == "room[mobs]"} {#delay {cable_mw} {_cable_mobwatch} {0}}};
 
+#NOP -- Colossal Inductor: adapt body electric as soon as its room line shows, priority 1 so it runs before anything else.;
+#NOP -- This takes the -M-_ line from common/room.tin (one action per line), so the Inductor is not counted in room[mobs].;
+#NOP -- Skipped when adapt body is already electric.;
+#action {^-M-_A Colossal Inductor%*} {
+    #if {"$_adapt_body" != "electric"} {
+        #var _adapt_body electric;
+        adapt body electric
+    }
+} {1};
+
 #class {cable_react} {close}
