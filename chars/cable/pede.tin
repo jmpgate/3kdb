@@ -21,18 +21,18 @@
     #showme {<178>pede: running, $pede_gl steps to the first room and 146 through the pedes and back, ww armed in $pede_wait seconds<088>}
 };
 #alias {_pede_arm} {
-    #unaction {%*Centipede of %*arrives hunting%*};
-    #action {%*Centipede of %*arrives hunting%*} {_pede_fire} {1};
+    #unaction {%*entipede%*arrives hunting%*};
+    #action {%*entipede%*arrives hunting%*} {_pede_fire} {1};
     #var pede_last 0;
     #undelay {pede_off};
     #delay {pede_off} {_pede_off} {90};
     #showme {<178>pede: the walk is done, waiting for the pedes to arrive hunting<088>}
 };
-#NOP -- A volley is six ww, there are 12 pedes in all. Arrivals within 1.8 seconds of the last volley are the same round and are ignored, later ones fire again. The disarm timer restarts on every volley;
+#NOP -- A volley is six ww, there are 12 pedes in all. Arrivals within 2 seconds of the last volley are the same round and are ignored, later ones fire again. The disarm timer restarts on every volley;
 #alias {_pede_fire} {
     #format pede_now {%U};
     #math pede_gap {$pede_now - $pede_last};
-    #if {$pede_gap >= 1800000} {
+    #if {$pede_gap >= 2000000} {
         #var pede_last $pede_now;
         #showme {<178>pede: one arrived hunting, 6 ww<088>};
         ww;ww;ww;ww;ww;ww
@@ -41,7 +41,7 @@
     #delay {pede_off} {_pede_off} {30}
 };
 #alias {_pede_off} {
-    #unaction {%*Centipede of %*arrives hunting%*};
+    #unaction {%*entipede%*arrives hunting%*};
     #undelay {pede_off};
     #showme {<178>pede: disarmed<088>}
 };
