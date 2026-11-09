@@ -21,8 +21,8 @@
     #showme {<178>pede: running, $pede_gl steps to the first room and 146 through the pedes and back, ww armed in $pede_wait seconds<088>}
 };
 #alias {_pede_arm} {
-    #unaction {%*Primal Centipede%*arrives hunting%*};
-    #action {%*Primal Centipede%*arrives hunting%*} {_pede_fire} {1};
+    #unaction {%*Centipede of %*arrives hunting%*};
+    #action {%*Centipede of %*arrives hunting%*} {_pede_fire} {1};
     #var pede_last 0;
     #undelay {pede_off};
     #delay {pede_off} {_pede_off} {90};
@@ -41,7 +41,7 @@
     #delay {pede_off} {_pede_off} {30}
 };
 #alias {_pede_off} {
-    #unaction {%*Primal Centipede%*arrives hunting%*};
+    #unaction {%*Centipede of %*arrives hunting%*};
     #undelay {pede_off};
     #showme {<178>pede: disarmed<088>}
 };
