@@ -345,6 +345,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
         #showme {<179>go via house <129>on<088>};
     };
 };
+#NOP -- The game only allows home from a room the house has a portal to (the hubs above), so the house route is only used when standing in one.;
 #NOP -- The house costs two steps (home, then the portal). It is used only when walking is longer than cable_go_house_max steps.;
 #var cable_go_house_max 2;
 #alias {_cable_go} {
@@ -354,7 +355,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     _cable_house_links;
     #map get roomvnum cgh_here;
     #var cgh_use 0;
-    #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$cable_home_id" != "" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
+    #if {$cable_go_house == 1 && "$cable_house_hub[$cgh_target]" == "1" && "$cable_home_id" != "" && "$cable_house_hub[$cgh_here]" == "1" && $cgh_here != $cgh_target && ($cgh_here < 54604 || $cgh_here > 54700)} {
         #NOP -- Walking length to the target, 0 when there is no known path.;
         #path destroy;
         #map find {$cgh_target};
