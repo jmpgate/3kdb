@@ -195,6 +195,46 @@
     #variable {sectionz[%1]} {%2}
 }
 
+#NOP -- .portalSync <command>: run <command> (a go, a #map run, a +area) once the map pointer is in sync with the game.;
+#NOP -- The Abyss is not mapped (the abyss bot parks the pointer at the auction house), so inside it every route starts from the wrong room.;
+#NOP -- When the game shows an Abyss plane that has a portal exit, and the pointer is not on the Abyssmal Portal (5159), this sends portal, waits;
+#NOP -- until the Abyssmal Portal room line has moved the pointer to 5159 (the action under Transports), then runs <command> 2 s later (one command per round).;
+#NOP -- It retries portal once, and gives up with a message after 10 s. Anywhere else it just runs <command>, nothing is sent to the game.;
+#alias {.portalSync} {
+    #map get roomvnum portal_sync[vnum];
+    #NOP -- #regexp, not =~: the =~ operator never matched in a local tt++ 2.02.61 test;
+    #var portal_sync[ab] 0;
+    #regexp {$room[name]} {Plane of (The )?Abyss} {#regexp {$room[exits]} {portal} {#var portal_sync[ab] 1}};
+    #if {$portal_sync[ab] && $portal_sync[vnum] != 5159} {
+        #var portal_sync[cmd] {%0};
+        #var portal_sync[tries] 0;
+        #showme {<179>portal<088> you are in the Abyss, taking the portal first};
+        #send {portal};
+        #delay {portal_sync} {.portalSyncWait} {1}
+    } {
+        %0
+    }
+};
+
+#alias {.portalSyncWait} {
+    #map get roomvnum portal_sync[vnum];
+    #if {$portal_sync[vnum] == 5159} {
+        #delay {portal_sync} {$portal_sync[cmd]} {2}
+    } {
+        #math portal_sync[tries] {$portal_sync[tries] + 1};
+        #var portal_sync[ab] 0;
+        #regexp {$room[name]} {Plane of (The )?Abyss} {#regexp {$room[exits]} {portal} {#var portal_sync[ab] 1}};
+        #if {$portal_sync[tries] == 4 && $portal_sync[ab]} {
+            #send {portal}
+        };
+        #if {$portal_sync[tries] >= 10} {
+            #showme {<179>portal<088> no Abyssmal Portal arrival after 10 s, not running: $portal_sync[cmd]}
+        } {
+            #delay {portal_sync} {.portalSyncWait} {1}
+        }
+    }
+};
+
 /* Transports */
 #NOP Abyss
 #action {-R-_Abyssmal Portal (s,portal)} {#map goto 5159} {1};
@@ -716,6 +756,8 @@
 #action {You are corraled by the mass of people and carried out the doors.} {#map goto 1818} {2};
 
 #NOP Carnegie Hall;
+#NOP With a ticket in the inventory the enter exit of Seventh Avenue (2152) lands in Carnegie Hall 2.0, lobby 2254, not 2160. The map follows the first enter exit (2160), so correct the pointer when the game says so.;
+#action {^You flash your ticket at one of the ushers as you head into the hall.} {#map goto 2254} {2};
 #action {^The Usher says: Excuse me, may I see your ticket?$} {mapUndo} {2}:
 #action {^The movie usher asks for your movie ticket. When you fail to come up with} {mapUndo} {2};
 

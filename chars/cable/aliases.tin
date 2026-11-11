@@ -42,6 +42,8 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias .h2 {go home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;ww;n;n;n;ne;ww;ww;d};
 #alias .h3 {e;e;e;e;s;e;s;e;s;e;e;s;s;s;search;vortex};
 #alias .ud {.h2;.h3};
+#NOP -- .abyss: the .h2 route to Maze level 1 with one ww per blocker room, then the Maze down to the Abyssmal Portal 5159 (the start of the Abyss, the portal is not taken). One ww before each d in the blocker rooms 5017, 5072 and 5135. Flat run, no checks, no delays. The Maze part is the shortest path on 3k_shared.map from 4961 (64 steps).;
+#alias .abyss {go home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s;ww;d;d;d;ww;n;n;n;ne;ww;d;s;s;e;s;e;s;e;e;e;s;s;ww;d;n;e;e;s;e;e;s;e;s;e;s;w;s;s;e;ww;d;s;s;e;e;s;s;e;e;e;n;n;e;e;n;n;w;w;n;n;w;s;w;s;ww;d;e;s;e;s;w;s;s;w;w;s;w;n};
 #NOP -- .viz: one flat run, no waits. go crystal_shard1 (12427, yellow vizier), then the walks 12427 to 12369 (red), to 12354 (blue), to 12378 (green) and to 12133 (the yellow runes room), then d into the rune room 12138. The runelook trigger in flames.tin looks at the runes by itself when the room shows them. All walking replayed on the map. The vizier mobs arrive hunting, so there is no kill step.;
 #alias .viz {go crystal_shard1;se;ne;nw;nw;sw;sw;se;se;se;se;se;se;se;se;ne;se;se;sw;sw;nw;ne;sw;se;ne;ne;nw;nw;sw;sw;sw;sw;sw;sw;sw;sw;se;sw;sw;nw;nw;ne;se;nw;sw;se;se;ne;ne;nw;nw;nw;nw;nw;nw;nw;nw;sw;nw;nw;ne;ne;se;sw;ne;nw;sw;sw;se;se;ne;se;se;se;ne;ne;ne;ne;d};
 #NOP -- Short hidden names for the crystal quest speedruns. They are plain aliases around go, so they do not show up in the speedruns list.;
@@ -348,7 +350,9 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #NOP -- The game only allows home from a room the house has a portal to (the hubs above), so the house route is only used when standing in one.;
 #NOP -- The house costs two steps (home, then the portal). It is used only when walking is longer than cable_go_house_max steps.;
 #var cable_go_house_max 2;
-#alias {_cable_go} {
+#NOP -- go waits in .portalSync (modules/map/maphelper.tin) when you are in an Abyss portal room, then runs _cable_go_run.;
+#alias {_cable_go} {.portalSync _cable_go_run %1};
+#alias {_cable_go_run} {
     #local cgh_target {%1};
     _cable_zod_weights;
     #if {"$map_fixes_loaded" == "1"} {_map_fixes_check} {hmfollow};

@@ -42,9 +42,13 @@
         #case {"cf2"} {.cf2};
         #case {"cf3"} {.cf3};
         #case {"cf4"} {.cf4};
+        #case {"ud"} {_cable_ud_walk};
         #default {_cable_go_name %0}
     }
 };
+
+#NOP -- go ud: the map route to the Stone Shed uses diagonal forest links that the game does not have, so it is the walked route that .abyss uses. From a hub room, home then fantasy then efor to the East Forest portal 4297, then e, 8 s, w, 4 s, sw, sw, s into the Stone Shed 4853. Flat run, no checks.;
+#alias {_cable_ud_walk} {go home;fantasy;efor;e;#8 s;w;#4 s;sw;sw;s};
 
 #NOP -- .sN walks to shop N, sN. walks back out.;
 
