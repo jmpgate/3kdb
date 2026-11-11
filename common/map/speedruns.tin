@@ -294,7 +294,8 @@
 .add_speedrun {crystal_flame3} {misc} {12295} {Ant Hole: Flame};
 .add_speedrun {crystal_flame4} {misc} {12268} {Ant Hole: Flame};
 .add_speedrun {pedes} {area} {13208} {Centipedes: Threads};
-.add_speedrun {big_pedes} {area} {13276} {Centipedes: BigPedes Entrance};
+.add_speedrun {big_pedes} {area} {13634} {Centipedes: BigPedes Entrance (hydronius)};
+.add_speedrun {bigpede} {area} {13634} {Centipedes: BigPedes Entrance (hydronius)};
 .add_speedrun {pedes_lightning} {mob} {13331} {Centipedes: Vestral (Lightning)};
 .add_speedrun {pedes_radiance} {mob} {13241} {Centipedes: Solaris (Radiance)};
 .add_speedrun {pedes_time} {mob} {13221} {Centipedes: Tempus (Time)};

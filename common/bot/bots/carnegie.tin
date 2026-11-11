@@ -15,7 +15,7 @@
 
 #list botmobs add {{{long} {A New Yorker \(waiting in line\)} {target} {human}}};
 #list botmobs add {{{long} {An Usher} {target} {human}}};
-#list botmobs add {{{long} {A Large Usher} {target} {human}}};
+#NOP -- A Large Usher is not a target in this no celebs bot, the carnegie-celeb bot still fights it;
 #list botmobs add {{{long} {A bodyguard \(ex-mafia\)} {target} {human}}};
 #list botmobs add {{{long} {A Lady \(waiting to use the toilet\)} {target} {human}}};
 #list botmobs add {{{long} {A polite audience member} {target} {human}}};

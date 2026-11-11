@@ -16,17 +16,18 @@
     #path get length pede_gl;
     s;s;s;s;s;n;sw;w;nw;nw;nw;sw;w;n;s;e;ne;se;se;se;e;ne;n;n;ne;e;e;sw;sw;n;s;ne;ne;w;w;sw;n;n;n;n;sw;w;w;ne;ne;s;n;sw;sw;e;e;ne;n;n;n;ne;sw;s;ne;e;se;se;se;s;n;nw;nw;nw;w;sw;s;s;s;s;w;w;se;s;s;nw;nw;e;w;se;se;n;n;nw;w;w;w;sw;s;n;ne;e;nw;n;ne;ne;ne;e;w;sw;sw;sw;s;se;e;e;e;e;e;e;e;e;e;w;se;s;sw;sw;sw;w;e;ne;ne;ne;n;nw;w;w;nw;n;n;se;se;w;e;nw;nw;s;s;se;w;w;
     #math pede_wait {($pede_gl + 146) * $pede_step + 3};
-    #undelay {pede_arm};
-    #delay {pede_arm} {_pede_arm} {$pede_wait};
-    #showme {<178>pede: running, $pede_gl steps to the first room and 146 through the pedes and back, ww armed in $pede_wait seconds<088>}
+    #NOP -- armed from the start: any mob that arrives hunting during the walk gets a 6 ww burst that round, no name match;
+    _pede_arm;
+    #undelay {pede_off};
+    #math pede_offt {$pede_wait + 90};
+    #delay {pede_off} {_pede_off} {$pede_offt};
+    #showme {<178>pede: running, $pede_gl steps to the first room and 146 through the pedes and back, ww armed now for anything arriving hunting, off in $pede_offt seconds<088>}
 };
 #alias {_pede_arm} {
-    #unaction {%*entipede%*arrives hunting%*};
-    #action {%*entipede%*arrives hunting%*} {_pede_fire} {1};
+    #unaction {%*arrives hunting %*};
+    #action {%*arrives hunting %*} {_pede_fire} {1};
     #var pede_last 0;
-    #undelay {pede_off};
-    #delay {pede_off} {_pede_off} {90};
-    #showme {<178>pede: the walk is done, waiting for the pedes to arrive hunting<088>}
+    #showme {<178>pede: armed, 6 ww for anything that arrives hunting<088>}
 };
 #NOP -- A volley is six ww, there are 12 pedes in all. Arrivals within 2 seconds of the last volley are the same round and are ignored, later ones fire again. The disarm timer restarts on every volley;
 #alias {_pede_fire} {
@@ -41,7 +42,7 @@
     #delay {pede_off} {_pede_off} {30}
 };
 #alias {_pede_off} {
-    #unaction {%*entipede%*arrives hunting%*};
+    #unaction {%*arrives hunting %*};
     #undelay {pede_off};
     #showme {<178>pede: disarmed<088>}
 };
