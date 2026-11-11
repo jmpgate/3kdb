@@ -1,0 +1,1627 @@
+#NOP ======================================================================;
+#NOP -- Abyss level sweeper (chars/cable/abyss_sweep.tin, read from chars/cable/config.tin).;
+#NOP -- The bot is common/bot/bots/abyss-sweep.tin (+abyss-sweep). Its .botStep hands every step to;
+#NOP -- _abyss_sw_step and its .botStopWalking calls _abyss_sw_arrive on every room arrival, so the;
+#NOP -- normal bot engine still fights whatever is in the room before the next step.;
+#NOP --;
+#NOP -- Every Abyss level is a grid of rooms with only n s e w exits, u and d only in the center room.;
+#NOP -- Positions are tracked from the moves sent (one room line per move). Per level:;
+#NOP --   probe:  west while there is a w exit, north while there is an n exit, until a room has neither (the NW corner).;
+#NOP --   sweep:  snake from the corner, east to the wall, south, west to the wall, south ... every room once.;
+#NOP --           A missing exit inside the grid falls back to the nearest room not swept yet (shortest known path).;
+#NOP --   return: shortest known path to the room with the d exit, compare with the learn file, then d.;
+#NOP --   known:  a level seen with the same layout abyss_sw_need more times runs the stored path (center, corner,;
+#NOP --           snake, center) with no probe. Any room whose exits differ, or a blocked step, marks it changed;
+#NOP --           and probes from where you stand. A fire kick or legs run away only probes again (layout not proven different).;
+#NOP --;
+#NOP -- Learn file: chars/cable/private/abyss_levels.tin (gitignored), #class write output (plain #VARIABLE lines) read back with #read.;
+#NOP --   abyss_lv[<level>] = w h cx cy (center, 0 based from the NW corner) sig rooms seen confirmed status first last path.;
+#NOP --   sig = one hex digit per room (n 1, e 2, s 4, w 8), rows top to bottom joined with a slash, a dot for an unseen cell.;
+#NOP --   status new (first visit), match (same as stored), changed (differed, confirmed reset to 0).;
+#NOP --;
+#NOP -- Run history: chars/cable/private/abyss_runs.tin (gitignored). Every sweep is a run, id <date>.<number>, the newest;
+#NOP --   abyss_runs_max (20) kept. Per level only the map: w h cx cy sig rooms path, how it was swept and the confirm count.;
+#NOP --   One #VARIABLE abyss_r<number> per run in the file (a tt++ command must stay under 50000 bytes), abyss_runs in memory.;
+#NOP --   Both files are written after every level (write to .tmp, then mv, the old file kept as .bak) and never with an empty table.;
+#NOP --;
+#NOP -- Sizes are not preset anywhere: each level is measured by the probe (west to the wall, north to the wall) and the sweep.;
+#NOP -- The center is the room with u or d. A center without d is the last level: learned, then the sweep ends there.;
+#NOP --;
+#NOP -- Commands: abyssmap [n] (level cap, default 10, saved), abyssmapstop, abyssmapstat, abyssmapcheck (dry, client side only),;
+#NOP --   abyssconfirm [n] (matching visits needed, default 2), abyssforget [level]. Start with +abyss-sweep or -abyss-sweep.;
+#NOP --   abyssruns (list the stored runs), abyssruns max <n> (how many runs to keep),;
+#NOP --   abyssdiff [level|all] [runA] [runB] (layout differences, default all levels of the last run against the one before).;
+#NOP --;
+#NOP -- Mobs: the bot engine fights them (aggressive ones are not sent kill, they fight you). A move a mob stops;
+#NOP --   (The creature prevents you from proceeding) is dropped from the queue and not counted as a wall or a failed d.;
+#NOP --   The kill restarts the bot with .. which glances only when no move is in flight, so a glance is never taken for a move.;
+#NOP --;
+#NOP -- Not verified in the live game: arrival in the center after d, the exit list in the room line, the wall text,;
+#NOP -- the fire kick and legs run away lines and where they leave you. Built from common/bot/bots/abyss.tin and old cable logs.;
+#NOP ======================================================================;
+
+#class {abyss_sw} {kill};
+#class {abyss_sw} {open};
+
+#var abyss_sw_loaded 1;
+#var abyss_sw_file {chars/cable/private/abyss_levels.tin};
+#var abyss_sw_rfile {chars/cable/private/abyss_runs.tin};
+#var abyss_sw_pfile {chars/cable/private/abyss_pos.tin};
+
+#NOP -- Direction tables, frame origin and the hex digits used in the signature;
+#var abyss_sw_dx {{n}{0}{e}{1}{s}{0}{w}{-1}};
+#var abyss_sw_dy {{n}{-1}{e}{0}{s}{1}{w}{0}};
+#var abyss_sw_bit {{n}{1}{e}{2}{s}{4}{w}{8}};
+#var abyss_sw_word {{north}{n}{south}{s}{east}{e}{west}{w}{up}{u}{down}{d}};
+#var abyss_sw_o 500;
+#list abyss_sw_hex create {0;1;2;3;4;5;6;7;8;9;a;b;c;d;e;f};
+#var abyss_sw_hexv {{0}{0}{1}{1}{2}{2}{3}{3}{4}{4}{5}{5}{6}{6}{7}{7}{8}{8}{9}{9}{a}{10}{b}{11}{c}{12}{d}{13}{e}{14}{f}{15}};
+
+#alias {_abyss_sw_say} {#showme {<139>ABYSS-SWEEP<088> %1}};
+#alias {_abyss_sw_loud} {
+    #showme {<119>ABYSS-SWEEP ==================================================<088>};
+    #showme {<119>ABYSS-SWEEP %1<088>};
+    #showme {<119>ABYSS-SWEEP ==================================================<088>};
+};
+
+#NOP -- Learn file: abyss_lv and abyss_sw_need in class abyss_sw_data, written with #class write (synchronous).;
+#NOP -- The save copies both into a fresh class each time, so the file never depends on where a variable was created.;
+#NOP -- File check for a load: %1 file, %2 the #VARIABLE name it must hold. abyss_sw_fst = none (no file or empty), ok, or bad.;
+#NOP -- A bad file (text but not the variable, e.g. cut short by a crash) is copied aside as <file>.bad-<date> before anything can overwrite it.;
+#alias {_abyss_sw_fcheck} {
+    #var abyss_sw_fst none;
+    #script {abyss_sw_ex} {mkdir -p chars/cable/private; if test -s %1; then grep -c -e '^#VARIABLE {%2}' -e '^#VARIABLE {%3}' %1; else echo none; fi};
+    #if {"$abyss_sw_ex[1]" != "none"} {
+        #if {"$abyss_sw_ex[1]" == "0" || "$abyss_sw_ex[1]" == ""} {
+            #format abyss_sw_bd {%t} {%Y%m%d-%H%M%S};
+            #script {abyss_sw_sh} {cp -p %1 %1.bad-$abyss_sw_bd};
+            #var abyss_sw_fst bad;
+            _abyss_sw_loud {%1 is not readable, copied aside as %1.bad-$abyss_sw_bd, starting from an empty table};
+        } {
+            #var abyss_sw_fst ok;
+        };
+    };
+};
+
+#NOP -- Atomic write of class %1 to file %2: write %2.tmp, keep the old file as %2.bak, then mv. A failed write leaves the old file.;
+#alias {_abyss_sw_wclass} {
+    #class {%1} {write} {%2.tmp};
+    #script {abyss_sw_sh} {if test -s %2.tmp; then if test -s %2; then cp -p %2 %2.bak; fi; mv -f %2.tmp %2; echo ok; else echo fail; fi};
+    #if {"$abyss_sw_sh[1]" != "ok"} {_abyss_sw_loud {could not write %2, the old file is kept}};
+};
+
+#NOP -- The level file holds one #VARIABLE abyss_lf_<level> per level (a tt++ command must stay under 50000 bytes, one table for;
+#NOP -- 32 levels up to 23x23 was already 30 KB), abyss_lf_ids and abyss_lf_need. A file in the old format (one abyss_lv) is read too.;
+#NOP -- In memory abyss_lv and abyss_sw_need are outside any class, the data class exists only while reading or writing.;
+#alias {_abyss_sw_load} {
+    #class {abyss_sw_data} {kill};
+    #unvar abyss_lv;
+    #unvar abyss_sw_need;
+    #var abyss_sw_tmp {};
+    #var abyss_sw_tmpn 2;
+    _abyss_sw_fcheck {$abyss_sw_file} {abyss_lv} {abyss_lf_ids};
+    #if {"$abyss_sw_fst" == "ok"} {
+        #read $abyss_sw_file;
+        #if {&{abyss_lf_ids}} {
+            #foreach {$abyss_lf_ids} {abyss_sw_i} {#if {&{abyss_lf_$abyss_sw_i}} {#list {abyss_sw_tmp[$abyss_sw_i]} {copy} {abyss_lf_$abyss_sw_i}}};
+        } {
+            #if {&{abyss_lv}} {#list {abyss_sw_tmp} {copy} {abyss_lv}};
+        };
+        #if {&{abyss_lf_need}} {#var abyss_sw_tmpn $abyss_lf_need} {#if {&{abyss_sw_need}} {#var abyss_sw_tmpn $abyss_sw_need}};
+    };
+    #class {abyss_sw_data} {kill};
+    #unvar abyss_lv;
+    #unvar abyss_sw_need;
+    #var abyss_lv {};
+    #list {abyss_lv} {copy} {abyss_sw_tmp};
+    #var abyss_sw_need $abyss_sw_tmpn;
+    #unvar abyss_sw_tmp;
+    _abyss_sw_runload;
+};
+
+#NOP -- Never writes an empty level table (a failed read or a reload must not wipe the file), abyssforget all sets abyss_sw_allowempty.;
+#alias {_abyss_sw_save} {
+    #if {&abyss_lv[] == 0 && "$abyss_sw_allowempty" != "1"} {
+        _abyss_sw_say {not saving an empty level table over $abyss_sw_file};
+    } {
+        #var abyss_sw_allowempty 0;
+        #var abyss_sw_ids {};
+        #foreach {*abyss_lv[]} {abyss_sw_i} {#if {"$abyss_sw_ids" == ""} {#var abyss_sw_ids {$abyss_sw_i}} {#cat abyss_sw_ids {;$abyss_sw_i}}};
+        #var abyss_sw_i 0;
+        #class {abyss_sw_data} {kill};
+        #class {abyss_sw_data} {open};
+        #var abyss_lf_need $abyss_sw_need;
+        #var abyss_lf_ids {$abyss_sw_ids};
+        #foreach {$abyss_sw_ids} {abyss_sw_i} {#list {abyss_lf_$abyss_sw_i} {copy} {abyss_lv[$abyss_sw_i]}};
+        #class {abyss_sw_data} {close};
+        _abyss_sw_wclass {abyss_sw_data} {$abyss_sw_file};
+        #class {abyss_sw_data} {kill};
+    };
+};
+
+#NOP -- Run history file: class abyss_sw_rdata exists only while reading or writing. In memory: abyss_runs, the newest abyss_runs_max runs;
+#NOP -- keyed by run number, abyss_runs_seq the last number given, abyss_runs_max, abyss_sw_cap the level cap, saved here too.;
+#alias {_abyss_sw_runload} {
+    #class {abyss_sw_rdata} {kill};
+    _abyss_sw_fcheck {$abyss_sw_rfile} {abyss_rf_seq};
+    #if {"$abyss_sw_fst" == "ok"} {
+        #read $abyss_sw_rfile;
+        #var abyss_runs {};
+        #if {&{abyss_rf_seq}} {#var abyss_runs_seq $abyss_rf_seq};
+        #if {&{abyss_rf_max}} {#var abyss_runs_max $abyss_rf_max};
+        #if {&{abyss_rf_cap}} {#var abyss_sw_cap $abyss_rf_cap};
+        #if {&{abyss_rf_ids}} {
+            #foreach {$abyss_rf_ids} {abyss_sw_i} {
+                #if {&{abyss_r$abyss_sw_i}} {
+                    #list {abyss_runs[$abyss_sw_i]} {copy} {abyss_r$abyss_sw_i};
+                    #if {&{abyss_rf_lv$abyss_sw_i}} {
+                        #var abyss_runs[$abyss_sw_i][lv] {};
+                        #foreach {${abyss_rf_lv$abyss_sw_i}} {abyss_sw_l} {#list {abyss_runs[$abyss_sw_i][lv][$abyss_sw_l]} {copy} {abyss_r${abyss_sw_i}L$abyss_sw_l}};
+                    };
+                };
+            };
+        };
+        #class {abyss_sw_rdata} {kill};
+    };
+    #if {!&{abyss_runs}} {#var abyss_runs {}};
+    #if {!&{abyss_runs_seq}} {#var abyss_runs_seq 0};
+    #if {!&{abyss_runs_max}} {#var abyss_runs_max 20};
+    _abyss_sw_posload;
+};
+
+#NOP -- Stairs and position file (small, written often): abyss_stairs and abyss_pos in class abyss_sw_pdata.;
+#alias {_abyss_sw_posload} {
+    #class {abyss_sw_pdata} {kill};
+    _abyss_sw_fcheck {$abyss_sw_pfile} {abyss_pf_stairs};
+    #if {"$abyss_sw_fst" == "ok"} {
+        #read $abyss_sw_pfile;
+        #if {&{abyss_pf_stairs}} {#var abyss_stairs {};#list {abyss_stairs} {copy} {abyss_pf_stairs}};
+        #if {&{abyss_pf_pos}} {#var abyss_pos {};#list {abyss_pos} {copy} {abyss_pf_pos}};
+        #if {&{abyss_pf_resume}} {#var abyss_resume {};#list {abyss_resume} {copy} {abyss_pf_resume}};
+        #class {abyss_sw_pdata} {kill};
+    };
+    #if {!&{abyss_stairs}} {#var abyss_stairs {}};
+    #if {!&{abyss_pos}} {#var abyss_pos {}};
+    #if {!&{abyss_resume}} {#var abyss_resume {}};
+};
+
+#alias {_abyss_sw_possave} {
+    #if {&abyss_stairs[] == 0 && &abyss_pos[] == 0} {
+        #NOP -- nothing to write yet;
+    } {
+        #class {abyss_sw_pdata} {kill};
+        #class {abyss_sw_pdata} {open};
+        #list {abyss_pf_stairs} {copy} {abyss_stairs};
+        #list {abyss_pf_pos} {copy} {abyss_pos};
+        #if {&{abyss_resume}} {#list {abyss_pf_resume} {copy} {abyss_resume}};
+        #class {abyss_sw_pdata} {close};
+        _abyss_sw_wclass {abyss_sw_pdata} {$abyss_sw_pfile};
+        #class {abyss_sw_pdata} {kill};
+    };
+};
+
+#NOP -- Write the run history, stairs and position. One #VARIABLE per run keeps every command in the file small.;
+#alias {_abyss_sw_runsave} {
+    #if {&abyss_runs[] == 0 && "$abyss_sw_allowempty" != "1"} {
+        #NOP -- nothing to write yet;
+    } {
+        #var abyss_sw_ids {};
+        #foreach {*abyss_runs[]} {abyss_sw_i} {#if {"$abyss_sw_ids" == ""} {#var abyss_sw_ids {$abyss_sw_i}} {#cat abyss_sw_ids {;$abyss_sw_i}}};
+        #var abyss_sw_i 0;
+        #var abyss_sw_l 0;
+        #var abyss_sw_ls {};
+        #class {abyss_sw_rdata} {kill};
+        #class {abyss_sw_rdata} {open};
+        #var abyss_rf_seq $abyss_runs_seq;
+        #var abyss_rf_max $abyss_runs_max;
+        #var abyss_rf_cap $abyss_sw_cap;
+        #var abyss_rf_ids {$abyss_sw_ids};
+        #foreach {$abyss_sw_ids} {abyss_sw_i} {
+            #list {abyss_r$abyss_sw_i} {copy} {abyss_runs[$abyss_sw_i]};
+            #unvar {abyss_r${abyss_sw_i}[lv]};
+            #var abyss_sw_ls {};
+            #foreach {*abyss_runs[$abyss_sw_i][lv][]} {abyss_sw_l} {
+                #list {abyss_r${abyss_sw_i}L$abyss_sw_l} {copy} {abyss_runs[$abyss_sw_i][lv][$abyss_sw_l]};
+                #if {"$abyss_sw_ls" == ""} {#var abyss_sw_ls {$abyss_sw_l}} {#cat abyss_sw_ls {;$abyss_sw_l}};
+            };
+            #var {abyss_rf_lv$abyss_sw_i} {$abyss_sw_ls};
+        };
+        #class {abyss_sw_rdata} {close};
+        _abyss_sw_wclass {abyss_sw_rdata} {$abyss_sw_rfile};
+        #class {abyss_sw_rdata} {kill};
+    };
+};
+
+#NOP -- Parse the current room into abyss_sw_r: lv (0 when not an Abyss plane), ex, mask (n e s w bits), d, u, name.;
+#NOP -- The room short line (room_short, set with the prompt that runs the bot) is the truth, MIP room[name] and room[exits] the fallback.;
+#alias {_abyss_sw_parse} {
+    #var abyss_sw_r {{lv}{0}{ex}{}{mask}{0}{d}{0}{u}{0}{name}{}};
+    #var abyss_sw_nm {};
+    #if {&{room_short}} {#var abyss_sw_nm {$room_short}};
+    #replace abyss_sw_nm {-R-_} {};
+    #if {"$abyss_sw_nm" == "" && &{room[name]}} {#var abyss_sw_nm {$room[name]}};
+    #var abyss_sw_r[name] {$abyss_sw_nm};
+    #regexp {$abyss_sw_nm} {{The ([0-9]+)[a-z][a-z] Plane of (The )?Abyss}} {#var abyss_sw_r[lv] &2};
+    #regexp {$abyss_sw_nm} {{\(([a-z, ]+)\)\s*$}} {#var abyss_sw_r[ex] {&2}};
+    #if {"$abyss_sw_r[ex]" == "" && &{room[exits]}} {
+        #var abyss_sw_r[ex] {$room[exits]};
+        #replace abyss_sw_r[ex] {~} {,};
+    };
+    #var abyss_sw_t {$abyss_sw_r[ex]};
+    #replace abyss_sw_t {,} {;};
+    #replace abyss_sw_t { } {};
+    #foreach {$abyss_sw_t} {abyss_sw_e} {
+        #if {&{abyss_sw_bit[$abyss_sw_e]}} {#math abyss_sw_r[mask] {$abyss_sw_r[mask] | $abyss_sw_bit[$abyss_sw_e]}};
+        #if {"$abyss_sw_e" == "d"} {#var abyss_sw_r[d] 1};
+        #if {"$abyss_sw_e" == "u"} {#var abyss_sw_r[u] 1};
+    };
+};
+
+#NOP -- Shortest path on the known grid (directed, exits as last seen). %1 f = nearest room not swept yet, k = the room %3.;
+#NOP -- %2 start key (empty = current room). Result in abyss_sw_bres (moves joined with semicolons, empty when none).;
+#NOP -- Performance (2026-11-11): one search on a 23x23 grid cost about 30 ms locally (far more on the instance) and the sweep ran one per step;
+#NOP -- in the cleanup and return phases. Now: the parent table holds one direction per room (the path is built once at the end, before every;
+#NOP -- room held its whole path string), the queue holds x and y (no regexp per room), the four directions are written out, and the goal is;
+#NOP -- checked when a room is queued. Same search order as before, so the same path: the first room queued that meets the goal is the first;
+#NOP -- one taken off the queue. _abyss_sw_cpath below reuses the rest of a path on the next steps instead of searching again.;
+#alias {_abyss_sw_bfs} {
+    #var abyss_sw_bres {};
+    #var abyss_sw_bgoal {%1};
+    #var abyss_sw_bfrom {%2};
+    #var abyss_sw_bto {%3};
+    #if {"$abyss_sw_bfrom" == ""} {#var abyss_sw_bfrom {$abyss_sw[x]_$abyss_sw[y]}};
+    #var abyss_sw_bp {};
+    #var abyss_sw_bp[$abyss_sw_bfrom] {-};
+    #var abyss_sw_bx 0;
+    #var abyss_sw_by 0;
+    #regexp {$abyss_sw_bfrom} {^%d_%d$} {#var abyss_sw_bx &1;#var abyss_sw_by &2};
+    #list abyss_sw_bqx create {$abyss_sw_bx};
+    #list abyss_sw_bqy create {$abyss_sw_by};
+    #var abyss_sw_bi 1;
+    #var abyss_sw_bn 1;
+    #var abyss_sw_bdone 0;
+    #var abyss_sw_bend {};
+    #if {"$abyss_sw_bgoal" == "f"} {#var abyss_sw_bf 1} {#var abyss_sw_bf 0};
+    #while {$abyss_sw_bi <= $abyss_sw_bn && !$abyss_sw_bdone} {
+        #var abyss_sw_bx $abyss_sw_bqx[$abyss_sw_bi];
+        #var abyss_sw_by $abyss_sw_bqy[$abyss_sw_bi];
+        #math abyss_sw_bi {$abyss_sw_bi + 1};
+        #var abyss_sw_bm {$abyss_sw_g[${abyss_sw_bx}_$abyss_sw_by]};
+        #if {"$abyss_sw_bm" != ""} {
+            #if {($abyss_sw_bm & 1) > 0} {
+                #math abyss_sw_ny {$abyss_sw_by - 1};
+                #var abyss_sw_nk {${abyss_sw_bx}_$abyss_sw_ny};
+                #if {!&{abyss_sw_bp[$abyss_sw_nk]}} {
+                    #var abyss_sw_bp[$abyss_sw_nk] n;
+                    #list abyss_sw_bqx add {$abyss_sw_bx};
+                    #list abyss_sw_bqy add {$abyss_sw_ny};
+                    #math abyss_sw_bn {$abyss_sw_bn + 1};
+                    #if {$abyss_sw_bf} {#if {!&{abyss_sw_sw[$abyss_sw_nk]}} {#var abyss_sw_bdone 1}} {#if {"$abyss_sw_nk" == "$abyss_sw_bto"} {#var abyss_sw_bdone 1}};
+                    #if {$abyss_sw_bdone} {#var abyss_sw_bend {$abyss_sw_nk}};
+                };
+            };
+            #if {!$abyss_sw_bdone && ($abyss_sw_bm & 2) > 0} {
+                #math abyss_sw_nx {$abyss_sw_bx + 1};
+                #var abyss_sw_nk {${abyss_sw_nx}_$abyss_sw_by};
+                #if {!&{abyss_sw_bp[$abyss_sw_nk]}} {
+                    #var abyss_sw_bp[$abyss_sw_nk] e;
+                    #list abyss_sw_bqx add {$abyss_sw_nx};
+                    #list abyss_sw_bqy add {$abyss_sw_by};
+                    #math abyss_sw_bn {$abyss_sw_bn + 1};
+                    #if {$abyss_sw_bf} {#if {!&{abyss_sw_sw[$abyss_sw_nk]}} {#var abyss_sw_bdone 1}} {#if {"$abyss_sw_nk" == "$abyss_sw_bto"} {#var abyss_sw_bdone 1}};
+                    #if {$abyss_sw_bdone} {#var abyss_sw_bend {$abyss_sw_nk}};
+                };
+            };
+            #if {!$abyss_sw_bdone && ($abyss_sw_bm & 4) > 0} {
+                #math abyss_sw_ny {$abyss_sw_by + 1};
+                #var abyss_sw_nk {${abyss_sw_bx}_$abyss_sw_ny};
+                #if {!&{abyss_sw_bp[$abyss_sw_nk]}} {
+                    #var abyss_sw_bp[$abyss_sw_nk] s;
+                    #list abyss_sw_bqx add {$abyss_sw_bx};
+                    #list abyss_sw_bqy add {$abyss_sw_ny};
+                    #math abyss_sw_bn {$abyss_sw_bn + 1};
+                    #if {$abyss_sw_bf} {#if {!&{abyss_sw_sw[$abyss_sw_nk]}} {#var abyss_sw_bdone 1}} {#if {"$abyss_sw_nk" == "$abyss_sw_bto"} {#var abyss_sw_bdone 1}};
+                    #if {$abyss_sw_bdone} {#var abyss_sw_bend {$abyss_sw_nk}};
+                };
+            };
+            #if {!$abyss_sw_bdone && ($abyss_sw_bm & 8) > 0} {
+                #math abyss_sw_nx {$abyss_sw_bx - 1};
+                #var abyss_sw_nk {${abyss_sw_nx}_$abyss_sw_by};
+                #if {!&{abyss_sw_bp[$abyss_sw_nk]}} {
+                    #var abyss_sw_bp[$abyss_sw_nk] w;
+                    #list abyss_sw_bqx add {$abyss_sw_nx};
+                    #list abyss_sw_bqy add {$abyss_sw_by};
+                    #math abyss_sw_bn {$abyss_sw_bn + 1};
+                    #if {$abyss_sw_bf} {#if {!&{abyss_sw_sw[$abyss_sw_nk]}} {#var abyss_sw_bdone 1}} {#if {"$abyss_sw_nk" == "$abyss_sw_bto"} {#var abyss_sw_bdone 1}};
+                    #if {$abyss_sw_bdone} {#var abyss_sw_bend {$abyss_sw_nk}};
+                };
+            };
+        };
+    };
+    #NOP -- walk the parent directions back from the goal to the start (the guard only stops a broken table);
+    #if {$abyss_sw_bdone} {
+        #regexp {$abyss_sw_bend} {^%d_%d$} {#var abyss_sw_bx &1;#var abyss_sw_by &2};
+        #var abyss_sw_bd {$abyss_sw_bp[$abyss_sw_bend]};
+        #var abyss_sw_bguard 0;
+        #while {"$abyss_sw_bd" != "-" && "$abyss_sw_bd" != "" && $abyss_sw_bguard < 2000} {
+            #math abyss_sw_bguard {$abyss_sw_bguard + 1};
+            #if {"$abyss_sw_bres" == ""} {#var abyss_sw_bres {$abyss_sw_bd}} {#var abyss_sw_bres {$abyss_sw_bd;$abyss_sw_bres}};
+            #math abyss_sw_bx {$abyss_sw_bx - $abyss_sw_dx[$abyss_sw_bd]};
+            #math abyss_sw_by {$abyss_sw_by - $abyss_sw_dy[$abyss_sw_bd]};
+            #var abyss_sw_bd {$abyss_sw_bp[${abyss_sw_bx}_$abyss_sw_by]};
+        };
+    };
+};
+
+#NOP -- Shortest path from the current room for the sweep (%1 f) and the return (%1 k, %2 the center), result in abyss_sw_bres like _abyss_sw_bfs.;
+#NOP -- The rest of the path after its first move is kept for the room that move leads to (abyss_sw_bck) with abyss_sw_gen, which counts up on;
+#NOP -- every change of the known grid or the swept rooms. It is used only in that room, for the same goal, with nothing changed. A new search would;
+#NOP -- give the same rest there: the search takes the first shortest path in n e s w order, the rest of that path is the first one from the next;
+#NOP -- room too, and every room on the way is swept already. So the moves are the same as with a search on every step.;
+#alias {_abyss_sw_cpath} {
+    #var abyss_sw_bnow {$abyss_sw[x]_$abyss_sw[y]};
+    #if {"$abyss_sw_bck" == "$abyss_sw_bnow" && "$abyss_sw_bcg" == "$abyss_sw_gen" && "$abyss_sw_bct" == "%1 %2" && "$abyss_sw_bcs" != ""} {
+        #var abyss_sw_bres {$abyss_sw_bcs};
+    } {
+        _abyss_sw_bfs %1 {} {%2};
+    };
+    #var abyss_sw_bck {};
+    #var abyss_sw_bcs {};
+    #regexp {$abyss_sw_bres} {^{[nesw]};{.+}$} {
+        #var abyss_sw_bcs {&2};
+        #math abyss_sw_bx {$abyss_sw[x] + $abyss_sw_dx[&1]};
+        #math abyss_sw_by {$abyss_sw[y] + $abyss_sw_dy[&1]};
+        #var abyss_sw_bck {${abyss_sw_bx}_$abyss_sw_by};
+        #var abyss_sw_bcg $abyss_sw_gen;
+        #var abyss_sw_bct {%1 %2};
+    };
+};
+
+#NOP -- The known grid or the swept rooms changed: a kept path is not used again;
+#alias {_abyss_sw_gchg} {#math abyss_sw_gen {$abyss_sw_gen + 1}};
+
+#NOP -- Send one move. The room line that comes back moves the tracked position (_abyss_sw_arrive).;
+#alias {_abyss_sw_go} {
+    #if {"%1" != ""} {
+        #list abyss_sw_pq add {%1};
+        #var bot[walk] 1;
+        #var bot_first_in_room_check 1;
+        #math abyss_sw[nmoves] {$abyss_sw[nmoves] + 1};
+        #delay {abyss_sw_mv} {_abyss_sw_noroom} {8};
+        %1;
+    };
+};
+
+#alias {_abyss_sw_noroom} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #math abyss_sw[fails] {$abyss_sw[fails] + 1};
+        #list abyss_sw_pq clear;
+        #if {$abyss_sw[fails] >= 3} {
+            _abyss_sw_end {no room seen 8 s after a move, 3 times in a row};
+        } {
+            _abyss_sw_say {no room 8 s after a move, position unknown};
+            #var abyss_sw[lost] {no room after a move};
+            #var bot[walk] 0;
+            glance;
+        };
+    };
+};
+
+#NOP -- Fresh coordinates from the current room (probe again from here). Keeps the level.;
+#alias {_abyss_sw_reframe} {
+    #var abyss_sw_g {};
+    #var abyss_sw_ref {};
+    #var abyss_sw_sw {};
+    #var abyss_sw_k {};
+    #list abyss_sw_kp clear;
+    #var abyss_sw[x] $abyss_sw_o;
+    #var abyss_sw[y] $abyss_sw_o;
+    #var abyss_sw[moves] {};
+    #var abyss_sw[ck] {};
+    #var abyss_sw[cy0] 0;
+    #var abyss_sw[swept] 0;
+    #var abyss_sw[probe] 0;
+    #var abyss_sw[lost] {};
+    #var abyss_sw[mode] {probe};
+    #var abyss_sw[phase] {probe};
+    #var abyss_sw[nwx] {};
+    #var abyss_sw[nwy] {};
+    _abyss_sw_gchg;
+    #math abyss_sw[reframes] {$abyss_sw[reframes] + 1};
+    #if {$abyss_sw[reframes] > 6} {
+        _abyss_sw_end {level $abyss_sw[lv] needed more than 6 fresh probes, the layout or the room feed is not what this bot expects};
+    } {
+        _abyss_sw_record;
+    };
+};
+
+#NOP -- Start a level from the current room (%1 = why). Known levels run the stored path when you stand in the center.;
+#alias {_abyss_sw_level} {
+    #var abyss_sw[lv] $abyss_sw_r[lv];
+    #var abyss_sw_ref {};
+    #var abyss_sw[reframes] 0;
+    #var abyss_sw[dfails] 0;
+    #var abyss_sw[lvmoves] $abyss_sw[nmoves];
+    #var abyss_sw_lk $abyss_sw[lv];
+    #var abyss_sw[conf0] 0;
+    #if {&{abyss_lv[$abyss_sw_lk][confirmed]}} {#var abyss_sw[conf0] $abyss_lv[$abyss_sw_lk][confirmed]};
+    #var abyss_sw[nwx] {};
+    #var abyss_sw[nwy] {};
+    #var abyss_sw_known 0;
+    #if {&{abyss_lv[$abyss_sw_lk]} && ($abyss_sw_r[d] || $abyss_sw_r[u])} {
+        #if {$abyss_lv[$abyss_sw_lk][confirmed] >= $abyss_sw_need && "$abyss_lv[$abyss_sw_lk][status]" != "changed" && "$abyss_lv[$abyss_sw_lk][path]" != ""} {
+            #var abyss_sw_known 1;
+        };
+    };
+    #if {$abyss_sw_known} {
+        #var abyss_sw_g {};
+        #var abyss_sw_sw {};
+        _abyss_sw_gchg;
+        #var abyss_sw_k {};
+        #var abyss_sw[lost] {};
+        #var abyss_sw[moves] {};
+        #var abyss_sw[swept] 0;
+        #var abyss_sw[probe] 0;
+        #var abyss_sw[cy0] 0;
+        #math abyss_sw[x] {$abyss_sw_o + $abyss_lv[$abyss_sw_lk][cx]};
+        #math abyss_sw[y] {$abyss_sw_o + $abyss_lv[$abyss_sw_lk][cy]};
+        #var abyss_sw[ck] {$abyss_sw[x]_$abyss_sw[y]};
+        #var abyss_sw_rows {$abyss_lv[$abyss_sw_lk][sig]};
+        #replace abyss_sw_rows {/} {;};
+        #var abyss_sw_ry $abyss_sw_o;
+        #foreach {$abyss_sw_rows} {abyss_sw_row} {
+            #var abyss_sw_rx $abyss_sw_o;
+            #parse {$abyss_sw_row} {abyss_sw_ch} {
+                #if {"$abyss_sw_ch" != "."} {#var abyss_sw_k[${abyss_sw_rx}_${abyss_sw_ry}] {$abyss_sw_ch}};
+                #math abyss_sw_rx {$abyss_sw_rx + 1};
+            };
+            #math abyss_sw_ry {$abyss_sw_ry + 1};
+        };
+        #list abyss_sw_kp create {$abyss_lv[$abyss_sw_lk][path]};
+        #var abyss_sw[kidx] 1;
+        #var abyss_sw[nwx] $abyss_sw_o;
+        #var abyss_sw[nwy] $abyss_sw_o;
+        #var abyss_sw[mode] {known};
+        #var abyss_sw[phase] {known};
+        _abyss_sw_say {level $abyss_sw[lv] is known (seen $abyss_lv[$abyss_sw_lk][seen], confirmed $abyss_lv[$abyss_sw_lk][confirmed]): stored path, &abyss_sw_kp[] steps, no probe};
+        _abyss_sw_record;
+    } {
+        #var abyss_sw[reframes] -1;
+        _abyss_sw_say {level $abyss_sw[lv] (%1): probing west then north for the corner};
+        _abyss_sw_reframe;
+    };
+    _abyss_sw_posmark 1;
+};
+
+#NOP -- Store the current room at the tracked position. Known mode checks it against the stored signature.;
+#alias {_abyss_sw_record} {
+    #var abyss_sw_key {$abyss_sw[x]_$abyss_sw[y]};
+    #NOP -- exits the game refused here (You cannot go) stay dropped for this level;
+    #if {&{abyss_sw_ref[$abyss_sw_key]}} {#math abyss_sw_r[mask] {$abyss_sw_r[mask] & (15 - $abyss_sw_ref[$abyss_sw_key])}};
+    #math abyss_sw_hi {$abyss_sw_r[mask] + 1};
+    #var abyss_sw_hx {$abyss_sw_hex[$abyss_sw_hi]};
+    #var abyss_sw_ok 1;
+    #if {"$abyss_sw[mode]" == "known"} {
+        #if {"$abyss_sw_k[$abyss_sw_key]" != "$abyss_sw_hx"} {
+            #var abyss_sw_ok 0;
+            _abyss_sw_demote {room at $abyss_sw_key shows exits $abyss_sw_r[ex], stored $abyss_sw_k[$abyss_sw_key]};
+        };
+    } {
+        #if {&{abyss_sw_g[$abyss_sw_key]}} {
+            #if {$abyss_sw_g[$abyss_sw_key] != $abyss_sw_r[mask]} {
+                #var abyss_sw_ok 0;
+                _abyss_sw_say {room at the tracked position shows other exits ($abyss_sw_r[ex]), probing again from here};
+                _abyss_sw_reframe;
+            };
+        };
+    };
+    #if {$abyss_sw_ok} {
+        #if {"$abyss_sw_g[$abyss_sw_key]" != "$abyss_sw_r[mask]"} {_abyss_sw_gchg};
+        #var abyss_sw_g[$abyss_sw_key] $abyss_sw_r[mask];
+        #if {$abyss_sw_r[d] || $abyss_sw_r[u]} {
+            #if {"$abyss_sw[ck]" != "" && "$abyss_sw[ck]" != "$abyss_sw_key"} {
+                _abyss_sw_say {a second room with a u or d exit at $abyss_sw_key (first at $abyss_sw[ck]), using the newest};
+            };
+            #var abyss_sw[ck] {$abyss_sw_key};
+        };
+        _abyss_sw_posmark 0;
+        #if {"$abyss_sw[phase]" != "probe" && !&{abyss_sw_sw[$abyss_sw_key]}} {
+            #var abyss_sw_sw[$abyss_sw_key] 1;
+            _abyss_sw_gchg;
+            #math abyss_sw[swept] {$abyss_sw[swept] + 1};
+        };
+    };
+};
+
+#NOP -- Known path failed: mark the level changed (confirmed 0), save, probe from here.;
+#alias {_abyss_sw_demote} {
+    #var abyss_sw_lk $abyss_sw[lv];
+    #if {&{abyss_lv[$abyss_sw_lk]}} {
+        #var abyss_lv[$abyss_sw_lk][status] {changed};
+        #var abyss_lv[$abyss_sw_lk][confirmed] 0;
+        _abyss_sw_save;
+    };
+    _abyss_sw_loud {level $abyss_sw[lv] known path failed: %1. Marked changed, confirmed 0, probing from here};
+    _abyss_sw_reframe;
+};
+
+#NOP -- Every room line while the bot runs (from .botStopWalking in the bot file);
+#alias {_abyss_sw_arrive} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #line quiet #undelay {abyss_sw_mv};
+        _abyss_sw_parse;
+        #if {$abyss_sw_r[lv] == 0} {
+            #var bot[foundmob] 0;
+            #var bot[foundplayer] 0;
+            _abyss_sw_halt {not in an Abyss plane (room: $abyss_sw_r[name])};
+            #delay {abyss_sw_stopbot} {#if {"$bot[active]" == "1"} {.stop}} {0};
+        } {
+            _abyss_sw_arrive2;
+            #NOP -- a listed mob means the engine fights now: watch for the end of the fight;
+            #if {"$abyss_sw[on]" == "1" && "$bot[foundmob]" == "1"} {_abyss_sw_fwstart};
+        };
+    };
+};
+
+#alias {_abyss_sw_arrive2} {
+    #var abyss_sw_vert {};
+    #if {$abyss_sw[settle]} {
+        #NOP -- displaced while a move was in flight, wait for the settle glance;
+    } {
+        #if {&abyss_sw_pq[] > 0} {
+            #var abyss_sw_mv1 {$abyss_sw_pq[1]};
+            #list abyss_sw_pq delete 1;
+            #var abyss_sw[fails] 0;
+            #if {"$abyss_sw_mv1" == "d" || "$abyss_sw_mv1" == "u"} {
+                #var abyss_sw_vert {$abyss_sw_mv1};
+            } {
+                #math abyss_sw[x] {$abyss_sw[x] + $abyss_sw_dx[$abyss_sw_mv1]};
+                #math abyss_sw[y] {$abyss_sw[y] + $abyss_sw_dy[$abyss_sw_mv1]};
+                #if {"$abyss_sw[moves]" == ""} {#var abyss_sw[moves] {$abyss_sw_mv1}} {#cat abyss_sw[moves] {;$abyss_sw_mv1}};
+            };
+        };
+        #if {"$abyss_sw[phase]" == "start"} {
+            _abyss_sw_level {start};
+        } {
+            #if {"$abyss_sw_vert" == "d"} {
+                #math abyss_sw_nl {$abyss_sw[lv] + 1};
+                #if {$abyss_sw_r[lv] == $abyss_sw_nl} {
+                    #if {!$abyss_sw_r[u]} {
+                        _abyss_sw_loud {arrived on level $abyss_sw_r[lv] after d, but this room is not a center ($abyss_sw_r[ex]). Probing from here};
+                    };
+                    _abyss_sw_level {down from $abyss_sw[lv]};
+                } {
+                    #if {$abyss_sw_r[lv] == $abyss_sw[lv]} {
+                        _abyss_sw_say {d did not change the level, still on level $abyss_sw[lv]};
+                    } {
+                        _abyss_sw_loud {level $abyss_sw_r[lv] after d from level $abyss_sw[lv], probing};
+                        _abyss_sw_level {after d};
+                    };
+                };
+            } {
+                #if {$abyss_sw_r[lv] != $abyss_sw[lv]} {
+                    _abyss_sw_loud {now on level $abyss_sw_r[lv] without a d from level $abyss_sw[lv], probing};
+                    _abyss_sw_level {level changed};
+                } {
+                    #if {"$abyss_sw[lost]" != ""} {
+                        #if {"$abyss_sw[mode]" == "known"} {
+                            _abyss_sw_loud {level $abyss_sw[lv] off the known path ($abyss_sw[lost]), probing from here, record kept};
+                        } {
+                            _abyss_sw_say {position lost ($abyss_sw[lost]), probing again from here};
+                        };
+                        _abyss_sw_reframe;
+                    } {
+                        _abyss_sw_record;
+                    };
+                };
+            };
+        };
+    };
+};
+
+#NOP -- The next step (from .botStep in the bot file, after the engine found nothing to fight);
+#alias {_abyss_sw_step} {
+    #if {"$abyss_sw[on]" == "1" && !$abyss_sw[hold] && !$abyss_sw[settle] && &abyss_sw_pq[] == 0} {
+        #var abyss_sw_key {$abyss_sw[x]_$abyss_sw[y]};
+        #var abyss_sw_m $abyss_sw_g[$abyss_sw_key];
+        #if {"$abyss_sw_m" == ""} {#var abyss_sw_m 0};
+        #switch {"$abyss_sw[phase]"} {
+            #case {"probe"} {_abyss_sw_probe};
+            #case {"sweep"} {_abyss_sw_sweep};
+            #case {"return"} {_abyss_sw_return};
+            #case {"known"} {_abyss_sw_known};
+            #case {"route"} {_abyss_sw_route};
+            #case {"down"} {
+                #math abyss_sw[dfails] {$abyss_sw[dfails] + 1};
+                #if {$abyss_sw[dfails] > 3} {_abyss_sw_end {d did not take you down after 3 tries}} {_abyss_sw_go d};
+            };
+        };
+    };
+};
+
+#alias {_abyss_sw_probe} {
+    #if {$abyss_sw_m & 8} {
+        #math abyss_sw[probe] {$abyss_sw[probe] + 1};
+        _abyss_sw_go w;
+    } {
+        #if {$abyss_sw_m & 1} {
+            #math abyss_sw[probe] {$abyss_sw[probe] + 1};
+            _abyss_sw_go n;
+        } {
+            #var abyss_sw[cy0] $abyss_sw[y];
+            #var abyss_sw[phase] {sweep};
+            #var abyss_sw_sw {};
+            #var abyss_sw_sw[$abyss_sw_key] 1;
+            _abyss_sw_gchg;
+            #var abyss_sw[swept] 1;
+            #math abyss_sw_ox {$abyss_sw_o - $abyss_sw[x]};
+            #math abyss_sw_oy {$abyss_sw_o - $abyss_sw[y]};
+            #var abyss_sw[nwx] $abyss_sw[x];
+            #var abyss_sw[nwy] $abyss_sw[y];
+            _abyss_sw_say {level $abyss_sw[lv] corner after $abyss_sw[probe] probe steps (start room $abyss_sw_ox east, $abyss_sw_oy south of it), sweeping};
+            _abyss_sw_stairs probe;
+            _abyss_sw_sweep;
+        };
+    };
+};
+
+#NOP -- 1 in abyss_sw_free when the room has exit %1 and the room behind it is not swept yet;
+#alias {_abyss_sw_free} {
+    #var abyss_sw_free 0;
+    #math abyss_sw_fb {$abyss_sw_m & $abyss_sw_bit[%1]};
+    #if {$abyss_sw_fb > 0} {
+        #math abyss_sw_fx {$abyss_sw[x] + $abyss_sw_dx[%1]};
+        #math abyss_sw_fy {$abyss_sw[y] + $abyss_sw_dy[%1]};
+        #if {!&{abyss_sw_sw[${abyss_sw_fx}_${abyss_sw_fy}]}} {#var abyss_sw_free 1};
+    };
+};
+
+#alias {_abyss_sw_sweep} {
+    #math abyss_sw_par {($abyss_sw[y] - $abyss_sw[cy0]) % 2};
+    #if {$abyss_sw_par == 0} {#var abyss_sw_rd e} {#var abyss_sw_rd w};
+    _abyss_sw_free $abyss_sw_rd;
+    #if {$abyss_sw_free} {
+        _abyss_sw_go $abyss_sw_rd;
+    } {
+        _abyss_sw_free s;
+        #if {$abyss_sw_free} {
+            _abyss_sw_go s;
+        } {
+            _abyss_sw_cpath f {};
+            #if {"$abyss_sw_bres" != ""} {
+                #list abyss_sw_bl create {$abyss_sw_bres};
+                _abyss_sw_go $abyss_sw_bl[1];
+            } {
+                #var abyss_sw[phase] {return};
+                _abyss_sw_say {level $abyss_sw[lv] swept, $abyss_sw[swept] rooms, returning to the center};
+                _abyss_sw_return;
+            };
+        };
+    };
+};
+
+#alias {_abyss_sw_return} {
+    #if {"$abyss_sw[ck]" == ""} {
+        _abyss_sw_end {no room with a u or d exit seen on level $abyss_sw[lv]};
+    } {
+        #if {"$abyss_sw_key" == "$abyss_sw[ck]"} {
+            _abyss_sw_center;
+        } {
+            _abyss_sw_cpath k {$abyss_sw[ck]};
+            #if {"$abyss_sw_bres" == ""} {
+                _abyss_sw_end {no known way back to the center of level $abyss_sw[lv]};
+            } {
+                #list abyss_sw_bl create {$abyss_sw_bres};
+                _abyss_sw_go $abyss_sw_bl[1];
+            };
+        };
+    };
+};
+
+#NOP -- In the center with the level done: learn, then the cap or d;
+#NOP -- The center is the room with u or d. No d there means the last level: learned, then the sweep ends.;
+#alias {_abyss_sw_center} {
+    #if {!$abyss_sw_r[d] && !$abyss_sw_r[u]} {
+        #var abyss_sw[lost] {the tracked center has no u or d exit};
+        _abyss_sw_say {the room at the tracked center has no u or d exit, probing again from here};
+        _abyss_sw_reframe;
+        _abyss_sw_step;
+    } {
+        _abyss_sw_finish;
+        #math abyss_sw[done] {$abyss_sw[done] + 1};
+        #if {!$abyss_sw_r[d]} {
+            _abyss_sw_end {level $abyss_sw[lv] is the last level, its center has no d exit};
+        } {
+            #if {$abyss_sw[done] >= $abyss_sw_cap} {
+                _abyss_sw_end {level cap $abyss_sw_cap reached, standing in the center of level $abyss_sw[lv]};
+            } {
+                #var abyss_sw[phase] {down};
+                _abyss_sw_go d;
+            };
+        };
+    };
+};
+
+#alias {_abyss_sw_known} {
+    #if {$abyss_sw[kidx] <= &abyss_sw_kp[]} {
+        #var abyss_sw_kd {$abyss_sw_kp[$abyss_sw[kidx]]};
+        #math abyss_sw[kidx] {$abyss_sw[kidx] + 1};
+        #math abyss_sw_fb {$abyss_sw_m & $abyss_sw_bit[$abyss_sw_kd]};
+        #if {$abyss_sw_fb > 0} {
+            _abyss_sw_go $abyss_sw_kd;
+        } {
+            _abyss_sw_demote {stored step $abyss_sw_kd is not an exit at $abyss_sw_key};
+            _abyss_sw_step;
+        };
+    } {
+        #if {"$abyss_sw_key" == "$abyss_sw[ck]" && ($abyss_sw_r[d] || $abyss_sw_r[u])} {
+            _abyss_sw_center;
+        } {
+            _abyss_sw_demote {stored path ended away from the center};
+            _abyss_sw_step;
+        };
+    };
+};
+
+#NOP -- Normalize the level to its NW corner, compare with the learn file, save.;
+#alias {_abyss_sw_finish} {
+    #var abyss_sw_minx 999999;
+    #var abyss_sw_maxx -1;
+    #var abyss_sw_miny 999999;
+    #var abyss_sw_maxy -1;
+    #foreach {*abyss_sw_g[]} {abyss_sw_fk} {
+        #regexp {$abyss_sw_fk} {^%d_%d$} {
+            #if {&1 < $abyss_sw_minx} {#var abyss_sw_minx &1};
+            #if {&1 > $abyss_sw_maxx} {#var abyss_sw_maxx &1};
+            #if {&2 < $abyss_sw_miny} {#var abyss_sw_miny &2};
+            #if {&2 > $abyss_sw_maxy} {#var abyss_sw_maxy &2};
+        };
+    };
+    #math abyss_sw_w {$abyss_sw_maxx - $abyss_sw_minx + 1};
+    #math abyss_sw_h {$abyss_sw_maxy - $abyss_sw_miny + 1};
+    #regexp {$abyss_sw[ck]} {^%d_%d$} {#math abyss_sw_cx {&1 - $abyss_sw_minx};#math abyss_sw_cy {&2 - $abyss_sw_miny}};
+    #var abyss_sw_sig {};
+    #loop {$abyss_sw_miny} {$abyss_sw_maxy} {abyss_sw_fy} {
+        #var abyss_sw_row {};
+        #loop {$abyss_sw_minx} {$abyss_sw_maxx} {abyss_sw_fx} {
+            #var abyss_sw_fk {${abyss_sw_fx}_${abyss_sw_fy}};
+            #if {&{abyss_sw_g[$abyss_sw_fk]}} {
+                #math abyss_sw_hi {$abyss_sw_g[$abyss_sw_fk] + 1};
+                #cat abyss_sw_row {$abyss_sw_hex[$abyss_sw_hi]};
+            } {
+                #cat abyss_sw_row {.};
+            };
+        };
+        #if {"$abyss_sw_sig" == ""} {#var abyss_sw_sig {$abyss_sw_row}} {#cat abyss_sw_sig {/$abyss_sw_row}};
+    };
+    #var abyss_sw_n &abyss_sw_g[];
+    #var abyss_sw_lk $abyss_sw[lv];
+    #NOP -- The path from the center: known mode keeps the stored one, a probe uses the moves made since the first room of this frame;
+    #if {"$abyss_sw[mode]" == "known"} {
+        #var abyss_sw_path {$abyss_lv[$abyss_sw_lk][path]};
+    } {
+        #var abyss_sw_path {$abyss_sw[moves]};
+        #if {"$abyss_sw[ck]" != "${abyss_sw_o}_${abyss_sw_o}"} {
+            _abyss_sw_bfs k {$abyss_sw[ck]} {${abyss_sw_o}_${abyss_sw_o}};
+            #if {"$abyss_sw_bres" == ""} {
+                #var abyss_sw_path {};
+            } {
+                #if {"$abyss_sw_path" == ""} {#var abyss_sw_path {$abyss_sw_bres}} {#var abyss_sw_path {$abyss_sw_bres;$abyss_sw_path}};
+            };
+        };
+    };
+    #format abyss_sw_today {%t} {%Y-%m-%d};
+    #if {!&{abyss_lv[$abyss_sw_lk]}} {
+        #var abyss_lv[$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{sig}{$abyss_sw_sig}{rooms}{$abyss_sw_n}{seen}{1}{confirmed}{0}{status}{new}{first}{$abyss_sw_today}{last}{$abyss_sw_today}{path}{$abyss_sw_path}};
+        _abyss_sw_say {level $abyss_sw[lv] learned: ${abyss_sw_w}x$abyss_sw_h, center $abyss_sw_cx,$abyss_sw_cy, $abyss_sw_n rooms, first visit};
+    } {
+        #var abyss_sw_same 0;
+        #if {"$abyss_lv[$abyss_sw_lk][w]" == "$abyss_sw_w" && "$abyss_lv[$abyss_sw_lk][h]" == "$abyss_sw_h" && "$abyss_lv[$abyss_sw_lk][cx]" == "$abyss_sw_cx" && "$abyss_lv[$abyss_sw_lk][cy]" == "$abyss_sw_cy" && "$abyss_lv[$abyss_sw_lk][sig]" == "$abyss_sw_sig"} {
+            #var abyss_sw_same 1;
+        };
+        #math abyss_lv[$abyss_sw_lk][seen] {$abyss_lv[$abyss_sw_lk][seen] + 1};
+        #var abyss_lv[$abyss_sw_lk][last] {$abyss_sw_today};
+        #if {$abyss_sw_same} {
+            #math abyss_lv[$abyss_sw_lk][confirmed] {$abyss_lv[$abyss_sw_lk][confirmed] + 1};
+            #var abyss_lv[$abyss_sw_lk][status] {match};
+            #if {"$abyss_lv[$abyss_sw_lk][path]" == ""} {#var abyss_lv[$abyss_sw_lk][path] {$abyss_sw_path}};
+            _abyss_sw_say {level $abyss_sw[lv] matches the stored layout, confirmed $abyss_lv[$abyss_sw_lk][confirmed] of $abyss_sw_need needed};
+        } {
+            _abyss_sw_loud {LEVEL $abyss_sw[lv] CHANGED: stored $abyss_lv[$abyss_sw_lk][w]x$abyss_lv[$abyss_sw_lk][h] center $abyss_lv[$abyss_sw_lk][cx],$abyss_lv[$abyss_sw_lk][cy] sig $abyss_lv[$abyss_sw_lk][sig], now ${abyss_sw_w}x$abyss_sw_h center $abyss_sw_cx,$abyss_sw_cy sig $abyss_sw_sig};
+            #var abyss_sw_seen $abyss_lv[$abyss_sw_lk][seen];
+            #var abyss_sw_first {$abyss_lv[$abyss_sw_lk][first]};
+            #var abyss_lv[$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{sig}{$abyss_sw_sig}{rooms}{$abyss_sw_n}{seen}{$abyss_sw_seen}{confirmed}{0}{status}{changed}{first}{$abyss_sw_first}{last}{$abyss_sw_today}{path}{$abyss_sw_path}};
+        };
+    };
+    _abyss_sw_save;
+    _abyss_sw_runlevel;
+    _abyss_sw_stairs swept;
+};
+
+#NOP -- This level into the current run (layout only), then the run into the history and the file;
+#alias {_abyss_sw_runlevel} {
+    #if {"$abyss_sw_run[seq]" == "0"} {
+        #math abyss_runs_seq {$abyss_runs_seq + 1};
+        #var abyss_sw_run[seq] $abyss_runs_seq;
+        #format abyss_sw_run[id] {%t.%d} {%Y-%m-%d} {$abyss_runs_seq};
+    };
+    #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+    #var abyss_sw_run[end] {$abyss_sw_now};
+    #var abyss_sw_run[lv][$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{sig}{$abyss_sw_sig}{rooms}{$abyss_sw_n}{path}{$abyss_sw_path}{mode}{$abyss_sw[mode]}{status}{$abyss_lv[$abyss_sw_lk][status]}{conf0}{$abyss_sw[conf0]}{conf}{$abyss_lv[$abyss_sw_lk][confirmed]}{need}{$abyss_sw_need}{t}{$abyss_sw_now}};
+    _abyss_sw_runstore;
+};
+
+#NOP -- Copy the current run into abyss_runs, drop the oldest beyond abyss_runs_max, write the file;
+#alias {_abyss_sw_runstore} {
+    #var abyss_sw_rs $abyss_sw_run[seq];
+    #var abyss_runs[$abyss_sw_rs] {};
+    #list {abyss_runs[$abyss_sw_rs]} {copy} {abyss_sw_run};
+    _abyss_sw_runtrim;
+    _abyss_sw_runsave;
+};
+
+#alias {_abyss_sw_runtrim} {
+    #while {&abyss_runs[] > $abyss_runs_max && &abyss_runs[] > 0} {
+        #var abyss_sw_old {};
+        #foreach {*abyss_runs[]} {abyss_sw_i} {#if {"$abyss_sw_old" == ""} {#var abyss_sw_old $abyss_sw_i}};
+        #unvar abyss_runs[$abyss_sw_old];
+    };
+};
+
+#NOP ---------------------------------------------------------------- gather, resume, next (used by abyss gather|resume|next);
+#NOP -- Stop every pending sweep timer and forget moves in flight (like pathrun does for a normal bot);
+#alias {_abyss_sw_cancel} {
+    #list abyss_sw_pq clear;
+    #var abyss_sw[hold] 0;
+    #var abyss_sw[holdwhy] {};
+    #var abyss_sw[settle] 0;
+    #foreach {abyss_sw_mv;abyss_sw_kick;abyss_sw_hold;abyss_sw_settle;abyss_sw_fw;abyss_sw_kbr;bot_kick;bot_restart} {abyss_sw_t} {#line quiet #undelay {$abyss_sw_t}};
+};
+
+#NOP -- Is the tracked position trustworthy: abyss_sw_trust 1 (no move in flight, not lost, not settling, a center seen);
+#alias {_abyss_sw_trusted} {
+    #var abyss_sw_trust 0;
+    #if {"$abyss_sw[on]" == "1" && &abyss_sw_pq[] == 0 && "$abyss_sw[lost]" == "" && !$abyss_sw[settle] && "$abyss_sw[ck]" != ""} {#var abyss_sw_trust 1};
+};
+
+#NOP -- Add the learned layout of this level (abyss_lv sig) to the known grid abyss_sw_g, in frame coordinates (NW corner known);
+#alias {_abyss_sw_gridmerge} {
+    #var abyss_sw_gm 0;
+    #var abyss_sw_lk $abyss_sw[lv];
+    #if {"$abyss_sw[nwx]" != "" && &{abyss_lv[$abyss_sw_lk][sig]}} {
+        #var abyss_sw_rows {$abyss_lv[$abyss_sw_lk][sig]};
+        #replace abyss_sw_rows {/} {;};
+        #var abyss_sw_ry $abyss_sw[nwy];
+        #foreach {$abyss_sw_rows} {abyss_sw_row} {
+            #var abyss_sw_rx $abyss_sw[nwx];
+            #parse {$abyss_sw_row} {abyss_sw_ch} {
+                #if {"$abyss_sw_ch" != "." && !&{abyss_sw_g[${abyss_sw_rx}_${abyss_sw_ry}]}} {
+                    #var abyss_sw_g[${abyss_sw_rx}_${abyss_sw_ry}] $abyss_sw_hexv[$abyss_sw_ch];
+                };
+                #math abyss_sw_rx {$abyss_sw_rx + 1};
+            };
+            #math abyss_sw_ry {$abyss_sw_ry + 1};
+        };
+        #var abyss_sw_gm 1;
+        _abyss_sw_gchg;
+    };
+};
+
+#NOP -- The rest of this level's sweep from the tracked room, ending in the center, into abyss_sw_plan, moves joined with semicolons.;
+#NOP -- Known mode: the rest of the stored path. Otherwise: nearest room not swept yet, again and again, then the center (known grid).;
+#alias {_abyss_sw_planrest} {
+    #var abyss_sw_plan {};
+    #if {"$abyss_sw[mode]" == "known" && "$abyss_sw[phase]" == "known"} {
+        #if {$abyss_sw[kidx] <= &abyss_sw_kp[]} {
+            #loop $abyss_sw[kidx] &abyss_sw_kp[] abyss_sw_i {#if {"$abyss_sw_plan" == ""} {#var abyss_sw_plan {$abyss_sw_kp[$abyss_sw_i]}} {#cat abyss_sw_plan {;$abyss_sw_kp[$abyss_sw_i]}}};
+        };
+    } {
+        #var abyss_sw_swbak {};
+        #list {abyss_sw_swbak} {copy} {abyss_sw_sw};
+        #var abyss_sw_cur {$abyss_sw[x]_$abyss_sw[y]};
+        #if {"$abyss_sw[phase]" == "sweep"} {
+            #var abyss_sw_more 1;
+            #var abyss_sw_guard 0;
+            #while {$abyss_sw_more && $abyss_sw_guard < 400} {
+                #math abyss_sw_guard {$abyss_sw_guard + 1};
+                _abyss_sw_bfs f {$abyss_sw_cur} {};
+                #if {"$abyss_sw_bres" == ""} {#var abyss_sw_more 0} {
+                    #if {"$abyss_sw_plan" == ""} {#var abyss_sw_plan {$abyss_sw_bres}} {#cat abyss_sw_plan {;$abyss_sw_bres}};
+                    #foreach {$abyss_sw_bres} {abyss_sw_md} {
+                        #regexp {$abyss_sw_cur} {^%d_%d$} {#math abyss_sw_cx0 {&1 + $abyss_sw_dx[$abyss_sw_md]};#math abyss_sw_cy0 {&2 + $abyss_sw_dy[$abyss_sw_md]}};
+                        #var abyss_sw_cur {${abyss_sw_cx0}_${abyss_sw_cy0}};
+                        #var abyss_sw_sw[$abyss_sw_cur] 1;
+                    };
+                };
+            };
+        };
+        #if {"$abyss_sw_cur" != "$abyss_sw[ck]"} {
+            _abyss_sw_bfs k {$abyss_sw_cur} {$abyss_sw[ck]};
+            #if {"$abyss_sw_plan" == ""} {#var abyss_sw_plan {$abyss_sw_bres}} {#if {"$abyss_sw_bres" != ""} {#cat abyss_sw_plan {;$abyss_sw_bres}}};
+        };
+        #var abyss_sw_sw {};
+        #list {abyss_sw_sw} {copy} {abyss_sw_swbak};
+        _abyss_sw_gchg;
+    };
+};
+
+#NOP -- Pause the sweep here and save the point to come back to: abyss_sw_rp in memory, abyss_resume in the position file;
+#alias {_abyss_sw_pausehere} {
+    #if {"$bot[active]" == "1"} {.pause};
+    _abyss_sw_cancel;
+    #var abyss_sw_rp {{lv}{$abyss_sw[lv]}{x}{$abyss_sw[x]}{y}{$abyss_sw[y]}{phase}{$abyss_sw[phase]}{mode}{$abyss_sw[mode]}{kidx}{$abyss_sw[kidx]}};
+    #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+    #if {"$abyss_sw[nwx]" != ""} {
+        #math abyss_sw_px {$abyss_sw[x] - $abyss_sw[nwx]};
+        #math abyss_sw_py {$abyss_sw[y] - $abyss_sw[nwy]};
+        #var abyss_resume {{level}{$abyss_sw[lv]}{x}{$abyss_sw_px}{y}{$abyss_sw_py}{ref}{nw}{phase}{$abyss_sw[phase]}{ts}{$abyss_sw_now}};
+    } {
+        #var abyss_resume {{level}{$abyss_sw[lv]}{x}{}{y}{}{ref}{unknown}{phase}{$abyss_sw[phase]}{ts}{$abyss_sw_now}};
+    };
+    _abyss_sw_posmark 1;
+};
+
+#NOP -- Route phase (abyss resume): walk the moves in abyss_sw_rt with full tracking, then carry on with the saved phase;
+#alias {_abyss_sw_route} {
+    #if {&abyss_sw_rt[] > 0} {
+        #var abyss_sw_rd {$abyss_sw_rt[1]};
+        #list abyss_sw_rt delete 1;
+        _abyss_sw_go $abyss_sw_rd;
+    } {
+        #var abyss_sw[phase] {$abyss_sw_rp[phase]};
+        #var abyss_sw[kidx] $abyss_sw_rp[kidx];
+        _abyss_sw_say {back at the saved point, carrying on ($abyss_sw[phase])};
+        _abyss_sw_step;
+    };
+};
+
+#NOP -- Position of the tracked room into abyss_pos: x east, y south from the NW corner with ref nw, before the corner is found ref start:;
+#NOP -- from the first room of the current probe. Argument 1 writes the file now, otherwise at most every 5 s.;
+#alias {_abyss_sw_posmark} {
+    #if {"$abyss_sw[lv]" != "" && "$abyss_sw[lv]" != "0" && &{abyss_sw[x]}} {
+        #format abyss_sw_ts {%T};
+        #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+        #if {"$abyss_sw[nwx]" != ""} {
+            #math abyss_sw_px {$abyss_sw[x] - $abyss_sw[nwx]};
+            #math abyss_sw_py {$abyss_sw[y] - $abyss_sw[nwy]};
+            #var abyss_sw_pref {nw};
+        } {
+            #math abyss_sw_px {$abyss_sw[x] - $abyss_sw_o};
+            #math abyss_sw_py {$abyss_sw[y] - $abyss_sw_o};
+            #var abyss_sw_pref {start};
+        };
+        #var abyss_pos {{level}{$abyss_sw[lv]}{x}{$abyss_sw_px}{y}{$abyss_sw_py}{ref}{$abyss_sw_pref}{ts}{$abyss_sw_now}};
+        #if {!&{abyss_sw[post]}} {#var abyss_sw[post] 0};
+        #math abyss_sw_pt {$abyss_sw_ts - $abyss_sw[post]};
+        #if {"%1" == "1" || $abyss_sw_pt >= 5} {
+            #var abyss_sw[post] $abyss_sw_ts;
+            _abyss_sw_possave;
+        };
+    };
+};
+
+#NOP -- Stairs record of this level (the center, the only room with u and d): w h cx cy from the NW corner (x east, y south) and se sn,;
+#NOP -- the east and north steps from the SW corner. Argument probe: right after the corner probe when the center was seen, w h from the center,;
+#NOP -- odd squares assumed, src probe. Argument swept: measured by the full sweep, src swept.;
+#alias {_abyss_sw_stairs} {
+    #var abyss_sw_sok 0;
+    #if {"%1" == "swept"} {
+        #var abyss_sw_sw0 $abyss_sw_w;
+        #var abyss_sw_sh0 $abyss_sw_h;
+        #var abyss_sw_scx $abyss_sw_cx;
+        #var abyss_sw_scy $abyss_sw_cy;
+        #var abyss_sw_sok 1;
+    } {
+        #if {"$abyss_sw[ck]" != "" && "$abyss_sw[nwx]" != ""} {
+            #regexp {$abyss_sw[ck]} {^%d_%d$} {#math abyss_sw_scx {&1 - $abyss_sw[nwx]};#math abyss_sw_scy {&2 - $abyss_sw[nwy]}};
+            #math abyss_sw_sw0 {2 * $abyss_sw_scx + 1};
+            #math abyss_sw_sh0 {2 * $abyss_sw_scy + 1};
+            #var abyss_sw_sok 1;
+        };
+    };
+    #if {$abyss_sw_sok} {
+        #math abyss_sw_ssn {$abyss_sw_sh0 - 1 - $abyss_sw_scy};
+        #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+        #var abyss_stairs[$abyss_sw[lv]] {{w}{$abyss_sw_sw0}{h}{$abyss_sw_sh0}{cx}{$abyss_sw_scx}{cy}{$abyss_sw_scy}{se}{$abyss_sw_scx}{sn}{$abyss_sw_ssn}{origin}{NW corner, x east, y south. se sn: steps east and north from the SW corner}{src}{%1}{ts}{$abyss_sw_now}};
+        _abyss_sw_possave;
+    };
+};
+
+#NOP -- Displacement and blocks (temporary actions in class abyss_sw_watch, only while the bot runs);
+#alias {_abyss_sw_cantgo} {
+    #NOP -- copy of the maphelper.tin action body this action hides;
+    #if {"$mapstatic" == "1"} {mapUndo};
+    #if {"$abyss_sw[on]" == "1"} {
+        #line quiet #undelay {abyss_sw_mv};
+        #var abyss_sw_cd {};
+        #if {&abyss_sw_pq[] > 0} {
+            #var abyss_sw_cd {$abyss_sw_pq[1]};
+            #list abyss_sw_pq delete 1;
+        };
+        #if {"$abyss_sw_cd" != ""} {
+            #math abyss_sw[fails] {$abyss_sw[fails] + 1};
+            #var abyss_sw_key {$abyss_sw[x]_$abyss_sw[y]};
+            #if {&{abyss_sw_bit[$abyss_sw_cd]}} {
+                #if {!&{abyss_sw_ref[$abyss_sw_key]}} {#var abyss_sw_ref[$abyss_sw_key] 0};
+                #math abyss_sw_ref[$abyss_sw_key] {$abyss_sw_ref[$abyss_sw_key] | $abyss_sw_bit[$abyss_sw_cd]};
+                #if {&{abyss_sw_g[$abyss_sw_key]}} {
+                    #math abyss_sw_g[$abyss_sw_key] {$abyss_sw_g[$abyss_sw_key] & (15 - $abyss_sw_bit[$abyss_sw_cd])};
+                };
+                _abyss_sw_gchg;
+            };
+            #if {$abyss_sw[fails] >= 5} {
+                _abyss_sw_end {blocked 5 times in a row};
+            } {
+                #if {"$abyss_sw[mode]" == "known"} {
+                    _abyss_sw_demote {stored step $abyss_sw_cd was refused by the game};
+                } {
+                    _abyss_sw_say {blocked going $abyss_sw_cd, exit dropped from this room, planning again};
+                };
+                #NOP -- maphelper mapUndo (above) already glances through .bot when mapstatic is on;
+                #if {"$mapstatic" != "1"} {#var bot[walk] 0;glance};
+            };
+        };
+    };
+};
+
+#NOP -- A mob stopped the move. Argument map: the will not let you pass line, then maphelper mapUndo glances through .bot.;
+#NOP -- The move is dropped from the queue and is not a wall: no exit dropped, a blocked d is not a failed d.;
+#NOP -- In a fight nothing is sent, the kill restarts the bot. Out of a fight one glance lets the engine see and attack the mob.;
+#alias {_abyss_sw_mobblock} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #line quiet #undelay {abyss_sw_mv};
+        #var abyss_sw_cd {};
+        #if {&abyss_sw_pq[] > 0} {
+            #var abyss_sw_cd {$abyss_sw_pq[1]};
+            #list abyss_sw_pq delete 1;
+        };
+        #if {"$abyss_sw_cd" != ""} {
+            #math abyss_sw[fails] {$abyss_sw[fails] + 1};
+            #math abyss_sw[blocks] {$abyss_sw[blocks] + 1};
+            #if {"$abyss_sw_cd" == "d"} {#math abyss_sw[dfails] {$abyss_sw[dfails] - 1}};
+            #var bot[walk] 0;
+            #if {$abyss_sw[fails] >= 5} {
+                _abyss_sw_end {a mob blocked the way 5 times in a row};
+            } {
+                _abyss_sw_say {a mob blocks going $abyss_sw_cd, the move is dropped, fighting first};
+                _abyss_sw_fwstart;
+                #if {"%1" == "map"} {mapUndo} {#if {!$incombat} {glance}};
+            };
+        };
+    };
+};
+
+#NOP -- The bot engine restarts with .. (the bot file points it here). Ends a demon hold. Glances only with no move in flight:;
+#NOP -- the room line of that glance would otherwise be taken for the move (the position would be off by one room).;
+#alias {_abyss_sw_resume} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #if {"$abyss_sw[holdwhy]" == "demon"} {
+            #line quiet #undelay {abyss_sw_hold};
+            #var abyss_sw[hold] 0;
+            #var abyss_sw[holdwhy] {};
+        };
+        #if {&abyss_sw_pq[] == 0} {#var bot[walk] 0;glance};
+    } {
+        glance;
+    };
+};
+
+#NOP -- Fight watch: started when a fight is expected (a mob in the room, a block, a demon). The bot engine restarts the sweep;
+#NOP -- after a kill (BOT REGISTERED KILL from common/corpsetrig.tin). When that does not happen this does: 1.2 s after a killing blow line;
+#NOP -- that corpsetrig did not take, or 3 s after combat ended, or never sooner. It stops as soon as the sweep moved on.;
+#alias {_abyss_sw_fwstart} {
+    #var abyss_sw[fwm] $abyss_sw[nmoves];
+    #var abyss_sw[fwq] 0;
+    #var abyss_sw[fwn] 0;
+    #delay {abyss_sw_fw} {_abyss_sw_fwtick} {1};
+};
+
+#alias {_abyss_sw_fwmoved} {
+    #var abyss_sw_fwmv 0;
+    #if {"$abyss_sw[nmoves]" != "$abyss_sw[fwm]" || &abyss_sw_pq[] > 0} {#var abyss_sw_fwmv 1};
+};
+
+#alias {_abyss_sw_fwtick} {
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_sw_fwmoved;
+        #if {!$abyss_sw_fwmv} {
+            #math abyss_sw[fwn] {$abyss_sw[fwn] + 1};
+            #if {"$incombat" == "1"} {#var abyss_sw[fwq] 0} {#math abyss_sw[fwq] {$abyss_sw[fwq] + 1}};
+            #if {$abyss_sw[fwq] >= 3 && !$abyss_sw[hold] && !$abyss_sw[settle]} {
+                #math abyss_sw[rescues] {$abyss_sw[rescues] + 1};
+                _abyss_sw_say {no restart after the fight, going on};
+                #var abyss_sw[fwq] 0;
+                _abyss_sw_resume;
+            };
+            #if {$abyss_sw[fwn] < 180} {#delay {abyss_sw_fw} {_abyss_sw_fwtick} {1}};
+        };
+    };
+};
+
+#alias {_abyss_sw_kb} {
+    #if {"$abyss_sw[on]" == "1"} {#delay {abyss_sw_kbr} {_abyss_sw_kbgo} {1.2}};
+};
+
+#alias {_abyss_sw_kbgo} {
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_sw_fwmoved;
+        #if {!$abyss_sw_fwmv && !$abyss_sw[hold] && !$abyss_sw[settle]} {
+            #math abyss_sw[rescues] {$abyss_sw[rescues] + 1};
+            _abyss_sw_say {kill seen but no bot restart, going on};
+            _abyss_sw_resume;
+        };
+    };
+};
+
+#alias {_abyss_sw_kick} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #var abyss_sw[hold] 1;
+        #var abyss_sw[holdwhy] {kick};
+        #math abyss_sw[kicks] {$abyss_sw[kicks] + 1};
+        _abyss_sw_say {%1, waiting for the forced move};
+        #delay {abyss_sw_kick} {#var abyss_sw[hold] 0;#var abyss_sw[holdwhy] {};#if {"$abyss_sw[on]" == "1"} {#var abyss_sw[lost] {kicked, no forced move seen};#var bot[walk] 0;glance}} {4};
+    };
+};
+
+#NOP -- %1 = the direction word of the forced move, empty when the game did not say;
+#alias {_abyss_sw_legs} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #line quiet #undelay {abyss_sw_kick};
+        #var abyss_sw[hold] 0;
+        #var abyss_sw[holdwhy] {};
+        #var abyss_sw_ld {};
+        #if {"%1" != "" && &{abyss_sw_word[%1]}} {#var abyss_sw_ld {$abyss_sw_word[%1]}};
+        #if {"$abyss_sw_ld" != "" && !&{abyss_sw_bit[$abyss_sw_ld]}} {#var abyss_sw_ld {}};
+        #if {"$abyss_sw_ld" == ""} {
+            _abyss_sw_settle {forced move, direction unknown};
+        } {
+            #if {&abyss_sw_pq[] > 0} {
+                _abyss_sw_settle {forced move $abyss_sw_ld while a step was in flight};
+            } {
+                #if {"$abyss_sw[mode]" == "known"} {
+                    _abyss_sw_settle {forced move $abyss_sw_ld off the known path};
+                } {
+                    #list abyss_sw_pq add {$abyss_sw_ld};
+                    _abyss_sw_say {forced move $abyss_sw_ld, position tracked};
+                    #delay {abyss_sw_mv} {_abyss_sw_noroom} {8};
+                };
+            };
+        };
+    };
+};
+
+#NOP -- Ignore room lines for 1.5 s, then glance and probe again from wherever you are;
+#alias {_abyss_sw_settle} {
+    #var abyss_sw[settle] 1;
+    #var abyss_sw[lost] {%1};
+    #list abyss_sw_pq clear;
+    #line quiet #undelay {abyss_sw_mv};
+    _abyss_sw_say {%1, probing again after 1.5 s};
+    #delay {abyss_sw_settle} {#var abyss_sw[settle] 0;#if {"$abyss_sw[on]" == "1"} {#var bot[walk] 0;glance}} {1.5};
+};
+
+#alias {_abyss_sw_demon} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #var abyss_sw[hold] 1;
+        #var abyss_sw[holdwhy] {demon};
+        _abyss_sw_fwstart;
+        #delay {abyss_sw_hold} {#var abyss_sw[hold] 0;#var abyss_sw[holdwhy] {};#if {"$abyss_sw[on]" == "1" && &abyss_sw_pq[] == 0 && !$abyss_sw[settle]} {#var bot[walk] 0;glance}} {3};
+    };
+};
+
+#NOP -- Start (called by the bot file after generic.tin), stop, end;
+#alias {_abyss_sw_start} {
+    #var abyss_sw {{on}{1}{phase}{start}{mode}{probe}{lv}{0}{x}{$abyss_sw_o}{y}{$abyss_sw_o}{done}{0}{hold}{0}{holdwhy}{}{settle}{0}{kicks}{0}{fails}{0}{dfails}{0}{blocks}{0}{rescues}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{swept}{0}{probe}{0}{reframes}{0}{ck}{}{cy0}{0}{moves}{}{kidx}{1}{why}{}{conf0}{0}{nwx}{}{nwy}{}{fwm}{0}{fwq}{0}{fwn}{0}{posm}{0}{post}{0}};
+    #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+    #var abyss_sw_run {{seq}{0}{id}{}{start}{$abyss_sw_now}{end}{}{status}{running}{why}{}{cap}{$abyss_sw_cap}{lv}{}};
+    #list abyss_sw_pq clear;
+    #var abyss_sw_g {};
+    #var abyss_sw_sw {};
+    _abyss_sw_gchg;
+    #var abyss_sw_bck {};
+    #class {abyss_sw_watch} {kill};
+    #class {abyss_sw_watch} {open};
+    #action {^You cannot go %*} {_abyss_sw_cantgo} {1};
+    #action {^The %* will not let you pass%*} {_abyss_sw_mobblock map} {1};
+    #action {^The creature prevents you from proceeding%*} {_abyss_sw_mobblock} {1};
+    #NOP -- priority 6: common/corpsetrig.tin takes this line (oneshot, priority 5) whenever it registered the kill;
+    #action {^%* dealt the killing blow to %*.} {_abyss_sw_kb} {6};
+    #action {^The blast of fire is so intense it forces you from the room%*} {_abyss_sw_kick {fire blast}} {1};
+    #action {^Your wit is sharp, but not sharp enough, you panic%*} {_abyss_sw_kick {panic}} {1};
+    #action {^Your legs run away with you %w.%*} {.followMapMove %%1;_abyss_sw_legs {%%1}} {1};
+    #action {^Your legs run away with you!%*} {_abyss_sw_legs {}} {1};
+    #action {Demon arrives%*} {_abyss_sw_demon} {1};
+    #action {The entire area seems to shudder and rumble%*} {_abyss_sw_end {the Abyss is resetting (shudder and rumble line)}} {1};
+    #class {abyss_sw_watch} {close};
+    _abyss_sw_say {started: cap $abyss_sw_cap levels, a level is known after $abyss_sw_need matching visits. abyssmapstop or .stop to stop};
+};
+
+#alias {_abyss_sw_halt} {
+    #var abyss_sw[on] 0;
+    #var abyss_sw[phase] {stopped};
+    #var abyss_sw[why] {%1};
+    #var abyss_sw[hold] 0;
+    #var abyss_sw[settle] 0;
+    #list abyss_sw_pq clear;
+    #line quiet #undelay {abyss_sw_mv};
+    #line quiet #undelay {abyss_sw_kick};
+    #line quiet #undelay {abyss_sw_hold};
+    #line quiet #undelay {abyss_sw_settle};
+    #line quiet #undelay {abyss_sw_fw};
+    #line quiet #undelay {abyss_sw_kbr};
+    #class {abyss_sw_watch} {kill};
+    _abyss_sw_say {stopped: %1};
+    _abyss_sw_runend {%1};
+    _abyss_sw_posmark 1;
+};
+
+#NOP -- Close the current run: status done (cap or last level) or stopped, the reason, saved when it has a level;
+#alias {_abyss_sw_runend} {
+    #if {&{abyss_sw_run[seq]}} {
+        #if {$abyss_sw_run[seq] > 0} {
+            #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
+            #var abyss_sw_run[end] {$abyss_sw_now};
+            #var abyss_sw_run[why] {%1};
+            #var abyss_sw_run[status] {stopped};
+            #regexp {%1} {{level cap|is the last level}} {#var abyss_sw_run[status] {done}};
+            _abyss_sw_runstore;
+        };
+    };
+};
+
+#NOP -- Stop the sweep and the bot engine (from inside the bot logic);
+#alias {_abyss_sw_end} {
+    _abyss_sw_halt {%1};
+    #if {"$bot[active]" == "1"} {.stop};
+};
+
+#NOP -- Run from the bot file before generic.tin is read. abyss_sw_ok 1 when the bot may start.;
+#alias {_abyss_sw_preflight} {
+    #var abyss_sw_ok 0;
+    _abyss_sw_parse;
+    #if {"$bot[active]" == "1"} {
+        _abyss_sw_say {refused: another bot is running, stop it first (.stop)};
+        #if {"$bot[paused]" == "1"} {#delay {abyss_sw_repause} {#var bot[paused] 1} {0}};
+    } {
+        #if {"$abyss_sw[on]" == "1"} {
+            _abyss_sw_say {refused: already running (abyssmapstop first)};
+        } {
+            #if {$abyss_sw_r[lv] == 0} {
+                _abyss_sw_say {refused: not in an Abyss plane (last room: $abyss_sw_r[name])};
+                #NOP -- the +bot alias runs .. next, which would go to the game as text without a loaded bot;
+                #alias {..} {#unalias {..}};
+            } {
+                #var abyss_sw_ok 1;
+            };
+        };
+    };
+};
+
+#NOP ---------------------------------------------------------------- commands;
+#alias {abyssmap} {
+    #if {"%1" == ""} {
+        _abyss_sw_say {level cap $abyss_sw_cap (abyssmap <n> to change)};
+    } {
+        #if {"%1" == "%d" && %1 > 0} {
+            #var abyss_sw_cap %1;
+            #var abyss_sw_allowempty 1;
+            _abyss_sw_runsave;
+            #var abyss_sw_allowempty 0;
+            _abyss_sw_say {level cap set to %1, saved};
+        } {
+            _abyss_sw_say {abyssmap <number of levels>, 1 or more};
+        };
+    };
+};
+
+#alias {abyssmapstop} {
+    #foreach {abyss_up_wait;abyss_up_gw;abyss_dive_pw;abyss_dive_wait;abyss_dive_read} {abyss_sw_t} {#line quiet #undelay {$abyss_sw_t}};
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_sw_end {abyssmapstop};
+    } {
+        _abyss_sw_say {not running};
+    };
+};
+
+#alias {abyssconfirm} {
+    #if {"%1" == ""} {
+        _abyss_sw_say {a level is known after $abyss_sw_need matching visits (abyssconfirm <n> to change)};
+    } {
+        #if {"%1" == "%d" && %1 >= 0} {
+            #var abyss_sw_need %1;
+            _abyss_sw_save;
+            _abyss_sw_say {a level is known after %1 matching visits, saved};
+        } {
+            _abyss_sw_say {abyssconfirm <number>, 0 or more};
+        };
+    };
+};
+
+#alias {abyssforget} {
+    #if {"%1" == ""} {
+        #var abyss_lv {};
+        #var abyss_sw_allowempty 1;
+        _abyss_sw_save;
+        _abyss_sw_say {all stored levels dropped (the old file is kept as $abyss_sw_file.bak)};
+    } {
+        #if {&{abyss_lv[%1]}} {
+            #unvar abyss_lv[%1];
+            _abyss_sw_save;
+            _abyss_sw_say {level %1 dropped};
+        } {
+            _abyss_sw_say {no stored level %1};
+        };
+    };
+};
+
+#NOP -- Dry check, client side only: what the bot would do in the room you are in;
+#alias {abyssmapcheck} {
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] == 0} {
+        _abyss_sw_say {check: not an Abyss plane (last room: $abyss_sw_r[name]), +abyss-sweep would refuse};
+    } {
+        #var abyss_sw_lk $abyss_sw_r[lv];
+        #if {$abyss_sw_r[d]} {#var abyss_sw_cs {center (has d)}} {#var abyss_sw_cs {not the center}};
+        _abyss_sw_say {check: level $abyss_sw_r[lv], exits $abyss_sw_r[ex], $abyss_sw_cs};
+        #if {&{abyss_lv[$abyss_sw_lk]}} {
+            _abyss_sw_say {check: stored ${abyss_lv[$abyss_sw_lk][w]}x$abyss_lv[$abyss_sw_lk][h], seen $abyss_lv[$abyss_sw_lk][seen], confirmed $abyss_lv[$abyss_sw_lk][confirmed] of $abyss_sw_need, status $abyss_lv[$abyss_sw_lk][status]};
+        } {
+            _abyss_sw_say {check: level $abyss_sw_r[lv] not stored yet, it would probe};
+        };
+        #if {"$bot[active]" == "1"} {_abyss_sw_say {check: another bot is active, +abyss-sweep would refuse}};
+    };
+};
+
+#alias {abyssmapstat} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #math abyss_sw_px {$abyss_sw[x] - $abyss_sw_o};
+        #math abyss_sw_py {$abyss_sw[y] - $abyss_sw_o};
+        #math abyss_sw_lm {$abyss_sw[nmoves] - $abyss_sw[lvmoves]};
+        _abyss_sw_say {running: phase $abyss_sw[phase] ($abyss_sw[mode]), level $abyss_sw[lv], position $abyss_sw_px,$abyss_sw_py from the first room of this probe, rooms swept $abyss_sw[swept], known rooms &abyss_sw_g[], moves this level $abyss_sw_lm};
+        _abyss_sw_say {levels done $abyss_sw[done] of cap $abyss_sw_cap, kicks $abyss_sw[kicks], hold $abyss_sw[hold], in flight: $abyss_sw_pq[%*]};
+    } {
+        #if {&{abyss_sw[why]}} {_abyss_sw_say {not running (last stop: $abyss_sw[why])}} {_abyss_sw_say {not running}};
+    };
+    _abyss_sw_say {cap $abyss_sw_cap levels, known after $abyss_sw_need matching visits, file $abyss_sw_file};
+    #var abyss_sw_lr {none};
+    #if {&abyss_runs[] > 0} {#foreach {*abyss_runs[]} {abyss_sw_i} {#var abyss_sw_lr {$abyss_runs[$abyss_sw_i][id] ($abyss_runs[$abyss_sw_i][status])}}};
+    _abyss_sw_say {runs stored &abyss_runs[] of $abyss_runs_max, last run $abyss_sw_lr, file $abyss_sw_rfile};
+    #if {&abyss_pos[] > 0} {
+        _abyss_sw_say {last position: level $abyss_pos[level] room $abyss_pos[x],$abyss_pos[y] (from the $abyss_pos[ref] room) at $abyss_pos[ts], abyssmappos for the stairs};
+    };
+    #if {&abyss_lv[] == 0} {
+        _abyss_sw_say {no stored levels};
+    } {
+        #format abyss_sw_hd {%-5s %-7s %-7s %-6s %-5s %-5s %-8s %-11s %-11s} {lv} {size} {center} {rooms} {seen} {conf} {status} {first} {last};
+        #showme {$abyss_sw_hd};
+        #foreach {*abyss_lv[]} {abyss_sw_i} {
+            #format abyss_sw_ln {%-5s %-7s %-7s %-6s %-5s %-5s %-8s %-11s %-11s} {$abyss_sw_i} {$abyss_lv[$abyss_sw_i][w]x$abyss_lv[$abyss_sw_i][h]} {$abyss_lv[$abyss_sw_i][cx],$abyss_lv[$abyss_sw_i][cy]} {$abyss_lv[$abyss_sw_i][rooms]} {$abyss_lv[$abyss_sw_i][seen]} {$abyss_lv[$abyss_sw_i][confirmed]} {$abyss_lv[$abyss_sw_i][status]} {$abyss_lv[$abyss_sw_i][first]} {$abyss_lv[$abyss_sw_i][last]};
+            #showme {$abyss_sw_ln};
+        };
+    };
+    _abyss_sw_say {commands: abyssmap [n], abyssmapstop, abyssmapstat, abyssmapcheck, abyssconfirm [n], abyssforget [lv], abyssruns [max n], abyssdiff [lv|all] [runA] [runB], abyssmappos, abyssup, abyssdive <n>. The cap counts levels swept from the start level};
+};
+
+#NOP ---------------------------------------------------------------- run history;
+#NOP -- A run given as its number (7) or its id (2026-11-11.7), into abyss_sw_rk (empty when not stored);
+#alias {_abyss_sw_runkey} {
+    #var abyss_sw_rk {};
+    #var abyss_sw_ra {%1};
+    #regexp {$abyss_sw_ra} {{([0-9]+)$}} {#var abyss_sw_ra &2};
+    #if {"$abyss_sw_ra" != "" && &{abyss_runs[$abyss_sw_ra]}} {#var abyss_sw_rk $abyss_sw_ra};
+};
+
+#NOP -- Levels of run %1 as a short list (1-5,7) into abyss_sw_lvs, room total into abyss_sw_rms, changed levels into abyss_sw_chg;
+#alias {_abyss_sw_runsum} {
+    #var abyss_sw_lvs {};
+    #var abyss_sw_rms 0;
+    #var abyss_sw_chg 0;
+    #var abyss_sw_a {};
+    #var abyss_sw_b {};
+    #foreach {*abyss_runs[%1][lv][]} {abyss_sw_i} {
+        #math abyss_sw_rms {$abyss_sw_rms + $abyss_runs[%1][lv][$abyss_sw_i][rooms]};
+        #if {"$abyss_runs[%1][lv][$abyss_sw_i][status]" == "changed"} {#math abyss_sw_chg {$abyss_sw_chg + 1}};
+        #if {"$abyss_sw_a" == ""} {
+            #var abyss_sw_a $abyss_sw_i;
+            #var abyss_sw_b $abyss_sw_i;
+        } {
+            #math abyss_sw_nb {$abyss_sw_b + 1};
+            #if {$abyss_sw_i == $abyss_sw_nb} {#var abyss_sw_b $abyss_sw_i} {
+                _abyss_sw_rangeadd;
+                #var abyss_sw_a $abyss_sw_i;
+                #var abyss_sw_b $abyss_sw_i;
+            };
+        };
+    };
+    #if {"$abyss_sw_a" != ""} {_abyss_sw_rangeadd};
+    #if {"$abyss_sw_lvs" == ""} {#var abyss_sw_lvs {-}};
+};
+
+#alias {_abyss_sw_rangeadd} {
+    #if {$abyss_sw_a == $abyss_sw_b} {#var abyss_sw_rg {$abyss_sw_a}} {#var abyss_sw_rg {$abyss_sw_a-$abyss_sw_b}};
+    #if {"$abyss_sw_lvs" == ""} {#var abyss_sw_lvs {$abyss_sw_rg}} {#cat abyss_sw_lvs {,$abyss_sw_rg}};
+};
+
+#alias {abyssruns} {
+    #if {"%1" == "max"} {
+        #if {"%2" == "%d" && %2 > 0} {
+            #var abyss_runs_max %2;
+            _abyss_sw_runtrim;
+            #var abyss_sw_allowempty 1;
+            _abyss_sw_runsave;
+            #var abyss_sw_allowempty 0;
+            _abyss_sw_say {keeping the newest %2 runs, saved};
+        } {
+            _abyss_sw_say {abyssruns max <number of runs to keep>, now $abyss_runs_max};
+        };
+    } {
+        _abyss_sw_say {runs: &abyss_runs[] stored (newest $abyss_runs_max kept), file $abyss_sw_rfile};
+        #if {&abyss_runs[] > 0} {
+            #format abyss_sw_hd {%-5s %-14s %-20s %-8s %-10s %-6s %-7s} {run} {id} {started} {status} {levels} {rooms} {changed};
+            #showme {$abyss_sw_hd};
+            #foreach {*abyss_runs[]} {abyss_sw_k} {
+                _abyss_sw_runsum $abyss_sw_k;
+                #var abyss_sw_st {$abyss_runs[$abyss_sw_k][status]};
+                #if {"$abyss_sw_st" == "running" && ("$abyss_sw[on]" != "1" || "$abyss_sw_run[seq]" != "$abyss_sw_k")} {#var abyss_sw_st {cut}};
+                #format abyss_sw_ln {%-5s %-14s %-20s %-8s %-10s %-6s %-7s} {$abyss_sw_k} {$abyss_runs[$abyss_sw_k][id]} {$abyss_runs[$abyss_sw_k][start]} {$abyss_sw_st} {$abyss_sw_lvs} {$abyss_sw_rms} {$abyss_sw_chg};
+                #showme {$abyss_sw_ln};
+            };
+            _abyss_sw_say {abyssdiff [level|all] [runA] [runB] compares the layouts (default all levels, the last run against the one before)};
+        };
+    };
+};
+
+#NOP -- Exit letters of a hex digit (%1) into abyss_sw_exs, - for none, ? for an unseen cell;
+#alias {_abyss_sw_exs} {
+    #var abyss_sw_exs {};
+    #if {"%1" == "."} {#var abyss_sw_exs {?}} {
+        #var abyss_sw_em $abyss_sw_hexv[%1];
+        #foreach {n;e;s;w} {abyss_sw_ed} {
+            #math abyss_sw_eb {$abyss_sw_em & $abyss_sw_bit[$abyss_sw_ed]};
+            #if {$abyss_sw_eb > 0} {#cat abyss_sw_exs {$abyss_sw_ed}};
+        };
+        #if {"$abyss_sw_exs" == ""} {#var abyss_sw_exs {-}};
+    };
+};
+
+#alias {_abyss_sw_dsay} {#showme {<139>ABYSS-DIFF<088> %1}};
+#alias {_abyss_sw_dbad} {#showme {<139>ABYSS-DIFF<088> <119>%1<088>}};
+
+#NOP -- Compare level %1 of runs %2 (A) and %3 (B). abyss_sw_dn = differences, abyss_sw_dcmp 1 when the level was in both runs.;
+#alias {_abyss_sw_dlevel} {
+    #var abyss_sw_dn 0;
+    #var abyss_sw_dcmp 0;
+    #var abyss_sw_dl %1;
+    #var abyss_sw_ina 0;
+    #var abyss_sw_inb 0;
+    #if {&{abyss_runs[%2][lv][%1][sig]}} {#var abyss_sw_ina 1};
+    #if {&{abyss_runs[%3][lv][%1][sig]}} {#var abyss_sw_inb 1};
+    #if {!$abyss_sw_ina || !$abyss_sw_inb} {
+        #if {$abyss_sw_ina} {_abyss_sw_dsay {L%1 only in run %2}} {_abyss_sw_dsay {L%1 only in run %3}};
+    } {
+        #var abyss_sw_dcmp 1;
+        #var abyss_sw_da {$abyss_runs[%2][lv][%1]};
+        #var abyss_sw_db {$abyss_runs[%3][lv][%1]};
+        #if {"$abyss_sw_da[w]x$abyss_sw_da[h]" != "$abyss_sw_db[w]x$abyss_sw_db[h]"} {
+            #math abyss_sw_dn {$abyss_sw_dn + 1};
+            _abyss_sw_dbad {L%1 SHAPE $abyss_sw_da[w]x$abyss_sw_da[h] -> $abyss_sw_db[w]x$abyss_sw_db[h] (center $abyss_sw_da[cx],$abyss_sw_da[cy] -> $abyss_sw_db[cx],$abyss_sw_db[cy]), rooms not compared};
+        } {
+            #if {"$abyss_sw_da[cx],$abyss_sw_da[cy]" != "$abyss_sw_db[cx],$abyss_sw_db[cy]"} {
+                #math abyss_sw_dn {$abyss_sw_dn + 1};
+                _abyss_sw_dbad {L%1 CENTER moved $abyss_sw_da[cx],$abyss_sw_da[cy] -> $abyss_sw_db[cx],$abyss_sw_db[cy] (offsets below from run %3)};
+            };
+            #var abyss_sw_ra {$abyss_sw_da[sig]};
+            #var abyss_sw_rb {$abyss_sw_db[sig]};
+            #replace abyss_sw_ra {/} {;};
+            #replace abyss_sw_rb {/} {;};
+            #list abyss_sw_la create {$abyss_sw_ra};
+            #list abyss_sw_lb create {$abyss_sw_rb};
+            #var abyss_sw_cells {};
+            #var abyss_sw_yy 0;
+            #foreach {$abyss_sw_ra} {abyss_sw_row} {
+                #var abyss_sw_xx 0;
+                #parse {$abyss_sw_row} {abyss_sw_ch} {
+                    #var abyss_sw_cells[${abyss_sw_xx}_${abyss_sw_yy}] {$abyss_sw_ch};
+                    #math abyss_sw_xx {$abyss_sw_xx + 1};
+                };
+                #math abyss_sw_yy {$abyss_sw_yy + 1};
+            };
+            #var abyss_sw_yy 0;
+            #foreach {$abyss_sw_rb} {abyss_sw_row} {
+                #var abyss_sw_xx 0;
+                #parse {$abyss_sw_row} {abyss_sw_ch} {
+                    #var abyss_sw_c0 {$abyss_sw_cells[${abyss_sw_xx}_${abyss_sw_yy}]};
+                    #if {"$abyss_sw_c0" != "$abyss_sw_ch"} {
+                        #math abyss_sw_dn {$abyss_sw_dn + 1};
+                        _abyss_sw_exs $abyss_sw_c0;
+                        #var abyss_sw_ea {$abyss_sw_exs};
+                        _abyss_sw_exs $abyss_sw_ch;
+                        #var abyss_sw_eb2 {$abyss_sw_exs};
+                        #var abyss_sw_gain {};
+                        #var abyss_sw_lost {};
+                        #foreach {n;e;s;w} {abyss_sw_ed} {
+                            #var abyss_sw_ha 0;
+                            #var abyss_sw_hb 0;
+                            #regexp {$abyss_sw_ea} {$abyss_sw_ed} {#var abyss_sw_ha 1};
+                            #regexp {$abyss_sw_eb2} {$abyss_sw_ed} {#var abyss_sw_hb 1};
+                            #if {$abyss_sw_hb && !$abyss_sw_ha} {#cat abyss_sw_gain {$abyss_sw_ed}};
+                            #if {$abyss_sw_ha && !$abyss_sw_hb} {#cat abyss_sw_lost {$abyss_sw_ed}};
+                        };
+                        #var abyss_sw_why {};
+                        #if {"$abyss_sw_gain" != ""} {#var abyss_sw_why { +$abyss_sw_gain}};
+                        #if {"$abyss_sw_lost" != ""} {#cat abyss_sw_why { -$abyss_sw_lost}};
+                        #math abyss_sw_ox {$abyss_sw_xx - $abyss_sw_db[cx]};
+                        #math abyss_sw_oy {$abyss_sw_yy - $abyss_sw_db[cy]};
+                        #if {$abyss_sw_ox > 0} {#var abyss_sw_ox {+$abyss_sw_ox}};
+                        #if {$abyss_sw_oy > 0} {#var abyss_sw_oy {+$abyss_sw_oy}};
+                        _abyss_sw_dbad {L%1 room $abyss_sw_xx,$abyss_sw_yy (center $abyss_sw_ox,$abyss_sw_oy) exits $abyss_sw_ea -> $abyss_sw_eb2$abyss_sw_why};
+                    };
+                    #math abyss_sw_xx {$abyss_sw_xx + 1};
+                };
+                #math abyss_sw_yy {$abyss_sw_yy + 1};
+            };
+        };
+        #if {$abyss_sw_dn == 0} {
+            #showme {<139>ABYSS-DIFF<088> <129>L%1 same<088> ($abyss_sw_db[w]x$abyss_sw_db[h], $abyss_sw_db[rooms] rooms)};
+        } {
+            #var abyss_sw_cf {};
+            #if {"$abyss_sw_da[conf]" != "" && "$abyss_sw_da[need]" != "" && $abyss_sw_da[conf] >= $abyss_sw_da[need] && $abyss_sw_da[need] > 0} {#var abyss_sw_cf {, it was CONFIRMED in run %2 (the Abyss may have reset)}};
+            #if {"$abyss_sw_cf" == "" && "$abyss_sw_db[conf0]" != "" && "$abyss_sw_db[need]" != "" && $abyss_sw_db[conf0] >= $abyss_sw_db[need] && $abyss_sw_db[need] > 0} {#var abyss_sw_cf {, it was CONFIRMED before run %3 (the Abyss may have reset)}};
+            #if {$abyss_sw_dn == 1} {#var abyss_sw_dw {difference}} {#var abyss_sw_dw {differences}};
+            _abyss_sw_dbad {L%1 CHANGED: $abyss_sw_dn $abyss_sw_dw$abyss_sw_cf};
+        };
+    };
+};
+
+#NOP -- abyssdiff [level|all] [runA] [runB]: layout differences between two runs, one line each, then one summary line per level;
+#alias {abyssdiff} {
+    #var abyss_sw_dlv {%1};
+    #if {"$abyss_sw_dlv" == ""} {#var abyss_sw_dlv all};
+    #var abyss_sw_ka {};
+    #var abyss_sw_kb {};
+    #if {"%2" != ""} {_abyss_sw_runkey {%2};#var abyss_sw_ka {$abyss_sw_rk}};
+    #if {"%3" != ""} {_abyss_sw_runkey {%3};#var abyss_sw_kb {$abyss_sw_rk}};
+    #if {"%2" == "" || "%3" == ""} {
+        #var abyss_sw_p1 {};
+        #var abyss_sw_p2 {};
+        #foreach {*abyss_runs[]} {abyss_sw_i} {#var abyss_sw_p1 {$abyss_sw_p2};#var abyss_sw_p2 {$abyss_sw_i}};
+        #if {"%2" == ""} {#var abyss_sw_ka {$abyss_sw_p1};#var abyss_sw_kb {$abyss_sw_p2}};
+        #if {"%2" != "" && "%3" == ""} {#var abyss_sw_kb {$abyss_sw_p2}};
+    };
+    #if {"$abyss_sw_ka" == "" || "$abyss_sw_kb" == ""} {
+        _abyss_sw_say {abyssdiff needs two stored runs (abyssruns lists them): abyssdiff [level|all] [runA] [runB]};
+    } {
+        #if {"$abyss_sw_dlv" != "all" && "$abyss_sw_dlv" != "%d"} {
+            _abyss_sw_say {abyssdiff [level|all] [runA] [runB], the level is a number or all};
+        } {
+            _abyss_sw_dsay {run $abyss_sw_ka ($abyss_runs[$abyss_sw_ka][id]) -> run $abyss_sw_kb ($abyss_runs[$abyss_sw_kb][id]), level $abyss_sw_dlv, room x,y from the NW corner};
+            #var abyss_sw_dall {};
+            #if {"$abyss_sw_dlv" == "all"} {
+                #foreach {*abyss_runs[$abyss_sw_ka][lv][]} {abyss_sw_i} {#var abyss_sw_dall[$abyss_sw_i] 1};
+                #foreach {*abyss_runs[$abyss_sw_kb][lv][]} {abyss_sw_i} {#var abyss_sw_dall[$abyss_sw_i] 1};
+            } {
+                #var abyss_sw_dall[$abyss_sw_dlv] 1;
+            };
+            #var abyss_sw_dsame 0;
+            #var abyss_sw_dchg 0;
+            #foreach {*abyss_sw_dall[]} {abyss_sw_dli} {
+                _abyss_sw_dlevel $abyss_sw_dli $abyss_sw_ka $abyss_sw_kb;
+                #if {$abyss_sw_dcmp} {#if {$abyss_sw_dn == 0} {#math abyss_sw_dsame {$abyss_sw_dsame + 1}} {#math abyss_sw_dchg {$abyss_sw_dchg + 1}}};
+            };
+            #if {$abyss_sw_dchg == 0} {
+                #showme {<139>ABYSS-DIFF<088> <129>summary: $abyss_sw_dsame levels same, none changed<088>};
+            } {
+                _abyss_sw_dbad {summary: $abyss_sw_dsame levels same, $abyss_sw_dchg changed};
+            };
+        };
+    };
+};
+
+#class {abyss_sw} {close};
+
+#NOP -- Runtime state lives outside the class so reading this file again does not drop a run in progress;
+#if {!&{abyss_sw_cap}} {#var abyss_sw_cap 10};
+#if {!&{abyss_sw[on]}} {#var abyss_sw {{on}{0}{phase}{idle}}};
+#if {!&{abyss_sw_pq}} {#list abyss_sw_pq create {}};
+#if {!&{abyss_sw_gen}} {#var abyss_sw_gen 0};
+_abyss_sw_load;

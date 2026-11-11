@@ -1,0 +1,124 @@
+#NOP -- cable: Abyss level sweeper (+abyss-sweep). Probes each level for its NW corner, sweeps every room once,;
+#NOP -- returns to the center, learns the layout, then d. Logic and commands in chars/cable/abyss_sweep.tin.;
+#NOP -- Kept as its own file so the upstream random stepper common/bot/bots/abyss.tin stays as it is.;
+#NOP -- Start it inside an Abyss plane. It refuses outside the Abyss and while another bot is running.;
+
+#NOP -- cable: the sweep logic needs chars/cable/abyss_sweep.tin (normally read by chars/cable/config.tin);
+#if {!&{abyss_sw_loaded}} {#read chars/cable/abyss_sweep.tin};
+#NOP -- cable: the start room is the Abyssmal Portal 5159 (where .abyss ends). From there this takes the portal, waits for the Abyss plane room, then reads this file again to start the sweep. In an Abyss plane it starts at once as before.;
+#alias {_abyss_sw_portal_wait} {
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] > 0} {
+        #showme {<179>abyss-sweep<088> through the portal, starting the sweep};
+        #read common/bot/bots/abyss-sweep.tin;
+        #NOP -- the +bot alias already ran its .. (unaliased above) before the portal, so kick off the first step here;
+        ..
+    } {
+        #math abyss_sw_ptries {$abyss_sw_ptries + 1};
+        #NOP -- Workaround: the room feed can stay silent after a reload. After 3 s without an Abyss room assume the arrival: the portal always leads to the center of level 1.;
+        #if {$abyss_sw_ptries == 3 && $abyss_sw_r[lv] == 0} {
+            #var room[name] {The 1st Plane of The Abyss (e,w,s,n,d,u)};
+            #var room_short {The 1st Plane of The Abyss (e,w,s,n,d,u)};
+            #showme {<179>abyss-sweep<088> no room line after the portal, assuming level 1 center};
+        };
+        #if {$abyss_sw_ptries >= 10} {
+            #showme {<179>abyss-sweep<088> no Abyss room 10 s after portal, not starting};
+            #unvar abyss_sw_ptries
+        } {
+            #delay {abyss_sw_portal} {_abyss_sw_portal_wait} {1}
+        }
+    }
+};
+#NOP -- the MIP room name decides, not room_short or the map pointer: room_short can be stale from an earlier Abyss visit (the sweep then started at the portal), and the pointer stays on 5159 inside the unmapped Abyss.;
+#NOP -- #regexp, not =~: the =~ operator never matched in a local tt++ 2.02.61 test;
+#var abyss_sw_atp 0;
+#regexp {$room[name]} {Abyssmal Portal} {#var abyss_sw_atp 1};
+#NOP -- Workaround: empty room name (feed silent after a reload) and the map says 5159: assume the portal room;
+#if {!$abyss_sw_atp && "$room[name]" == ""} {
+    #map get roomvnum abyss_sw_av;
+    #if {"$abyss_sw_av" == "5159"} {
+        #var abyss_sw_atp 1;
+        #showme {<179>abyss-sweep<088> no room name, assuming the Abyssmal Portal room (map says 5159)};
+    };
+};
+#if {$abyss_sw_atp} {
+    #NOP -- the +bot alias runs .. next, which would go to the game as text without a loaded bot;
+    #alias {..} {#unalias {..}};
+    #var abyss_sw_ok 0;
+    #var abyss_sw_ptries 0;
+    #showme {<179>abyss-sweep<088> at the Abyssmal Portal, taking the portal};
+    portal;
+    #undelay {abyss_sw_portal};
+    #delay {abyss_sw_portal} {_abyss_sw_portal_wait} {1};
+} {
+    _abyss_sw_preflight;
+};
+
+#if {$abyss_sw_ok} {
+    #class {bot} {kill};
+    #class {bot} {open};
+
+    #var {area} {The Abyss};
+    #NOP -- every step goes through .botStep below, so no check_room;
+    #var check_room 0;
+
+    #var bot_message_1 '---- ABYSS LEVEL SWEEP (cable) ----';
+    #showme $bot_message_1;
+
+    #NOP -- no fixed path, the steps come from the room exits;
+    #var {bot[path]} {};
+
+    #NOP -- same mobs as common/bot/bots/abyss.tin;
+    #list botmobs clear;
+    #list botmobs add {{{long} {A small fire mite} {target} {mite}}};
+    #list botmobs add {{{long} {%p} {target} {demon}}};
+
+    #class {bot} {close};
+    #read common/bot/generic.tin;
+
+    #NOP -- Overrides of generic.tin, defined after it in class bot so .stop removes them with the bot.;
+    #NOP -- They are copies of the generic.tin ones with the hooks marked cable. If generic.tin changes these must be updated.;
+    #class {bot} {open};
+
+    #alias {.botStopWalking} {
+        #map get roomvnum bot[curVnum];
+        #var bot[walk] 0;
+        #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+        #NOP -- cable: track the position and the level from this room line;
+        _abyss_sw_arrive;
+    };
+
+    #alias {.botStep} {
+        #if !$bot[paused] {
+            #if {$bloodarc_active} {
+                #if !$bot[holding] {
+                    #var bot[holding] 1;
+                    #echo {<cfb>   BOT HOLDING: BLOODARC IS ACTIVE   <088>};
+                };
+            } {
+                #var bot[holding] 0;
+                #NOP -- cable: the next step comes from the sweep, never from bot[steps];
+                _abyss_sw_step;
+            };
+        };
+    };
+
+    #NOP -- cable: the restart after a kill (generic BOT REGISTERED KILL action, .bot) and the stuck ticker come here.;
+    #NOP -- _abyss_sw_resume glances only when no move is in flight, so that glance's room line is never taken for a move.;
+    #alias {..} {.unpause;_abyss_sw_resume};
+
+    #alias {.stop} {
+        #NOP -- cable: stop the sweep first (its delays and watch actions);
+        #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {.stop}};
+        .backupBot;
+        #if {"$botstack_fight" == "1"} {.stack_end};
+        #unvar bot;
+        #unalias {..};
+        #class {bot} {kill};
+        #echo {Bot killed.};
+        #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
+    };
+
+    #class {bot} {close};
+    _abyss_sw_start;
+};

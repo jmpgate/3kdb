@@ -1,0 +1,453 @@
+#NOP ======================================================================;
+#NOP -- Abyss stairs helpers (chars/cable/abyss_stairs.tin, read from chars/cable/config.tin after abyss_sweep.tin). No bot, no triggers.;
+#NOP --   abyssdive <n>        n d in one burst, read the real level, start +abyss-sweep there (see below).;
+#NOP --   abyssup              .stop first (any bot, also +abyss-sweep, when one is loaded), glance, read the level N from the room name;
+#NOP --                        1.5 s later, then one burst of moves: west w-1 and south h-1 to the SW corner, extra moves bounce off;
+#NOP --                        the wall, then north and east to the center, the only room with u and d, then u N times, N-1 of them reach the;
+#NOP --                        level 1 center and the last one leaves the Abyss.;
+#NOP --   abyssup portal on|off  also portal at the very end (off by default).;
+#NOP --   abyssmappos          the last tracked position (abyss_pos) and the stairs of that level.;
+#NOP -- Size and center of level N: the stairs record abyss_stairs, written by the sweep when it measures a level, file;
+#NOP --   chars/cable/private/abyss_pos.tin, else the learned layout abyss_lv, else ASSUMED: odd squares, three levels per size,;
+#NOP --   S = 2 * ceil(N / 3) + 1 (1-3 3x3, 4-6 5x5, 7-9 7x7 ...), center in the middle. Mobs only block d, so a step is never;
+#NOP --   handled for a block, run abyssup again if one fails. The .stop first ends a running sweep cleanly (its own .stop).;
+#NOP ======================================================================;
+
+#class {abyss_up} {kill};
+#class {abyss_up} {open};
+
+#alias {_abyss_up_say} {#showme {<139>ABYSS-UP<088> %1}};
+
+#alias {abyssup} {
+    #if {"%1" == "portal"} {
+        #if {"%2" == "on"} {#var abyss_up_portal 1} {#if {"%2" == "off"} {#var abyss_up_portal 0}};
+        _abyss_up_say {portal $abyss_up_portal (portal at the end of the burst). abyssup portal on|off};
+    } {
+        #if {"%1" != ""} {
+            _abyss_up_say {abyssup (no argument) climbs out of the Abyss, abyssup portal on|off};
+        } {
+            #NOP -- .stop only exists while a bot is loaded, without one it would go to the game as text;
+            #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
+            #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssup}};
+            _abyss_up_say {glance, then the burst in 1.5 s};
+            glance;
+            #delay {abyss_up_wait} {_abyss_up_go} {1.5};
+        };
+    };
+};
+
+#NOP -- The burst. Size from abyss_stairs, then abyss_lv, then the assumed odd square of three levels per size;
+#alias {_abyss_up_go} {
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_up_say {refused: +abyss-sweep started meanwhile};
+    } {
+        _abyss_sw_parse;
+        #var abyss_up_n $abyss_sw_r[lv];
+        #if {"$abyss_up_n" == "" || "$abyss_up_n" == "0"} {
+            _abyss_up_say {not in an Abyss plane or the level is not readable (room: $abyss_sw_r[name]), nothing sent};
+        } {
+            _abyss_up_size $abyss_up_n;
+            #var abyss_up_nu $abyss_up_n;
+            #var abyss_up_cmd {};
+            _abyss_up_corner;
+            _abyss_up_add u $abyss_up_nu;
+            #if {"$abyss_up_portal" == "1"} {_abyss_up_add portal 1};
+            _abyss_up_say {level $abyss_up_n, ${abyss_up_w}x$abyss_up_h center $abyss_up_cx,$abyss_up_cy from $abyss_up_src: w $abyss_up_nw, s $abyss_up_ns, n $abyss_up_nn, e $abyss_up_ne, u $abyss_up_nu};
+            #if {"$abyss_up_cmd" != ""} {$abyss_up_cmd};
+        };
+    };
+};
+
+#NOP -- Size and center of level %1 into abyss_up_w h cx cy and abyss_up_src: stairs record, learned layout, else assumed;
+#alias {_abyss_up_size} {
+    #if {&{abyss_stairs[%1][w]}} {
+        #var abyss_up_w $abyss_stairs[%1][w];
+        #var abyss_up_h $abyss_stairs[%1][h];
+        #var abyss_up_cx $abyss_stairs[%1][cx];
+        #var abyss_up_cy $abyss_stairs[%1][cy];
+        #var abyss_up_src {stairs record ($abyss_stairs[%1][src])};
+    } {
+        #if {&{abyss_lv[%1][w]}} {
+            #var abyss_up_w $abyss_lv[%1][w];
+            #var abyss_up_h $abyss_lv[%1][h];
+            #var abyss_up_cx $abyss_lv[%1][cx];
+            #var abyss_up_cy $abyss_lv[%1][cy];
+            #var abyss_up_src {learned layout};
+        } {
+            #math abyss_up_w {2 * ((%1 + 2) / 3) + 1};
+            #var abyss_up_h $abyss_up_w;
+            #math abyss_up_cx {($abyss_up_w - 1) / 2};
+            #var abyss_up_cy $abyss_up_cx;
+            #var abyss_up_src {ASSUMED size (odd squares, three levels per size)};
+        };
+    };
+    #math abyss_up_nw {$abyss_up_w - 1};
+    #math abyss_up_ns {$abyss_up_h - 1};
+    #math abyss_up_nn {$abyss_up_h - 1 - $abyss_up_cy};
+    #var abyss_up_ne $abyss_up_cx;
+};
+
+#NOP -- The blind corner burst to the center appended to abyss_up_cmd: all west, all south, then north and east to the center;
+#alias {_abyss_up_corner} {
+    _abyss_up_add w $abyss_up_nw;
+    _abyss_up_add s $abyss_up_ns;
+    _abyss_up_add n $abyss_up_nn;
+    _abyss_up_add e $abyss_up_ne;
+};
+
+#NOP -- Append command %1 %2 times to abyss_up_cmd;
+#alias {_abyss_up_add} {
+    #if {%2 > 0} {
+        #loop 1 %2 abyss_up_i {
+            #if {"$abyss_up_cmd" == ""} {#var abyss_up_cmd {%1}} {#cat abyss_up_cmd {;%1}};
+        };
+    };
+};
+
+#NOP -- Last tracked position and the stairs of that level;
+#alias {abyssmappos} {
+    #if {"$abyss_sw[on]" == "1"} {_abyss_sw_posmark 0};
+    #if {&abyss_pos[] == 0} {
+        _abyss_up_say {no position stored yet (the sweep writes it to $abyss_sw_pfile)};
+    } {
+        #var abyss_up_l $abyss_pos[level];
+        _abyss_up_say {last position: level $abyss_up_l room $abyss_pos[x],$abyss_pos[y] (x east, y south from the $abyss_pos[ref] room) at $abyss_pos[ts]};
+        #if {&{abyss_stairs[$abyss_up_l][w]}} {
+            #var abyss_up_st {$abyss_stairs[$abyss_up_l]};
+            _abyss_up_say {stairs of level $abyss_up_l: ${abyss_up_st[w]}x$abyss_up_st[h], center $abyss_up_st[cx],$abyss_up_st[cy] from the NW corner, $abyss_up_st[se] east $abyss_up_st[sn] north from the SW corner ($abyss_up_st[src])};
+            #if {"$abyss_pos[ref]" == "nw"} {
+                #math abyss_up_dx {$abyss_up_st[cx] - $abyss_pos[x]};
+                #math abyss_up_dy {$abyss_up_st[cy] - $abyss_pos[y]};
+                #var abyss_up_m {};
+                #if {$abyss_up_dx > 0} {#cat abyss_up_m {$abyss_up_dx e }};
+                #if {$abyss_up_dx < 0} {#math abyss_up_dx {0 - $abyss_up_dx};#cat abyss_up_m {$abyss_up_dx w }};
+                #if {$abyss_up_dy > 0} {#cat abyss_up_m {$abyss_up_dy s}};
+                #if {$abyss_up_dy < 0} {#math abyss_up_dy {0 - $abyss_up_dy};#cat abyss_up_m {$abyss_up_dy n}};
+                #if {"$abyss_up_m" == ""} {#var abyss_up_m {none, it is the stairs room}};
+                _abyss_up_say {moves from there to the stairs: $abyss_up_m};
+            };
+        } {
+            _abyss_up_say {no stairs record for level $abyss_up_l yet};
+        };
+    };
+};
+
+#NOP ---------------------------------------------------------------- abyssdive;
+#NOP -- abyssdive <n>: .stop first (any bot), a glance, then from the Abyssmal Portal room portal (waits up to 10 s for the Abyss room), then;
+#NOP -- exactly n d in one burst (you must stand in a center, each d lands in the next center). After 2 s plus 0.05 s per d a glance,;
+#NOP -- the real level is read from the room name (not counted), abyss_pos is set to that center and +abyss-sweep starts there.;
+#NOP -- The level cap counts levels swept from where the sweep starts: abyssdive 100 with cap 10 sweeps levels 101 to 110.;
+#alias {abyssdive} {
+    #var abyss_dive_ok 0;
+    #regexp {%1} {^%d$} {#if {%1 > 0} {#var abyss_dive_ok 1}};
+    #if {!$abyss_dive_ok || "%2" != ""} {
+        _abyss_up_say {usage: abyssdive <number of d to send>, e.g. abyssdive 100, from a center or the Abyssmal Portal room};
+    } {
+        #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
+        #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssdive}};
+        #line quiet #undelay {abyss_dive_wait};
+        #line quiet #undelay {abyss_dive_read};
+        #line quiet #undelay {abyss_dive_pw};
+        #var abyss_dive_n %1;
+        _abyss_up_say {glance, then the dive in 1.5 s};
+        glance;
+        #delay {abyss_dive_pw} {_abyss_dive_where} {1.5};
+    };
+};
+
+#NOP -- Where are we (after the glance): an Abyss plane dives at once, the Abyssmal Portal room takes the portal first;
+#alias {_abyss_dive_where} {
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_up_say {refused: +abyss-sweep started meanwhile};
+    } {
+        _abyss_sw_parse;
+        #var abyss_dive_atp 0;
+        #regexp {$abyss_sw_r[name]} {Abyssmal Portal} {#var abyss_dive_atp 1};
+        #if {&{room[name]}} {#regexp {$room[name]} {Abyssmal Portal} {#var abyss_dive_atp 1}};
+        #if {$abyss_sw_r[lv] > 0} {
+            _abyss_dive_burst;
+        } {
+            #if {$abyss_dive_atp} {
+                _abyss_up_say {at the Abyssmal Portal, taking the portal first};
+                #var abyss_dive_pt 0;
+                portal;
+                #delay {abyss_dive_pw} {_abyss_dive_pwait} {1};
+            } {
+                _abyss_up_say {not in an Abyss plane or at the Abyssmal Portal (room: $abyss_sw_r[name]), nothing sent};
+            };
+        };
+    };
+};
+
+#alias {_abyss_dive_pwait} {
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] > 0} {
+        _abyss_dive_burst;
+    } {
+        #math abyss_dive_pt {$abyss_dive_pt + 1};
+        #if {$abyss_dive_pt >= 10} {
+            _abyss_up_say {no Abyss room 10 s after portal, no dive};
+        } {
+            #delay {abyss_dive_pw} {_abyss_dive_pwait} {1};
+        };
+    };
+};
+
+#alias {_abyss_dive_burst} {
+    #var abyss_dive_lv0 $abyss_sw_r[lv];
+    #var abyss_dive_cmd {};
+    #loop 1 $abyss_dive_n abyss_dive_i {#if {"$abyss_dive_cmd" == ""} {#var abyss_dive_cmd {d}} {#cat abyss_dive_cmd {;d}}};
+    #math abyss_dive_exp {$abyss_dive_lv0 + $abyss_dive_n};
+    #math abyss_dive_settle {2 + $abyss_dive_n * 0.05};
+    _abyss_up_say {level $abyss_dive_lv0: $abyss_dive_n d in one burst, reading the level in $abyss_dive_settle s};
+    $abyss_dive_cmd;
+    #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {$abyss_dive_settle};
+};
+
+#NOP -- HOOK for later: the game line for a refused d (blocked going down) is not known yet. When it is, add in this file;
+#NOP -- #action {^<that line>} {_abyss_dive_blocked} {1} and fill this alias. It does nothing now.;
+#alias {_abyss_dive_blocked} {#nop};
+
+#alias {_abyss_dive_read} {
+    _abyss_sw_parse;
+    #var abyss_dive_lv $abyss_sw_r[lv];
+    #if {"$abyss_dive_lv" == "" || "$abyss_dive_lv" == "0"} {
+        _abyss_up_say {after the dive: not in an Abyss plane or the level is not readable (room: $abyss_sw_r[name]), the sweep is not started};
+    } {
+        #if {$abyss_dive_lv != $abyss_dive_exp} {
+            _abyss_up_say {after the dive: level $abyss_dive_lv, not $abyss_dive_exp ($abyss_dive_lv0 + $abyss_dive_n): some d did not go through, using level $abyss_dive_lv};
+        } {
+            _abyss_up_say {after the dive: level $abyss_dive_lv as expected};
+        };
+        #format abyss_dive_now {%t} {%Y-%m-%d %H:%M:%S};
+        #if {$abyss_sw_r[u] || $abyss_sw_r[d]} {
+            #if {&{abyss_stairs[$abyss_dive_lv][cx]}} {
+                #var abyss_pos {{level}{$abyss_dive_lv}{x}{$abyss_stairs[$abyss_dive_lv][cx]}{y}{$abyss_stairs[$abyss_dive_lv][cy]}{ref}{nw}{ts}{$abyss_dive_now}};
+            } {
+                #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{center}{ts}{$abyss_dive_now}};
+            };
+        } {
+            #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{unknown room}{ts}{$abyss_dive_now}};
+        };
+        _abyss_sw_possave;
+        _abyss_up_say {starting +abyss-sweep on level $abyss_dive_lv, cap $abyss_sw_cap levels from here};
+        _abyss_dive_startbot;
+    };
+};
+
+#NOP -- The start of +abyss-sweep (common/bot/bots.tin) without the map walk: the bot list values, the bot file, update_xp, .pre_bot_check, ..;
+#alias {_abyss_dive_startbot} {
+    #var bot[alias] abyss-sweep;
+    #loop 1 &botlist_alias[] abyss_dive_i {
+        #if {"$botlist_alias[$abyss_dive_i]" == "abyss-sweep"} {
+            #var bot[loop] $botlist_loop[$abyss_dive_i];
+            #var bot[playercheck] $botlist_playercheck[$abyss_dive_i];
+            #var bot[start_vnum] $botlist_start_vnum[$abyss_dive_i];
+            #var bot[file] $botlist_file[$abyss_dive_i];
+        };
+    };
+    #if {!&{bot[file]}} {#var bot[file] abyss-sweep};
+    #read common/bot/bots/abyss-sweep.tin;
+    update_xp start;
+    .pre_bot_check;
+    ..;
+};
+
+#NOP ---------------------------------------------------------------- gather, resume, next;
+#NOP -- abyss gather: pause the sweep where it is (point saved), then one burst: the rest of this level's sweep to the center when it is;
+#NOP -- known (stored path, or the learned layout and the rooms not swept yet), else the way to the center, else the blind corner burst.;
+#NOP -- Stays paused in the center so the hunters of this level come to you. abyss resume walks back and carries on.;
+#alias {_abyss_gather} {
+    #if {!&{abyss_up_gt}} {#var abyss_up_gt 0};
+    #if {"$abyss_sw[on]" == "1" && &abyss_sw_pq[] > 0 && $abyss_up_gt < 10} {
+        #NOP -- a move is in flight: hold the next step and wait for its room line, so the position stays tracked;
+        #var abyss_sw[hold] 1;
+        #var abyss_sw[holdwhy] {gather};
+        #math abyss_up_gt {$abyss_up_gt + 1};
+        #delay {abyss_up_gw} {_abyss_gather} {0.3};
+    } {
+        #var abyss_up_gt 0;
+        _abyss_gather2;
+    };
+};
+
+#alias {_abyss_gather2} {
+    #if {"$abyss_sw[on]" != "1"} {
+        _abyss_up_say {no sweep running: blind corner burst to the center, nothing to resume};
+        _abyss_up_blind;
+    } {
+        _abyss_sw_trusted;
+        _abyss_sw_pausehere;
+        #var abyss_up_how {};
+        #var abyss_up_cmd {};
+        #if {$abyss_sw_trust && "$abyss_sw[phase]" != "down"} {
+            #var abyss_sw_gm 0;
+            #if {"$abyss_sw[mode]" != "known"} {_abyss_sw_gridmerge};
+            _abyss_sw_planrest;
+            #if {"$abyss_sw_plan" != "" || "$abyss_sw[x]_$abyss_sw[y]" == "$abyss_sw[ck]"} {
+                #var abyss_up_cmd {$abyss_sw_plan};
+                #if {"$abyss_sw[mode]" == "known"} {
+                    #var abyss_up_how {the rest of the stored path};
+                } {
+                    #if {$abyss_sw_gm} {#var abyss_up_how {the rooms not swept yet (learned layout), then the center}} {#var abyss_up_how {the known way to the center}};
+                };
+                #regexp {$abyss_sw[ck]} {^%d_%d$} {#var abyss_sw[x] &1;#var abyss_sw[y] &2};
+            };
+        };
+        #if {"$abyss_up_how" == ""} {
+            _abyss_up_size $abyss_sw[lv];
+            _abyss_up_corner;
+            #var abyss_up_how {the blind corner burst, $abyss_up_src};
+            #var abyss_sw[lost] {blind gather burst};
+        };
+        #var abyss_sw[gathered] 1;
+        #if {"$abyss_up_cmd" == ""} {#list abyss_up_cl clear} {#list abyss_up_cl create {$abyss_up_cmd}};
+        _abyss_up_say {gather on level $abyss_sw[lv]: sweep paused, &abyss_up_cl[] moves in one burst, $abyss_up_how. Paused in the center, abyss resume goes back and carries on};
+        #if {"$abyss_up_cmd" != ""} {$abyss_up_cmd};
+    };
+};
+
+#NOP -- Blind corner burst to the center of the level you are on (from the last room line, no glance);
+#alias {_abyss_up_blind} {
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] > 0} {
+        _abyss_up_size $abyss_sw_r[lv];
+        #var abyss_up_cmd {};
+        _abyss_up_corner;
+        #if {"$abyss_up_cmd" != ""} {$abyss_up_cmd};
+    } {
+        _abyss_up_say {not in an Abyss plane, nothing sent};
+    };
+};
+
+#alias {_abyss_resume} {
+    #if {"$abyss_sw[on]" == "1" && "$abyss_sw[gathered]" == "1" && &{abyss_sw_rp[lv]}} {
+        #var abyss_sw[gathered] 0;
+        #if {"$abyss_sw[lost]" != ""} {
+            _abyss_up_say {the position after the gather is not tracked: probing level $abyss_sw[lv] again from here};
+            .unpause;
+            #var bot[walk] 0;
+            glance;
+        } {
+            #if {"$abyss_sw[mode]" != "known"} {_abyss_sw_gridmerge};
+            #var abyss_sw_rk2 {$abyss_sw_rp[x]_$abyss_sw_rp[y]};
+            #var abyss_sw_bres {};
+            #if {"$abyss_sw[x]_$abyss_sw[y]" != "$abyss_sw_rk2"} {_abyss_sw_bfs k {} {$abyss_sw_rk2}};
+            #if {"$abyss_sw_bres" == ""} {#list abyss_sw_rt clear} {#list abyss_sw_rt create {$abyss_sw_bres}};
+            #var abyss_sw[phase] {route};
+            _abyss_up_say {resume: &abyss_sw_rt[] moves back to the saved point, then the sweep carries on};
+            .unpause;
+            #var bot[walk] 0;
+            glance;
+        };
+    } {
+        #if {&{abyss_resume[level]}} {
+            _abyss_up_say {no paused sweep in memory (saved point: level $abyss_resume[level] room $abyss_resume[x],$abyss_resume[y] from the $abyss_resume[ref] corner), abyss sweep starts the level again};
+        } {
+            _abyss_up_say {nothing to resume (abyss gather saves the point)};
+        };
+    };
+};
+
+#NOP -- abyss next: .stop any bot, glance, the way to the center: the tracked route when the sweep knows it, else the blind corner;
+#NOP -- burst, then d, then like abyssdive: read the level and start the sweep there.;
+#alias {_abyss_next} {
+    #if {!&{abyss_up_nt}} {#var abyss_up_nt 0};
+    #if {"$abyss_sw[on]" == "1" && &abyss_sw_pq[] > 0 && $abyss_up_nt < 10} {
+        #NOP -- a move is in flight: hold the next step and wait for its room line, so the route from here is right;
+        #var abyss_sw[hold] 1;
+        #var abyss_sw[holdwhy] {next};
+        #math abyss_up_nt {$abyss_up_nt + 1};
+        #delay {abyss_up_gw} {_abyss_next} {0.3};
+    } {
+        #var abyss_up_nt 0;
+        _abyss_next2;
+    };
+};
+
+#alias {_abyss_next2} {
+    #var abyss_up_rok 0;
+    #var abyss_up_route {};
+    #if {"$abyss_sw[on]" == "1"} {
+        _abyss_sw_trusted;
+        #if {$abyss_sw_trust} {
+            #var abyss_sw_bres {};
+            #if {"$abyss_sw[x]_$abyss_sw[y]" != "$abyss_sw[ck]"} {_abyss_sw_bfs k {} {$abyss_sw[ck]}};
+            #if {"$abyss_sw_bres" != "" || "$abyss_sw[x]_$abyss_sw[y]" == "$abyss_sw[ck]"} {
+                #var abyss_up_route {$abyss_sw_bres};
+                #var abyss_up_rlv $abyss_sw[lv];
+                #var abyss_up_rok 1;
+            };
+        };
+    };
+    #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
+    #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyss next}};
+    _abyss_up_say {glance, then the way to the center and d in 1.5 s};
+    glance;
+    #delay {abyss_dive_pw} {_abyss_next_go} {1.5};
+};
+
+#alias {_abyss_next_go} {
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] == 0} {
+        _abyss_up_say {not in an Abyss plane, nothing sent};
+    } {
+        #var abyss_up_cmd {};
+        #if {$abyss_up_rok && "$abyss_up_rlv" == "$abyss_sw_r[lv]"} {
+            #var abyss_up_cmd {$abyss_up_route};
+            #var abyss_up_how {tracked route};
+        } {
+            _abyss_up_size $abyss_sw_r[lv];
+            _abyss_up_corner;
+            #var abyss_up_how {blind corner burst, $abyss_up_src};
+        };
+        #if {"$abyss_up_cmd" == ""} {#var abyss_up_cmd {d}} {#cat abyss_up_cmd {;d}};
+        #var abyss_dive_n 1;
+        #var abyss_dive_lv0 $abyss_sw_r[lv];
+        #math abyss_dive_exp {$abyss_dive_lv0 + 1};
+        _abyss_up_say {level $abyss_dive_lv0: to the center ($abyss_up_how), then d};
+        $abyss_up_cmd;
+        #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {2};
+    };
+};
+
+#NOP ---------------------------------------------------------------- the abyss command;
+#NOP -- One table drives the menu and the dispatch: sub, the alias it runs (gets the remaining words), arguments, what it does.;
+#var abyss_cmds {
+    {1} {{sub}{sweep}{run}{+abyss-sweep}{args}{}{desc}{start the level sweep, also from the Abyssmal Portal room}}
+    {2} {{sub}{stop}{run}{abyssmapstop}{args}{}{desc}{stop the sweep (or a pending up or dive)}}
+    {3} {{sub}{up}{run}{abyssup}{args}{}{desc}{.stop, glance, corner burst to the center, then u once per level}}
+    {4} {{sub}{dive}{run}{abyssdive}{args}{<n>}{desc}{n d in one burst from a center or the portal room, then sweep there}}
+    {5} {{sub}{gather}{run}{_abyss_gather}{args}{}{desc}{pause the sweep, burst the rest of this level to the center, stay}}
+    {6} {{sub}{resume}{run}{_abyss_resume}{args}{}{desc}{after gather: walk back to the saved point and carry on}}
+    {7} {{sub}{next}{run}{_abyss_next}{args}{}{desc}{to the center of this level, d, sweep the next level}}
+    {8} {{sub}{pos}{run}{abyssmappos}{args}{}{desc}{last tracked position and the stairs of that level}}
+    {9} {{sub}{stat}{run}{abyssmapstat}{args}{}{desc}{sweep state, stored levels, runs, position}}
+    {10} {{sub}{runs}{run}{abyssruns}{args}{[max <n>]}{desc}{stored runs, max sets how many are kept}}
+    {11} {{sub}{diff}{run}{abyssdiff}{args}{[level|all] [runA] [runB]}{desc}{layout differences between two runs}}
+    {12} {{sub}{cap}{run}{abyssmap}{args}{[n]}{desc}{level cap, counted from the level the sweep starts on}}
+    {13} {{sub}{check}{run}{abyssmapcheck}{args}{}{desc}{what the sweep would do in this room, sends nothing}}
+};
+
+#alias {abyss} {
+    #var abyss_c_sub {%1};
+    #var abyss_c_run {};
+    #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "$abyss_c_sub"} {#var abyss_c_run {$abyss_cmds[$abyss_c_i][run]}}};
+    #if {"$abyss_c_run" == ""} {
+        #if {"$abyss_c_sub" != "" && "$abyss_c_sub" != "help"} {_abyss_up_say {unknown: abyss $abyss_c_sub}};
+        #showme {<139>abyss <sub> [args]<088>   (the old names abyssmap, abyssup, abyssdive, abyssruns ... keep working)};
+        #foreach {*abyss_cmds[]} {abyss_c_i} {
+            #format abyss_c_ln {  abyss %-7s %-26s %s} {$abyss_cmds[$abyss_c_i][sub]} {$abyss_cmds[$abyss_c_i][args]} {$abyss_cmds[$abyss_c_i][desc]};
+            #showme {$abyss_c_ln};
+        };
+        #showme {  e.g. abyss dive 100, abyss cap 10, abyss diff 4 3 5, abyss gather then abyss resume};
+    } {
+        #if {"%2" == ""} {$abyss_c_run} {$abyss_c_run %2 %3 %4};
+    };
+};
+
+#class {abyss_up} {close};
+
+#if {!&{abyss_up_portal}} {#var abyss_up_portal 0};
+#NOP -- the stairs and position data are read by abyss_sweep.tin (_abyss_sw_posload). Read it here too when this file is read alone;
+#if {!&{abyss_stairs}} {#if {&{abyss_sw_loaded}} {_abyss_sw_posload}};

@@ -302,6 +302,7 @@
 #NOP -------------------------- Fantasy Steppers ----------------------------------;
 
 .add_bot {abyss} {abyss} {The Abyss} {26522} {0} {1};
+.add_bot {abyss-sweep} {abyss-sweep} {The Abyss: level sweep from the Abyssmal Portal, learns each level (cable)} {5159} {0} {1};
 .add_bot {catacombs} {catacombs} {Catacombs} {7996} {1} {1};
 .add_bot {catacombs} {catacombs2} {Catacombs v2.0} {20967} {1} {1};
 .add_bot {catacombs-easy} {catacombs2-easy} {Catacombs v2.0 - No Duke/Runner} {20967} {1} {1};
@@ -339,7 +340,7 @@
 .add_bot {anthole} {ants} {Ant Hole} {12441} {1} {1};
 .add_bot {cubes} {cubes} {Westersea: Cubes & Jellies} {6176} {1} {1};
 .add_bot {jellies} {jellies} {Westersea: Jellies} {6176} {1} {1};
-.add_bot {big_pedes} {big_pedes} {Centipedes: BigPedes} {13636} {1} {1};
+.add_bot {big_pedes} {big_pedes} {Centipedes: BigPedes} {13634} {1} {1};
 .add_bot {czodiacs} {zodiacs} {Celestial Zodiacs: All targets (light)} {53582} {0} {0};
 .add_bot {czodiacs_noboss} {zodiacs-noboss} {Celestial Zodiacs: No Aeonos (light)} {53582} {0} {0};
 .add_bot {czodiacs2} {zodiacs2} {Celestial Zodiacs: All targets (shadows)} {53582} {0} {0};
