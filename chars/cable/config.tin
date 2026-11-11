@@ -33,12 +33,20 @@
 #read chars/cable/react.tin;
 #NOP -- CMC-660 counting, rotation and heal harvest (cmc, cmcscan, cmcgo, cmcoff, cmcsafe);
 #read chars/cable/cmc.tin;
+#NOP -- Abyss level sweeper for +abyss-sweep (abyssmap, abyssmapstop, abyssmapstat, abyssmapcheck, abyssconfirm, abyssforget, abyssruns, abyssdiff);
+#read chars/cable/abyss_sweep.tin;
+#NOP -- Abyss stairs: abyssup (burst to the level 1 center), abyssmappos (last position and stairs), after abyss_sweep.tin;
+#read chars/cable/abyss_stairs.tin;
 #NOP -- Extra manual soul crush by stamina and profession boosts (scx on|off|status|set, tp.scx, strategy scx), saved with the strategies;
 #NOP -- Owl rune when the target is under rolm_owl_hp percent (5), not in rounds 3 to 5 (common/strategy.tin);
 #var rolm_owl_late 1;
 #read chars/cable/scx.tin;
 #NOP -- Power batching (batch|tp.batch): due powers in one round up to the scx cap, off by default;
 #read chars/cable/batch.tin;
+#NOP -- Game reflex list tracking and the wanted set (rfx, rfx sync, clear, sc, ww, keep, fix, want), wraps the reflex and tt aliases;
+#read chars/cable/reflexmgr.tin;
+#NOP -- Mob count per room and wwmode, ww instead of soul crush on a stack (wwmode on|off|status, mobc), swaps the reflexes via reflexmgr;
+#read chars/cable/mobcount.tin;
 
 #NOP -- Time regression attempt logger to chars/cable/private/trlog.log (trlog on|off|status|summary), on by default;
 #read chars/cable/trlog.tin;
