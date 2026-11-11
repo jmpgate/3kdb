@@ -1,0 +1,408 @@
+#NOP ======================================================================;
+#NOP mobcount + wwmode: counts the attackable mobs in the room and switches the attack from soul crush to whirlwind. Private to cable.;
+#NOP Stand alone, works with or without a bot. Needs nothing from a bot file.;
+#NOP;
+#NOP COUNT: mobc_n is the number of attackable mobs here. Source: room[mobs] from common/room.tin (the -M-_ room lines of every;
+#NOP room display, glance and look), the same list stack.tin and afarm trust. Familiars and mage summons are already left out;
+#NOP by room.tin, players are a separate list. Left out here: names matching mobc_ignore (steed, construct, follower ...),;
+#NOP and when mobc_only is set, names not matching it. While a bot runs and mobc_botonly is 1, only its target mobs count.;
+#NOP Rechecks: every new room list (a VARIABLE UPDATED room event, debounced), mob arrival and leave lines, mob deaths;
+#NOP (deathReport[mob_killed] from common/corpsetrig.tin), fight start, and a safety recount every second (no game command).;
+#NOP Arrival, leave and death adjust the count at once and, with glance on, send one glance (at most one per mobc_ggap seconds,;
+#NOP never while a bot runs, the bot glances itself). In a long fight with no fresh room list, one glance every mobc_refresh seconds.;
+#NOP;
+#NOP WWMODE (off until wwmode on, saved): ww when mobc_n >= mobc_hi (2), back to [sc when mobc_n < mobc_lo (1), so a fight;
+#NOP that started on a stack keeps ww down to its last mob (wwmode lo 2 drops at one mob). Also back to [sc when stamina (gp2);
+#NOP falls under mobc_min (33), and ww again only above mobc_resume (45). A flip waits mobc_dwell seconds after the last one.;
+#NOP;
+#NOP ENGINE reflex (default): the swap is done in the game reflex list by reflexmgr.tin: the [sc reflexes go out and a;
+#NOP ww reflex at gp2 >mobc_min% goes in, back again at the end. The game then fires exactly one ww a round on its own round;
+#NOP timer, stops by itself under the stamina floor, and nothing is sent per round from here, so there is no double send.;
+#NOP ENGINE client (fallback, or when reflexmgr is not loaded): tt off (the [sc game alias does nothing, like stack.tin) and;
+#NOP one ww per game round from the ticker (mip round changed and 1.9 s since the last), tt again at the end.;
+#NOP Stands down while a stack bot fight (common/bot/stack.tin) or afarmww runs, they do their own ww.;
+#NOP scx (scx.tin) sends no extra [sc while wwmode is in ww (mobc_ww 1). ksc and the bot kill aliases are left as they are.;
+#NOP;
+#NOP COMMANDS: mobc (count and list), wwmode on|off|status|help, wwmode engine reflex|client, wwmode hi|lo|min|resume|dwell <n>,;
+#NOP wwmode glance on|off, wwmode botonly on|off, wwmode ignore add|del <text>, wwmode only add|del <text>|clear, wwmode debug on|off.;
+#NOP Settings are saved in chars/cable/private/mobcount.tin.;
+#NOP ======================================================================;
+
+#class {mobc_mod} {kill};
+#class {mobc_mod} {open};
+
+#alias {_mobc_now} {#format mobc_now {%T}; #format mobc_us {%U}};
+
+#NOP -- gp2 percent into mobc_pct (100 when the max is not known yet);
+#alias {_mobc_pct} {
+    #var mobc_pct 100;
+    #if {&{my[gp2][max]}} {#if {$my[gp2][max] > 0} {#math mobc_pct {$my[gp2][current] * 100 / $my[gp2][max]}}};
+};
+
+#NOP -- Does a mob name count, into mobc_ok;
+#alias {_mobc_counts} {
+    #var mobc_ok 1;
+    #var mobc_nm {%0};
+    #foreach {$mobc_ignore} {mobc_p} {#if {"$mobc_p" != ""} {#regexp {$mobc_nm} {%i$mobc_p} {#var mobc_ok 0}}};
+    #if {$mobc_ok && "$mobc_only" != ""} {
+        #var mobc_ok 0;
+        #foreach {$mobc_only} {mobc_p} {#if {"$mobc_p" != ""} {#regexp {$mobc_nm} {%i$mobc_p} {#var mobc_ok 1}}};
+    };
+};
+
+#NOP -- Rebuild the working list mobc_list from room[mobs], then count;
+#alias {_mobc_room} {
+    #list mobc_list clear;
+    #var mobc_bot 0;
+    #if {"$bot[active]" == "1" && $mobc_botonly} {#var mobc_bot 1};
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] mobc_i {
+            #var mobc_take 1;
+            #if {$mobc_bot && "$room[mobs][$mobc_i][botTarget]" != "1"} {#var mobc_take 0};
+            #if {$mobc_take} {#list mobc_list add {$room[mobs][$mobc_i][name]}};
+        };
+    };
+    #var mobc_rsize &room[mobs][];
+    #var mobc_lastrv {$room_short};
+    _mobc_now;
+    #var mobc_lastparse $mobc_now;
+    #var mobc_src room;
+    _mobc_count;
+};
+
+#NOP -- Count the working list into mobc_n, then decide;
+#alias {_mobc_count} {
+    #var mobc_old $mobc_n;
+    #var mobc_n 0;
+    #if {&mobc_list[] > 0} {
+        #loop 1 &mobc_list[] mobc_i {
+            _mobc_counts $mobc_list[$mobc_i];
+            #if {$mobc_ok} {#math mobc_n {$mobc_n + 1}};
+        };
+    };
+    #if {$mobc_dbg && $mobc_n != $mobc_old} {#showme {<138>[mobc] count $mobc_old -> $mobc_n ($mobc_src)<088>}};
+    _mobc_eval;
+};
+
+#NOP -- Arrival line: count it now, confirm with a glance;
+#alias {_mobc_arrive} {
+    #var mobc_an {%1};
+    #if {"$mobc_an" == "%*{:|\[|\]|following}%*"} {#NOP} {
+        #list mobc_list add {$mobc_an};
+        #var mobc_src est;
+        _mobc_count;
+        _mobc_glance arrive;
+    };
+};
+
+#NOP -- Remove the first working list entry whose name contains %0 (no case), mobc_rm 1 when one was removed;
+#alias {_mobc_remove} {
+    #var mobc_rm 0;
+    #var mobc_rn {%0};
+    #if {"$mobc_rn" != "" && &mobc_list[] > 0} {
+        #loop 1 &mobc_list[] mobc_i {
+            #if {!$mobc_rm} {
+                #regexp {$mobc_list[$mobc_i]} {%i$mobc_rn} {#list mobc_list delete $mobc_i; #var mobc_rm 1};
+            };
+        };
+    };
+};
+
+#alias {_mobc_leave} {
+    #var mobc_ln {%1};
+    #if {"$mobc_ln" == "%*{:|\[|\]|following}%*" || "%2" == "%*following%*"} {#NOP} {
+        _mobc_remove $mobc_ln;
+        #if {$mobc_rm} {#var mobc_src est; _mobc_count; _mobc_glance leave};
+    };
+};
+
+#alias {_mobc_died} {
+    #var mobc_dn {%0};
+    _mobc_remove $mobc_dn;
+    #if {$mobc_rm} {#var mobc_src est; _mobc_count};
+    _mobc_glance death;
+};
+
+#NOP -- One glance, rate limited, only while wwmode is on, never while a bot runs (the bot glances itself);
+#alias {_mobc_glance} {
+    #if {$mobc_on && $mobc_glance_on && "$bot[active]" != "1"} {
+        _mobc_now;
+        #math mobc_gw {$mobc_us - $mobc_lastglance_us};
+        #if {$mobc_gw >= $mobc_ggap * 1000000} {
+            #undelay {mobc_gl};
+            #var mobc_lastglance $mobc_now;
+            #var mobc_lastglance_us $mobc_us;
+            #math mobc_glances {$mobc_glances + 1};
+            #if {$mobc_dbg} {#showme {<138>[mobc] glance (%1)<088>}};
+            glance;
+        } {
+            #math mobc_gw {($mobc_ggap * 1000000 - $mobc_gw) / 1000000.0 + 0.05};
+            #undelay {mobc_gl};
+            #delay {mobc_gl} {_mobc_glance later} {$mobc_gw};
+        };
+    };
+};
+
+#NOP -- Something else runs its own whirlwind: a stack bot fight or afarmww;
+#alias {_mobc_busy} {
+    #var mobc_busy 0;
+    #if {"$botstack_fight" == "1"} {#var mobc_busy 1};
+    #if {"$bot[active]" == "1" && "$afarm_stack" == "1"} {#var mobc_busy 1};
+};
+
+#NOP -- The decision. Flips via _mobc_set, at most one per mobc_dwell seconds (a pending one runs when the wait ends);
+#alias {_mobc_eval} {
+    _mobc_pct;
+    _mobc_busy;
+    #var mobc_want $mobc_mode;
+    #var mobc_why {};
+    #if {!$mobc_on || $mobc_busy} {
+        #var mobc_want sc;
+        #if {$mobc_busy} {#var mobc_why {other ww bot}} {#var mobc_why {wwmode off}};
+    } {
+        #if {"$mobc_mode" == "ww"} {
+            #if {$mobc_n < $mobc_lo} {#var mobc_want sc; #var mobc_why {count}};
+            #if {"$mobc_want" == "ww" && $mobc_pct < $mobc_min} {#var mobc_want sc; #var mobc_why {low stamina}; #var mobc_low 1};
+        } {
+            #var mobc_need $mobc_min;
+            #if {$mobc_low} {#var mobc_need $mobc_resume};
+            #if {$mobc_n >= $mobc_hi && $mobc_pct >= $mobc_need} {#var mobc_want ww; #var mobc_low 0};
+            #if {$mobc_low && $mobc_pct >= $mobc_resume} {#var mobc_low 0};
+        };
+    };
+    #if {"$mobc_want" != "$mobc_mode"} {
+        _mobc_now;
+        #math mobc_dw {$mobc_us - $mobc_lastflip_us};
+        #if {$mobc_dw >= $mobc_dwell * 1000000 || "$mobc_why" == "{wwmode off|other ww bot}"} {
+            _mobc_set $mobc_want {$mobc_why};
+        } {
+            #math mobc_dw {($mobc_dwell * 1000000 - $mobc_dw) / 1000000.0 + 0.05};
+            #undelay {mobc_dwl};
+            #delay {mobc_dwl} {_mobc_eval} {$mobc_dw};
+        };
+    };
+};
+
+#NOP -- Switch: _mobc_set ww|sc {reason};
+#alias {_mobc_set} {
+    _mobc_now;
+    #var mobc_mode %1;
+    #var mobc_lastflip $mobc_now;
+    #var mobc_lastflip_us $mobc_us;
+    #math mobc_flips {$mobc_flips + 1};
+    #var mobc_eng $mobc_engine;
+    #if {"$mobc_eng" == "reflex" && !&{rfx_loaded}} {#var mobc_eng client};
+    #if {"%1" == "ww"} {
+        #var mobc_ww 1;
+        #var mobc_used $mobc_eng;
+        #showme {<178>wwmode: WW now, $mobc_n mobs, gp2 $mobc_pct%, engine $mobc_eng<088>};
+        #if {"$mobc_eng" == "reflex"} {
+            #var rfx_wwpct_save $rfx_wwpct;
+            #var rfx_wwpct $mobc_min;
+            _rfx_profile ww;
+        } {
+            #var mobc_ttoff 1;
+            tt off;
+        };
+    } {
+        #var mobc_ww 0;
+        #showme {<178>wwmode: back to [sc, $mobc_n mobs, gp2 $mobc_pct%, %2<088>};
+        #if {"$mobc_used" == "reflex" && &{rfx_loaded}} {
+            #if {&{rfx_wwpct_save}} {#var rfx_wwpct $rfx_wwpct_save};
+            _rfx_profile sc;
+        };
+        #if {$mobc_ttoff} {#var mobc_ttoff 0; tt};
+        #var mobc_used {};
+    };
+};
+
+#NOP -- Every second: fight start and end, recount if the room list changed without an event, stamina, client ww, slow refresh;
+#alias {_mobc_tick} {
+    _mobc_now;
+    #var mobc_rd 0;
+    #if {&{mip[round]}} {#var mobc_rd $mip[round]};
+    #if {"$mobc_rd" == ""} {#var mobc_rd 0};
+    #if {$mobc_rd > 0 && !$mobc_inf} {
+        #var mobc_inf 1;
+        #var mobc_fstart $mobc_now;
+        #if {$mobc_dbg} {#showme {<138>[mobc] fight start<088>}};
+        _mobc_room_if_fresh;
+    };
+    #if {$mobc_rd == 0 && $mobc_inf} {#var mobc_inf 0};
+    #NOP -- the event can miss a list that only grew, so compare size and room;
+    #if {"$mobc_src" == "room"} {
+        #if {&room[mobs][] != $mobc_rsize || "$room_short" != "$mobc_lastrv"} {_mobc_room} {_mobc_eval};
+    } {
+        _mobc_eval;
+    };
+    #NOP -- client engine: one ww per game round;
+    #if {$mobc_ww && "$mobc_used" == "client" && $mobc_inf && $mobc_n > 0} {
+        _mobc_pct;
+        #format mobc_us {%U};
+        #math mobc_ugap {$mobc_us - $mobc_wwt};
+        #if {$mobc_rd != $mobc_wwr && $mobc_ugap >= 1900000 && $mobc_pct > $mobc_min} {
+            #var mobc_wwr $mobc_rd;
+            #var mobc_wwt $mobc_us;
+            #math mobc_wwsent {$mobc_wwsent + 1};
+            ww;
+        };
+    };
+    #NOP -- slow refresh in a long fight with no new room list;
+    #if {$mobc_on && $mobc_inf && $mobc_glance_on} {
+        #math mobc_age {$mobc_now - $mobc_lastparse};
+        #math mobc_gage {$mobc_now - $mobc_lastglance};
+        #if {$mobc_age >= $mobc_refresh && $mobc_gage >= $mobc_refresh} {_mobc_glance refresh};
+    };
+};
+
+#NOP -- At fight start the working list is right unless it was estimated, then trust the room list again only if it is newer;
+#alias {_mobc_room_if_fresh} {#if {"$mobc_src" == "room"} {_mobc_room} {_mobc_eval}};
+
+#NOP ---------- save and load ----------;
+#var mobc_names {on;hi;lo;min;resume;dwell;engine;glance_on;ggap;refresh;botonly;ignore;only};
+#alias {_mobc_save} {
+    #system {mkdir -p chars/cable/private};
+    #class mobc_state kill;
+    #class mobc_state open;
+    #foreach {$mobc_names} {mobc_sn} {#var xmobc_$mobc_sn {${mobc_$mobc_sn}}};
+    #class mobc_state close;
+    #class mobc_state write chars/cable/private/mobcount.tin;
+};
+#alias {_mobc_load} {
+    #script {mobc_file} {test -f chars/cable/private/mobcount.tin && echo 1 || echo 0};
+    #if {"$mobc_file[1]" == "1"} {
+        #read chars/cable/private/mobcount.tin;
+        #foreach {$mobc_names} {mobc_sn} {#if {&{xmobc_$mobc_sn}} {#var mobc_$mobc_sn {${xmobc_$mobc_sn}}}};
+    };
+};
+
+#NOP ---------- commands ----------;
+#alias {mobc} {
+    _mobc_pct;
+    #showme {<178>mobc: $mobc_n attackable here ($mobc_src), room list &room[mobs][], gp2 $mobc_pct%<088>};
+    #if {&mobc_list[] > 0} {
+        #loop 1 &mobc_list[] mobc_i {
+            _mobc_counts $mobc_list[$mobc_i];
+            #if {$mobc_ok} {#var mobc_t {+}} {#var mobc_t {-}};
+            #showme {<178>  $mobc_t $mobc_list[$mobc_i]<088>};
+        };
+    };
+};
+
+#alias {_mobc_status} {
+    _mobc_pct;
+    _mobc_busy;
+    #if {$mobc_on} {#var mobc_ts on} {#var mobc_ts off};
+    #if {$mobc_ww} {#var mobc_ms WW} {#var mobc_ms {[sc}};
+    #showme {<178>wwmode: $mobc_ts, now $mobc_ms, engine $mobc_engine, count $mobc_n (ww at >= $mobc_hi, back under $mobc_lo), gp2 $mobc_pct% (min $mobc_min, resume $mobc_resume), dwell $mobc_dwell s<088>};
+    #showme {<178>  glance $mobc_glance_on (gap $mobc_ggap s, refresh $mobc_refresh s), botonly $mobc_botonly, busy $mobc_busy, flips $mobc_flips, glances $mobc_glances<088>};
+    #showme {<178>  ignore: $mobc_ignore<088>};
+    #if {"$mobc_only" != ""} {#showme {<178>  only: $mobc_only<088>}};
+};
+
+#NOP -- edit a list setting kept as text with semicolons: _mobc_ledit <var> add|del <text>;
+#alias {_mobc_ledit} {
+    #var mobc_lt {%3};
+    #list mobc_tmp create {${%1}};
+    #if {"${%1}" == ""} {#list mobc_tmp clear};
+    #if {"%2" == "add" && "$mobc_lt" != ""} {#list mobc_tmp add {$mobc_lt}};
+    #if {"%2" == "del" && &mobc_tmp[] > 0} {
+        #loop &mobc_tmp[] 1 mobc_i {#if {"$mobc_tmp[$mobc_i]" === "$mobc_lt"} {#list mobc_tmp delete $mobc_i}};
+    };
+    #var mobc_lj {};
+    #if {&mobc_tmp[] > 0} {#foreach {$mobc_tmp[%*]} {mobc_p} {#if {"$mobc_lj" == ""} {#var mobc_lj {$mobc_p}} {#var mobc_lj {$mobc_lj;$mobc_p}}}};
+    #var %1 {$mobc_lj};
+};
+
+#alias {wwmode} {
+    #switch {"%1"} {
+        #case {"on"} {#var mobc_on 1; _mobc_save; _mobc_room; _mobc_status};
+        #case {"off"} {#var mobc_on 0; _mobc_save; _mobc_eval; _mobc_status};
+        #case {"status"} {_mobc_status};
+        #case {""} {_mobc_status};
+        #case {"engine"} {
+            #if {"%2" == "{reflex|client}"} {
+                #if {$mobc_ww} {#showme {<118>wwmode: switch the engine while back on [sc (wwmode off first)<088>}} {#var mobc_engine %2; _mobc_save};
+            } {#showme {<118>usage: wwmode engine reflex|client<088>}};
+            _mobc_status;
+        };
+        #case {"{hi|lo|min|resume|dwell|ggap|refresh}"} {
+            #regexp {%2} {^%d$} {#var mobc_%1 %2; _mobc_save; _mobc_eval; _mobc_status} {#showme {<118>usage: wwmode %1 <number><088>}};
+        };
+        #case {"glance"} {#if {"%2" == "on"} {#var mobc_glance_on 1} {#var mobc_glance_on 0}; _mobc_save; _mobc_status};
+        #case {"botonly"} {#if {"%2" == "on"} {#var mobc_botonly 1} {#var mobc_botonly 0}; _mobc_save; _mobc_room};
+        #case {"debug"} {#if {"%2" == "on"} {#var mobc_dbg 1} {#var mobc_dbg 0}};
+        #case {"ignore"} {
+            #if {"%2" == "{add|del}"} {#format mobc_lt {%p} {%3 %4 %5 %6}; _mobc_ledit mobc_ignore %2 {$mobc_lt}; _mobc_save; _mobc_count};
+            #showme {<178>wwmode ignore: $mobc_ignore<088>};
+        };
+        #case {"only"} {
+            #if {"%2" == "clear"} {#var mobc_only {}} {#if {"%2" == "{add|del}"} {#format mobc_lt {%p} {%3 %4 %5 %6}; _mobc_ledit mobc_only %2 {$mobc_lt}}};
+            _mobc_save;
+            _mobc_count;
+            #showme {<178>wwmode only: $mobc_only<088>};
+        };
+        #default {
+            #showme {<178>wwmode on|off|status             ww instead of [sc when $mobc_hi or more mobs are here<088>};
+            #showme {<178>wwmode engine reflex|client     game reflex swap (default) or client sends one ww a round<088>};
+            #showme {<178>wwmode hi|lo <n>                ww at count >= hi, back to [sc at count < lo<088>};
+            #showme {<178>wwmode min|resume <pct>         stamina floor for ww, and the level to go back to ww after it<088>};
+            #showme {<178>wwmode dwell|ggap|refresh <s>   seconds between flips, between glances, refresh in a long fight<088>};
+            #showme {<178>wwmode glance|botonly|debug on|off,  wwmode ignore|only add|del <text>, wwmode only clear,  mobc<088>};
+        };
+    };
+};
+
+#NOP -- Room list changes (clear on every new room or look, then the first add): recount when the burst of mob lines is over;
+#event {VARIABLE UPDATED room} {#if {"%2" == "room[mobs]"} {#delay {mobc_rc} {_mobc_room} {0.3}}};
+#NOP -- A death from common/corpsetrig.tin;
+#event {VARIABLE UPDATED deathReport} {#if {"%2" == "deathReport[mob_killed]"} {_mobc_died %1}};
+
+#NOP -- Arrivals and leaves. Priority 9 so any other trigger on the same line wins (tt++ runs one action per line).;
+#action {^%* arrives.$} {_mobc_arrive {%1}} {9};
+#action {^%* arrives hunting %*.$} {_mobc_arrive {%1}} {9};
+#action {^%* arrives from %*.$} {_mobc_arrive {%1}} {9};
+#action {^%* leaves %*.$} {_mobc_leave {%1} {%2}} {9};
+
+#ticker {mobc_tick} {_mobc_tick} {1};
+
+#class {mobc_mod} {close};
+
+#NOP -- State and settings, created once and kept over a re-read;
+#if {&{mobc_on} == 0} {#var mobc_on 0};
+#if {&{mobc_hi} == 0} {#var mobc_hi 2};
+#if {&{mobc_lo} == 0} {#var mobc_lo 1};
+#if {&{mobc_min} == 0} {#var mobc_min 33};
+#if {&{mobc_resume} == 0} {#var mobc_resume 45};
+#if {&{mobc_dwell} == 0} {#var mobc_dwell 4};
+#if {&{mobc_engine} == 0} {#var mobc_engine reflex};
+#if {&{mobc_glance_on} == 0} {#var mobc_glance_on 1};
+#if {&{mobc_ggap} == 0} {#var mobc_ggap 4};
+#if {&{mobc_refresh} == 0} {#var mobc_refresh 20};
+#if {&{mobc_botonly} == 0} {#var mobc_botonly 1};
+#if {&{mobc_ignore} == 0} {#var mobc_ignore {shadowbound follower;astral construct;steed;familiar}};
+#if {&{mobc_only} == 0} {#var mobc_only {}};
+#if {&{mobc_dbg} == 0} {#var mobc_dbg 0};
+#if {&{mobc_n} == 0} {#var mobc_n 0};
+#if {&{mobc_list} == 0} {#list mobc_list clear};
+#if {&{mobc_src} == 0} {#var mobc_src room};
+#if {&{mobc_rsize} == 0} {#var mobc_rsize 0};
+#if {&{mobc_lastrv} == 0} {#var mobc_lastrv {}};
+#if {&{mobc_mode} == 0} {#var mobc_mode sc};
+#if {&{mobc_ww} == 0} {#var mobc_ww 0};
+#if {&{mobc_used} == 0} {#var mobc_used {}};
+#if {&{mobc_ttoff} == 0} {#var mobc_ttoff 0};
+#if {&{mobc_low} == 0} {#var mobc_low 0};
+#if {&{mobc_inf} == 0} {#var mobc_inf 0};
+#if {&{mobc_lastflip} == 0} {#var mobc_lastflip 0};
+#if {&{mobc_lastglance} == 0} {#var mobc_lastglance 0};
+#if {&{mobc_lastglance_us} == 0} {#var mobc_lastglance_us 0};
+#if {&{mobc_lastflip_us} == 0} {#var mobc_lastflip_us 0};
+#if {&{mobc_lastparse} == 0} {#var mobc_lastparse 0};
+#if {&{mobc_wwr} == 0} {#var mobc_wwr -1};
+#if {&{mobc_wwt} == 0} {#var mobc_wwt 0};
+#if {&{mobc_wwsent} == 0} {#var mobc_wwsent 0};
+#if {&{mobc_flips} == 0} {#var mobc_flips 0};
+#if {&{mobc_glances} == 0} {#var mobc_glances 0};
+_mobc_load;
+#var mobc_loaded 1;

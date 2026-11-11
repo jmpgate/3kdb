@@ -298,12 +298,12 @@ _scx_save;
     #if {$scx_n > $scx_max} {#var scx_n $scx_max};
 };
 
-#NOP -- Called every beat from _cable_beat while in combat and scx is on. Once per game round, never in a stack mode fight.;
+#NOP -- Called every beat from _cable_beat while in combat and scx is on. Once per game round, never in a stack mode fight, never while wwmode (mobcount.tin) is in ww.;
 #alias {_scx_beat} {
     #NOP -- Time the lit flags every beat, the rest once per game round;
     _scx_lit;
     #if {$scxab_on == 1} {_scxab_beat};
-    #if {$mip[round] > 0 && $mip[round] != $scx_last && !$idle_flag && "$botstack_fight" != "1"} {
+    #if {$mip[round] > 0 && $mip[round] != $scx_last && !$idle_flag && "$botstack_fight" != "1" && "$mobc_ww" != "1"} {
         #var scx_last $mip[round];
         _scx_count;
         #if {$scx_n > 0 && $scx_pause != 1} {#loop 1 $scx_n scx_i {[sc}};

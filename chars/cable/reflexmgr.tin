@@ -1,0 +1,627 @@
+#NOP ======================================================================;
+#NOP reflexmgr: keeps track of the mud side reflex list and keeps it the way you want it. Private to cable.;
+#NOP The game allows 5 reflexes in total (Count : used/5). Each fires its command every round its condition holds.;
+#NOP;
+#NOP COMMANDS;
+#NOP   rfx                  compact report from the table (no game command), counts [sc and ww, flags duplicates, ww plus [sc overlap, cap;
+#NOP   rfx sync             sends reflex and reads the report into the table;
+#NOP   rfx clear <stat>     sends reflex clear <stat> (hp sp gp1 gp2), then re-reads the report (the clear reply text is not known yet);
+#NOP   rfx sc on|off        put back or take out the [sc reflexes of the wanted set;
+#NOP   rfx ww on|off [pct]  add or remove the ww reflex at gp2 above pct percent (default 33);
+#NOP   rfx keep             the live list becomes the wanted set (like keepp), saved;
+#NOP   rfx fix              send the reflex commands that make the live list match the wanted set;
+#NOP   rfx want             show the wanted set;
+#NOP   rfx auto on|off      one reflex report after login (default on);
+#NOP   rfx help;
+#NOP;
+#NOP HOW IT STAYS CURRENT: a client alias named reflex records every reflex command you or a script sends (typed, aa, rfx, wwmode),;
+#NOP then sends it unchanged. The game confirms each one and the table is updated from the confirmation, no new report needed.;
+#NOP A command with no confirmation within rfx_ack_wait seconds, or a not found reply, marks the table stale and asks for a report.;
+#NOP;
+#NOP WANTED SET (saved in chars/cable/private/reflex.tin): rfx_base (the known rows, [sc ones included), rfx_want_sc, rfx_want_ww, rfx_wwpct.;
+#NOP The first report of a session with no saved file is taken as the wanted set. wwmode (mobcount.tin) switches a runtime;
+#NOP override (rfx_mode ww: [sc rows out, ww row in) and back, it never changes the saved set.;
+#NOP;
+#NOP A swap works per stat and condition: the game removes every reflex with that stat and condition at once (reflex remove gp2 >22%),;
+#NOP so a group that differs is removed and its wanted rows are added again. Removes go first, so the cap of 5 is never passed.;
+#NOP;
+#NOP aa (aliases.tin) still works as before, its two reflex commands are now tracked. tt (aliases.tin) is wrapped here with the same;
+#NOP game command, it also remembers whether the [sc game alias is off (rfx_tt). With tt off the [sc reflexes fire but do nothing.;
+#NOP;
+#NOP GAME TEXT (from cable session logs 2026-11-04 to 11-08 and a live paste 2026-11-10):;
+#NOP   confirmed: the report block, Reflex action for gp2 >33% added., Reflex actions for gp2 >88% removed., Reflex actions for gp2 >60# not found.;
+#NOP   NOT confirmed (guessed, the GUESSED LINES actions below): the reply to reflex clear, the reply when all 5 are used.;
+#NOP ======================================================================;
+
+#class {rfx_mod} {kill};
+#class {rfx_mod} {open};
+
+
+#NOP -- The client side reflex: record, then send unchanged. reflex with no arguments asks for the report.;
+#alias {reflex} {
+    _rfx_out {%0};
+    #if {"%0" === ""} {#send {reflex}} {#send {reflex %0}};
+};
+
+#NOP -- tt wrapper, same game command as aliases.tin (alias [sc soul crush %1 %2), plus the state.;
+#alias {tt} {
+    alias [sc soul crush %1 %2;
+    #if {"%1" === ""} {#var rfx_tt on} {#var rfx_tt {%1}};
+};
+
+#alias {_rfx_now} {#format rfx_now {%T}};
+
+#NOP -- Exact text search in a plain list (no pattern matching, the rows hold [ and %): _rfx_lfind <list> {text}, into rfx_kf;
+#alias {_rfx_lfind} {
+    #var rfx_kf 0;
+    #var rfx_ft {%2};
+    #if {&%1[] > 0} {#loop 1 &%1[] rfx_fi {#if {$rfx_kf == 0 && "$%1[$rfx_fi]" === "$rfx_ft"} {#var rfx_kf $rfx_fi}}};
+};
+#alias {_rfx_ladd_uniq} {
+    _rfx_lfind %1 {%2};
+    #if {$rfx_kf == 0} {#list %1 add {%2}};
+};
+#NOP -- One row of the report, while capturing;
+#alias {_rfx_cap_row} {
+    #if {"$rfx_cst" != ""} {#list rfx_new add {{{s}{$rfx_cst}{c}{%1}{x}{%2}}}};
+};
+
+#NOP -- Record an outgoing reflex command as a pending operation;
+#alias {_rfx_out} {
+    _rfx_now;
+    #var rfx_o {%1};
+    #var rfx_hit 0;
+    #regexp {$rfx_o} {^add %S %S %*$} {
+        #var rfx_hit 1;
+        #format rfx_os {%l} {&1};
+        #list rfx_pend add {{{op}{add}{s}{$rfx_os}{c}{&2}{x}{&3}{t}{$rfx_now}}};
+    };
+    #if {!$rfx_hit} {
+        #regexp {$rfx_o} {^remove %S %S$} {
+            #var rfx_hit 1;
+            #format rfx_os {%l} {&1};
+            #list rfx_pend add {{{op}{remove}{s}{$rfx_os}{c}{&2}{x}{}{t}{$rfx_now}}};
+        };
+    };
+    #if {!$rfx_hit} {
+        #regexp {$rfx_o} {^clear %S$} {
+            #var rfx_hit 1;
+            #format rfx_os {%l} {&1};
+            #list rfx_pend add {{{op}{clear}{s}{$rfx_os}{c}{}{x}{}{t}{$rfx_now}}};
+            #NOP -- The clear reply is not known: forget the stat locally now and re-read the report shortly;
+            _rfx_drop_stat $rfx_os;
+            #undelay {rfx_clr};
+            #delay {rfx_clr} {_rfx_after_clear} {$rfx_clear_wait};
+        };
+    };
+    #if {"$rfx_o" === ""} {#var rfx_expect 1};
+    #if {$rfx_hit} {
+        #undelay {rfx_ackto};
+        #delay {rfx_ackto} {_rfx_ack_timeout} {$rfx_ack_wait};
+    };
+};
+
+#NOP -- Remove every table row of one stat;
+#alias {_rfx_drop_stat} {
+    #if {&rfx_tab[] > 0} {
+        #loop &rfx_tab[] 1 rfx_i {
+            #if {"$rfx_tab[$rfx_i][s]" === "%1"} {#list rfx_tab delete $rfx_i};
+        };
+    };
+};
+
+#NOP -- Remove every table row of one stat and condition, rfx_dropped is how many;
+#alias {_rfx_drop_group} {
+    #var rfx_dropped 0;
+    #if {&rfx_tab[] > 0} {
+        #loop &rfx_tab[] 1 rfx_i {
+            #if {"$rfx_tab[$rfx_i][s]" === "%1" && "$rfx_tab[$rfx_i][c]" === "%2"} {
+                #list rfx_tab delete $rfx_i;
+                #math rfx_dropped {$rfx_dropped + 1};
+            };
+        };
+    };
+};
+
+#NOP -- Index of the first pending op of a kind for stat and condition, into rfx_pi (0 none);
+#alias {_rfx_find_pend} {
+    #var rfx_pi 0;
+    #if {&rfx_pend[] > 0} {
+        #loop 1 &rfx_pend[] rfx_i {
+            #if {$rfx_pi == 0 && "$rfx_pend[$rfx_i][op]" === "%1" && "$rfx_pend[$rfx_i][s]" === "%2"} {
+                #if {"%3" === "" || "$rfx_pend[$rfx_i][c]" === "%3"} {#var rfx_pi $rfx_i};
+            };
+        };
+    };
+};
+
+#NOP -- Game confirmations. %1 add|remove|notfound|clear, %2 stat, %3 condition;
+#alias {_rfx_ack} {
+    #format rfx_as {%l} {%2};
+    #var rfx_ac {%3};
+    #switch {"%1"} {
+        #case {"add"} {
+            _rfx_find_pend add $rfx_as {$rfx_ac};
+            #if {$rfx_pi > 0} {
+                #list rfx_tab add {{{s}{$rfx_as}{c}{$rfx_ac}{x}{$rfx_pend[$rfx_pi][x]}}};
+                #list rfx_pend delete $rfx_pi;
+            } {
+                #NOP -- Added by something we did not see, the command text is unknown;
+                #list rfx_tab add {{{s}{$rfx_as}{c}{$rfx_ac}{x}{?}}};
+                #var rfx_stale 1;
+            };
+            #math rfx_used {$rfx_used + 1};
+        };
+        #case {"remove"} {
+            _rfx_find_pend remove $rfx_as {$rfx_ac};
+            #if {$rfx_pi > 0} {#list rfx_pend delete $rfx_pi};
+            _rfx_drop_group $rfx_as {$rfx_ac};
+            #math rfx_used {$rfx_used - $rfx_dropped};
+            #if {$rfx_dropped == 0} {#var rfx_stale 1};
+        };
+        #case {"notfound"} {
+            _rfx_find_pend remove $rfx_as {$rfx_ac};
+            #if {$rfx_pi > 0} {#list rfx_pend delete $rfx_pi};
+            _rfx_drop_group $rfx_as {$rfx_ac};
+            #if {$rfx_dropped > 0} {
+                #math rfx_used {$rfx_used - $rfx_dropped};
+                #var rfx_stale 1;
+                #showme {<118>rfx: the game had no $rfx_as $rfx_ac reflex but the table did, table was stale<088>};
+            };
+        };
+        #case {"clear"} {
+            _rfx_find_pend clear $rfx_as {};
+            #if {$rfx_pi > 0} {#list rfx_pend delete $rfx_pi};
+            _rfx_drop_stat $rfx_as;
+        };
+        #case {"full"} {
+            #NOP -- The oldest pending add failed;
+            #var rfx_pi 0;
+            #if {&rfx_pend[] > 0} {#loop 1 &rfx_pend[] rfx_i {#if {$rfx_pi == 0 && "$rfx_pend[$rfx_i][op]" === "add"} {#var rfx_pi $rfx_i}}};
+            #if {$rfx_pi > 0} {
+                #showme {<118>rfx: the game refused add $rfx_pend[$rfx_pi][s] $rfx_pend[$rfx_pi][c] $rfx_pend[$rfx_pi][x] (all reflex slots used)<088>};
+                #list rfx_pend delete $rfx_pi;
+            };
+            #var rfx_stale 1;
+        };
+    };
+    #if {&rfx_pend[] == 0} {
+        #undelay {rfx_ackto};
+        _rfx_settled;
+    };
+};
+
+#NOP -- Nothing pending any more: re-read if stale, run a queued apply, check drift;
+#alias {_rfx_settled} {
+    #if {$rfx_stale} {
+        _rfx_sync_soon;
+    } {
+        #if {"$rfx_after" != ""} {
+            #var rfx_after {};
+            _rfx_apply;
+        } {
+            _rfx_drift;
+        };
+    };
+};
+
+#NOP -- A pending command got no confirmation in time;
+#alias {_rfx_ack_timeout} {
+    #if {&rfx_pend[] > 0} {
+        #var rfx_ml {};
+        #foreach {$rfx_pend[%*]} {rfx_p} {#var rfx_ml {$rfx_ml [$rfx_p[op] $rfx_p[s] $rfx_p[c] $rfx_p[x]]}};
+        #showme {<118>rfx: no game reply seen for$rfx_ml, reading the report again (paste the reply line so it can be matched)<088>};
+        #list rfx_pend clear;
+        #var rfx_stale 1;
+        _rfx_sync_soon;
+    };
+};
+
+#NOP -- After a clear (reply text unknown) read the report again;
+#alias {_rfx_after_clear} {
+    #var rfx_stale 1;
+    #list rfx_pend clear;
+    #undelay {rfx_ackto};
+    _rfx_sync_soon;
+};
+
+#NOP -- Ask for a report, at most once per rfx_sync_gap seconds;
+#alias {_rfx_sync_soon} {
+    _rfx_now;
+    #math rfx_sg {$rfx_now - $rfx_lastreq};
+    #if {$rfx_sg >= $rfx_sync_gap} {
+        #var rfx_lastreq $rfx_now;
+        reflex;
+    } {
+        #math rfx_sg {$rfx_sync_gap - $rfx_sg};
+        #undelay {rfx_resync};
+        #delay {rfx_resync} {_rfx_sync_soon} {$rfx_sg};
+    };
+};
+
+#NOP ---------- report capture ----------;
+#alias {_rfx_cap_start} {
+    #list rfx_new clear;
+    #var rfx_cst {};
+    #var rfx_capturing 1;
+    #class rfx_cap kill;
+    #class rfx_cap open;
+    #action {^ {[A-Z][A-Z0-9]*}%s(%d/%d):$} {#format rfx_cst {%l} {%%1}} {3};
+    #action {^   {[<>=][^ ]+}%s: "%*"$} {_rfx_cap_row {%%1} {%%3}} {3};
+    #action {^ Count : %d/%d$} {#var rfx_used %%1;#var rfx_max %%2} {3};
+    #class rfx_cap close;
+    #undelay {rfx_capto};
+    #delay {rfx_capto} {_rfx_cap_end} {4};
+};
+
+#alias {_rfx_cap_end} {
+    #undelay {rfx_capto};
+    #class rfx_cap kill;
+    #if {$rfx_capturing} {
+        #var rfx_capturing 0;
+        #if {&rfx_new[] > 0} {#var rfx_tab $rfx_new} {#list rfx_tab clear};
+        _rfx_now;
+        #var rfx_synced $rfx_now;
+        #var rfx_stale 0;
+        #var rfx_expect 0;
+        #NOP -- The report is the state after everything sent before it;
+        #list rfx_pend clear;
+        #undelay {rfx_ackto};
+        #if {$rfx_have_base == 0} {
+            _rfx_keep;
+            #showme {<178>rfx: no saved wanted set, the live list ($rfx_used of $rfx_max) is now the wanted set (rfx want shows it)<088>};
+        };
+        #if {$rfx_show_next} {#var rfx_show_next 0; rfx};
+        _rfx_settled;
+    };
+};
+
+#action {^Reflex Actions - %w$} {_rfx_cap_start} {4};
+#action {^For syntax, type 'help reflex'.$} {_rfx_cap_end} {4};
+#action {^Reflex action for %w %S added.$} {_rfx_ack add {%1} {%2}} {4};
+#action {^Reflex actions for %w %S removed.$} {_rfx_ack remove {%1} {%2}} {4};
+#action {^Reflex actions for %w %S not found.$} {_rfx_ack notfound {%1} {%2}} {4};
+#NOP -- GUESSED LINES, EDIT HERE when the real game text is known (tintin patterns, %1 is the stat).;
+#NOP -- GUESS: reply to reflex clear <stat>. Until it is confirmed, rfx clear also re-reads the report after rfx_clear_wait seconds.;
+#action {^Reflex actions for %w cleared.$} {_rfx_ack clear {%1} {}} {4};
+#action {^All reflex actions for %w %*$} {_rfx_ack clear {%1} {}} {4};
+#NOP -- GUESS: reply when all 5 reflexes are used (an add without a reply is caught by the rfx_ack_wait timeout anyway).;
+#action {^You have too many reflex%*$} {_rfx_ack full {} {}} {4};
+#action {^You cannot have any more reflex%*$} {_rfx_ack full {} {}} {4};
+
+#NOP ---------- wanted set ----------;
+#NOP -- Is a command a soul crush (contains [sc) or a whirlwind (ww or whirlwind), into rfx_isc / rfx_iww;
+#alias {_rfx_kind} {
+    #var rfx_isc 0;
+    #var rfx_iww 0;
+    #var rfx_kx {%0};
+    #if {"$rfx_kx" == "%*[sc%*"} {#var rfx_isc 1};
+    #if {"$rfx_kx" == "{ww|whirlwind}" || "$rfx_kx" == "{ww|whirlwind},%*" || "$rfx_kx" == "%*,{ww|whirlwind}" || "$rfx_kx" == "%*,{ww|whirlwind},%*"} {#var rfx_iww 1};
+};
+
+#NOP -- The live list becomes the wanted set. ww rows are kept as the ww flag and percent. If the live list has no [sc;
+#NOP -- rows (a ww swap is active) the [sc rows already in the wanted set are kept.;
+#alias {_rfx_keep} {
+    #list rfx_kb clear;
+    #var rfx_ksc 0;
+    #var rfx_kww 0;
+    #if {&rfx_tab[] > 0} {
+        #loop 1 &rfx_tab[] rfx_i {
+            _rfx_kind $rfx_tab[$rfx_i][x];
+            #if {$rfx_iww} {
+                #var rfx_kww 1;
+                #regexp {$rfx_tab[$rfx_i][c]} {^>%d%$} {#var rfx_wwpct &1};
+            } {
+                #if {$rfx_isc} {#var rfx_ksc 1};
+                #list rfx_kb add {{{s}{$rfx_tab[$rfx_i][s]}{c}{$rfx_tab[$rfx_i][c]}{x}{$rfx_tab[$rfx_i][x]}}};
+            };
+        };
+    };
+    #if {!$rfx_ksc && &rfx_base[] > 0} {
+        #loop 1 &rfx_base[] rfx_i {
+            _rfx_kind $rfx_base[$rfx_i][x];
+            #if {$rfx_isc} {#list rfx_kb add {{{s}{$rfx_base[$rfx_i][s]}{c}{$rfx_base[$rfx_i][c]}{x}{$rfx_base[$rfx_i][x]}}}};
+        };
+    };
+    #if {"$rfx_mode" != "ww"} {
+        #var rfx_want_ww $rfx_kww;
+        #if {$rfx_ksc} {#var rfx_want_sc 1};
+    };
+    #if {&rfx_kb[] > 0} {#var rfx_base $rfx_kb} {#list rfx_base clear};
+    #var rfx_have_base 1;
+    _rfx_save;
+};
+
+#NOP -- The target list for now into rfx_tgt (wanted set plus the wwmode override);
+#alias {_rfx_target} {
+    #var rfx_tsc $rfx_want_sc;
+    #var rfx_tww $rfx_want_ww;
+    #if {"$rfx_mode" == "ww"} {#var rfx_tsc 0; #var rfx_tww 1};
+    #list rfx_tgt clear;
+    #if {&rfx_base[] > 0} {
+        #loop 1 &rfx_base[] rfx_i {
+            _rfx_kind $rfx_base[$rfx_i][x];
+            #if {!$rfx_iww && ($rfx_tsc || !$rfx_isc)} {
+                #list rfx_tgt add {{{s}{$rfx_base[$rfx_i][s]}{c}{$rfx_base[$rfx_i][c]}{x}{$rfx_base[$rfx_i][x]}}};
+            };
+        };
+    };
+    #if {$rfx_tww} {#list rfx_tgt add {{{s}{gp2}{c}{>$rfx_wwpct%}{x}{ww}}}};
+};
+
+#NOP -- Sorted command string of one group of a list: _rfx_gstr <listname> <stat> <cond>, into rfx_gs;
+#alias {_rfx_gstr} {
+    #list rfx_gl clear;
+    #if {&%1[] > 0} {
+        #loop 1 &%1[] rfx_j {
+            #if {"$%1[$rfx_j][s]" === "%2" && "$%1[$rfx_j][c]" === "%3"} {#list rfx_gl add {$%1[$rfx_j][x]}};
+        };
+    };
+    #var rfx_gs {};
+    #if {&rfx_gl[] > 0} {
+        #list rfx_gl sort;
+        #foreach {$rfx_gl[%*]} {rfx_g} {#var rfx_gs {$rfx_gs|$rfx_g}};
+    };
+};
+
+#NOP -- Make the live list match the target. Waits if commands are still unconfirmed, reads the report first if never read.;
+#alias {_rfx_apply} {
+    #if {$rfx_synced == 0} {
+        #var rfx_after apply;
+        _rfx_sync_soon;
+    } {
+        #if {&rfx_pend[] > 0 || $rfx_capturing} {
+            #var rfx_after apply;
+        } {
+            _rfx_target;
+            #if {&rfx_tgt[] > $rfx_max} {
+                #showme {<118>rfx: the wanted set needs &rfx_tgt[] reflexes, the game allows $rfx_max. Nothing sent.<088>};
+            } {
+                #NOP -- every stat and condition seen in the live list or the target;
+                #list rfx_keys clear;
+                #if {&rfx_tab[] > 0} {
+                    #loop 1 &rfx_tab[] rfx_i {_rfx_ladd_uniq rfx_keys {$rfx_tab[$rfx_i][s] $rfx_tab[$rfx_i][c]}};
+                };
+                #if {&rfx_tgt[] > 0} {
+                    #loop 1 &rfx_tgt[] rfx_i {_rfx_ladd_uniq rfx_keys {$rfx_tgt[$rfx_i][s] $rfx_tgt[$rfx_i][c]}};
+                };
+                #list rfx_rm clear;
+                #list rfx_ad clear;
+                #if {&rfx_keys[] > 0} {
+                    #loop 1 &rfx_keys[] rfx_i {
+                        #regexp {$rfx_keys[$rfx_i]} {^%S %S$} {#var rfx_ks {&1};#var rfx_kc {&2}};
+                        _rfx_gstr rfx_tab $rfx_ks {$rfx_kc};
+                        #var rfx_gcur {$rfx_gs};
+                        _rfx_gstr rfx_tgt $rfx_ks {$rfx_kc};
+                        #if {"$rfx_gcur" !== "$rfx_gs"} {
+                            #if {"$rfx_gcur" !== ""} {#list rfx_rm add {remove $rfx_ks $rfx_kc}};
+                            #loop 1 &rfx_tgt[] rfx_j {
+                                #if {"$rfx_tgt[$rfx_j][s]" === "$rfx_ks" && "$rfx_tgt[$rfx_j][c]" === "$rfx_kc"} {#list rfx_ad add {add $rfx_ks $rfx_kc $rfx_tgt[$rfx_j][x]}};
+                            };
+                        };
+                    };
+                };
+                #math rfx_nops {&rfx_rm[] + &rfx_ad[]};
+                #if {$rfx_nops > 0} {
+                    #if {$rfx_dbg} {#showme {<178>rfx: sending &rfx_rm[] remove and &rfx_ad[] add<088>}};
+                    #if {&rfx_rm[] > 0} {#foreach {$rfx_rm[%*]} {rfx_c} {reflex $rfx_c}};
+                    #if {&rfx_ad[] > 0} {#foreach {$rfx_ad[%*]} {rfx_c} {reflex $rfx_c}};
+                };
+                #var rfx_drift_sig {};
+            };
+        };
+    };
+};
+
+#NOP -- Called by wwmode (mobcount.tin): _rfx_profile ww|sc. ww: [sc rows out, the ww row in. sc: back to the wanted set.;
+#alias {_rfx_profile} {
+    #if {"%1" == "ww"} {#var rfx_mode ww} {#var rfx_mode {}};
+    _rfx_apply;
+};
+
+#NOP -- Compare the live list with the target, warn once per difference;
+#alias {_rfx_drift} {
+    #if {$rfx_synced > 0 && &rfx_pend[] == 0} {
+        _rfx_target;
+        #list rfx_da clear;
+        #list rfx_db clear;
+        #if {&rfx_tab[] > 0} {#loop 1 &rfx_tab[] rfx_i {#list rfx_da add {$rfx_tab[$rfx_i][s] $rfx_tab[$rfx_i][c] $rfx_tab[$rfx_i][x]}}};
+        #if {&rfx_tgt[] > 0} {#loop 1 &rfx_tgt[] rfx_i {#list rfx_db add {$rfx_tgt[$rfx_i][s] $rfx_tgt[$rfx_i][c] $rfx_tgt[$rfx_i][x]}}};
+        #var rfx_miss {};
+        #var rfx_extra {};
+        #NOP -- multiset difference: strike matched pairs;
+        #if {&rfx_db[] > 0} {
+            #loop 1 &rfx_db[] rfx_i {
+                _rfx_lfind rfx_da {$rfx_db[$rfx_i]};
+                #if {$rfx_kf > 0} {#list rfx_da delete $rfx_kf} {#var rfx_miss {$rfx_miss [$rfx_db[$rfx_i]]}};
+            };
+        };
+        #if {&rfx_da[] > 0} {#foreach {$rfx_da[%*]} {rfx_g} {#var rfx_extra {$rfx_extra [$rfx_g]}}};
+        #var rfx_dsig {$rfx_miss/$rfx_extra};
+        #if {"$rfx_dsig" === "/"} {
+            #var rfx_drifted 0;
+            #var rfx_drift_sig {};
+        } {
+            #var rfx_drifted 1;
+            #if {"$rfx_dsig" !== "$rfx_drift_sig"} {
+                #var rfx_drift_sig {$rfx_dsig};
+                #if {"$rfx_mode" == "ww"} {#var rfx_mw {ww swap}} {#var rfx_mw {wanted set}};
+                #showme {<118>rfx: live reflexes differ from the $rfx_mw. missing:$rfx_miss extra:$rfx_extra (rfx fix sends the change, rfx keep adopts the live list)<088>};
+            };
+        };
+    };
+};
+
+#NOP ---------- save and load ----------;
+#var rfx_save_names {base;want_sc;want_ww;wwpct;autosync;have_base};
+#alias {_rfx_save} {
+    #system {mkdir -p chars/cable/private};
+    #class rfx_state kill;
+    #class rfx_state open;
+    #foreach {$rfx_save_names} {rfx_sn} {#var xrfx_$rfx_sn ${rfx_$rfx_sn}};
+    #class rfx_state close;
+    #class rfx_state write chars/cable/private/reflex.tin;
+};
+#alias {_rfx_load} {
+    #script {rfx_file} {test -f chars/cable/private/reflex.tin && echo 1 || echo 0};
+    #if {"$rfx_file[1]" == "1"} {
+        #read chars/cable/private/reflex.tin;
+        #foreach {$rfx_save_names} {rfx_sn} {#if {&{xrfx_$rfx_sn}} {#var rfx_$rfx_sn ${xrfx_$rfx_sn}}};
+    };
+};
+
+#NOP ---------- report ----------;
+#alias {_rfx_report} {
+    _rfx_now;
+    #if {$rfx_synced == 0} {
+        #showme {<178>rfx: no report read yet this session, sending reflex<088>};
+        #var rfx_show_next 1;
+        _rfx_sync_soon;
+    } {
+        #math rfx_age {$rfx_now - $rfx_synced};
+        #if {"$rfx_mode" == "ww"} {#var rfx_mw {WW swap (wwmode)}} {#var rfx_mw {wanted set}};
+        #if {$rfx_stale} {#var rfx_st { STALE}} {#var rfx_st {}};
+        #showme {<178>rfx: $rfx_used/$rfx_max used, report read $rfx_age s ago$rfx_st, mode $rfx_mw, tt $rfx_tt, pending &rfx_pend[]<088>};
+        #var rfx_nsc 0;
+        #var rfx_nww 0;
+        #var rfx_scl {};
+        #var rfx_wwl {};
+        #foreach {hp;sp;gp1;gp2} {rfx_s} {
+            #var rfx_line {};
+            #if {&rfx_tab[] > 0} {
+                #loop 1 &rfx_tab[] rfx_i {
+                    #if {"$rfx_tab[$rfx_i][s]" === "$rfx_s"} {
+                        #var rfx_line {$rfx_line  $rfx_tab[$rfx_i][c] "$rfx_tab[$rfx_i][x]"};
+                    };
+                };
+            };
+            #if {"$rfx_line" === ""} {#var rfx_line {  none}};
+            #format rfx_su {%u} {$rfx_s};
+            #showme {<178>  $rfx_su$rfx_line<088>};
+        };
+        #NOP -- rows of other stats, if the game has more than the four;
+        #if {&rfx_tab[] > 0} {
+            #loop 1 &rfx_tab[] rfx_i {
+                #if {"$rfx_tab[$rfx_i][s]" != "{hp|sp|gp1|gp2}"} {#showme {<178>  $rfx_tab[$rfx_i][s]  $rfx_tab[$rfx_i][c] "$rfx_tab[$rfx_i][x]"<088>}};
+                _rfx_kind $rfx_tab[$rfx_i][x];
+                #if {$rfx_isc} {#math rfx_nsc {$rfx_nsc + 1}; #var rfx_scl {$rfx_scl $rfx_tab[$rfx_i][s] $rfx_tab[$rfx_i][c]}};
+                #if {$rfx_iww} {#math rfx_nww {$rfx_nww + 1}; #var rfx_wwl {$rfx_wwl $rfx_tab[$rfx_i][s] $rfx_tab[$rfx_i][c]}};
+            };
+        };
+        #showme {<178>  [sc reflexes: $rfx_nsc$rfx_scl   ww reflexes: $rfx_nww$rfx_wwl<088>};
+        _rfx_warnings;
+        _rfx_drift;
+        #if {!$rfx_drifted} {#showme {<178>  matches the $rfx_mw<088>}};
+    };
+};
+
+#NOP -- Duplicates, ww plus [sc overlap, two ww, commands per round at full stamina, cap;
+#alias {_rfx_warnings} {
+    #list rfx_seen clear;
+    #var rfx_gpn 0;
+    #var rfx_gsc 0;
+    #var rfx_gww 0;
+    #if {&rfx_tab[] > 0} {
+        #loop 1 &rfx_tab[] rfx_i {
+            #var rfx_k {$rfx_tab[$rfx_i][s] $rfx_tab[$rfx_i][c] $rfx_tab[$rfx_i][x]};
+            _rfx_lfind rfx_seen {$rfx_k};
+            #if {$rfx_kf > 0} {#showme {<138>  dup: $rfx_k is set more than once (fires that many times a round, fine if meant)<088>}} {#list rfx_seen add {$rfx_k}};
+            #if {"$rfx_tab[$rfx_i][s]" === "gp2" && "$rfx_tab[$rfx_i][c]" == ">%*"} {
+                #math rfx_gpn {$rfx_gpn + 1};
+                _rfx_kind $rfx_tab[$rfx_i][x];
+                #if {$rfx_isc} {#var rfx_gsc 1};
+                #if {$rfx_iww} {#math rfx_gww {$rfx_gww + 1}};
+            };
+        };
+    };
+    #if {$rfx_gsc && $rfx_gww} {#showme {<118>  conflict: ww and [sc both fire on gp2, two actions a round when stamina is high (15 stamina extra)<088>}};
+    #if {$rfx_gww > 1} {#showme {<118>  conflict: $rfx_gww ww reflexes on gp2, $rfx_gww whirlwinds a round at full stamina<088>}};
+    #if {$rfx_gpn > 1} {#showme {<138>  note: at full stamina gp2 fires $rfx_gpn commands a round (1 free, each extra +15 stamina)<088>}};
+    #math rfx_free {$rfx_max - $rfx_used};
+    #if {$rfx_free <= 1} {#showme {<138>  cap: $rfx_used of $rfx_max used, $rfx_free free. A swap removes before it adds, so it still fits.<088>}};
+    #if {"$rfx_tt" == "off"} {#showme {<138>  tt is off: the [sc game alias does nothing, so [sc reflexes fire empty<088>}};
+};
+
+#alias {_rfx_want_show} {
+    _rfx_target;
+    #showme {<178>rfx wanted set: [sc rows $rfx_want_sc, ww row $rfx_want_ww at gp2 >$rfx_wwpct%, saved rows &rfx_base[]<088>};
+    #if {&rfx_base[] > 0} {#loop 1 &rfx_base[] rfx_i {#showme {<178>  $rfx_base[$rfx_i][s] $rfx_base[$rfx_i][c] "$rfx_base[$rfx_i][x]"<088>}}};
+    #if {"$rfx_mode" == "ww"} {#showme {<178>  wwmode swap active: target now has &rfx_tgt[] rows ([sc out, ww in)<088>}};
+};
+
+#alias {rfx} {
+    #switch {"%1"} {
+        #case {""} {_rfx_report};
+        #case {"sync"} {#var rfx_show_next 1; #var rfx_lastreq 0; _rfx_sync_soon};
+        #case {"clear"} {
+            #format rfx_cs {%l} {%2};
+            #if {"$rfx_cs" == "{hp|sp|gp1|gp2}"} {reflex clear $rfx_cs} {#showme {<118>usage: rfx clear hp|sp|gp1|gp2<088>}};
+        };
+        #case {"sc"} {
+            #if {"%2" == "on"} {#var rfx_want_sc 1} {#if {"%2" == "off"} {#var rfx_want_sc 0} {#showme {<118>usage: rfx sc on|off<088>}}};
+            _rfx_save;
+            #showme {<178>rfx: [sc rows wanted $rfx_want_sc<088>};
+            _rfx_apply;
+        };
+        #case {"ww"} {
+            #if {"%3" != ""} {#regexp {%3} {^%d$} {#var rfx_wwpct %3}};
+            #if {"%2" == "on"} {#var rfx_want_ww 1} {#if {"%2" == "off"} {#var rfx_want_ww 0} {#showme {<118>usage: rfx ww on|off [pct]<088>}}};
+            _rfx_save;
+            #showme {<178>rfx: ww row wanted $rfx_want_ww at gp2 >$rfx_wwpct%<088>};
+            _rfx_apply;
+        };
+        #case {"keep"} {
+            #if {$rfx_synced == 0} {#showme {<118>rfx: read the report first (rfx sync)<088>}} {_rfx_keep; #var rfx_drift_sig {}; _rfx_want_show};
+        };
+        #case {"fix"} {#var rfx_drift_sig {}; _rfx_apply};
+        #case {"want"} {_rfx_want_show};
+        #case {"auto"} {
+            #if {"%2" == "on"} {#var rfx_autosync 1} {#if {"%2" == "off"} {#var rfx_autosync 0}};
+            _rfx_save;
+            #showme {<178>rfx: report after login $rfx_autosync<088>};
+        };
+        #case {"debug"} {#if {"%2" == "on"} {#var rfx_dbg 1} {#var rfx_dbg 0}};
+        #default {
+            #showme {<178>rfx              report from the table (no game command)<088>};
+            #showme {<178>rfx sync         read the game report again<088>};
+            #showme {<178>rfx clear <stat> reflex clear hp|sp|gp1|gp2, then read the report<088>};
+            #showme {<178>rfx sc on|off    the [sc rows of the wanted set in or out<088>};
+            #showme {<178>rfx ww on|off [pct]  a ww reflex at gp2 above pct (now $rfx_wwpct)<088>};
+            #showme {<178>rfx keep | fix | want | auto on|off<088>};
+        };
+    };
+};
+
+#class {rfx_mod} {close};
+
+#NOP -- State, created once and kept over a re-read (reload keeps variables);
+#if {&{rfx_tab} == 0} {#list rfx_tab clear};
+#if {&{rfx_pend} == 0} {#list rfx_pend clear};
+#if {&{rfx_base} == 0} {#list rfx_base clear};
+#if {&{rfx_new} == 0} {#list rfx_new clear};
+#if {&{rfx_used} == 0} {#var rfx_used 0};
+#if {&{rfx_max} == 0} {#var rfx_max 5};
+#if {&{rfx_synced} == 0} {#var rfx_synced 0};
+#if {&{rfx_stale} == 0} {#var rfx_stale 0};
+#if {&{rfx_expect} == 0} {#var rfx_expect 0};
+#if {&{rfx_capturing} == 0} {#var rfx_capturing 0};
+#if {&{rfx_lastreq} == 0} {#var rfx_lastreq 0};
+#if {&{rfx_after} == 0} {#var rfx_after {}};
+#if {&{rfx_mode} == 0} {#var rfx_mode {}};
+#if {&{rfx_drift_sig} == 0} {#var rfx_drift_sig {}};
+#if {&{rfx_drifted} == 0} {#var rfx_drifted 0};
+#if {&{rfx_show_next} == 0} {#var rfx_show_next 0};
+#if {&{rfx_tt} == 0} {#var rfx_tt {unknown}};
+#if {&{rfx_dbg} == 0} {#var rfx_dbg 0};
+#if {&{rfx_want_sc} == 0} {#var rfx_want_sc 1};
+#if {&{rfx_want_ww} == 0} {#var rfx_want_ww 0};
+#if {&{rfx_wwpct} == 0} {#var rfx_wwpct 33};
+#if {&{rfx_autosync} == 0} {#var rfx_autosync 1};
+#if {&{rfx_have_base} == 0} {#var rfx_have_base 0};
+#if {&{rfx_ack_wait} == 0} {#var rfx_ack_wait 4};
+#if {&{rfx_sync_gap} == 0} {#var rfx_sync_gap 3};
+#if {&{rfx_clear_wait} == 0} {#var rfx_clear_wait 1.5};
+_rfx_load;
+#NOP -- One report after login (fresh session, never read). A re-read with a table already read sends nothing.;
+#if {$rfx_autosync && $rfx_synced == 0} {#delay {rfx_login} {#if {$rfx_synced == 0} {_rfx_sync_soon}} {8}};
+#var rfx_loaded 1;
