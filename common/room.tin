@@ -202,7 +202,6 @@
     #regex {$mob[long]} {attacking you} {
         #NOP -- There's a mage bug where your summon will show Attacking you but not actually be attacking you;
         #regex {$mob[long]} {[summons]} {#NOP} {
-            #var bot[aggro-mob] 1;
             #replace mob[long] { attacking%*} {};
         };
         #var mob[aggressive] 1;
