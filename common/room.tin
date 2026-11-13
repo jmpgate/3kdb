@@ -104,12 +104,17 @@
     .clearRoomData;
     #var got_room_short 1;
     #var room_short %1;
-    
+    #NOP -- The Rejected Game turns its map from the exits in this line, see common/map/rej_rotate.tin;
+    #if {&{rej_area_name}} {.rej_room_short {%2}};
+
     #line oneshot #action {^>$} {
 
         #var bot_first_in_room_check 0;
         #var room[updated] 1;
 
+
+        #NOP -- Rastafan Hell learns its shuffled exit names here, before the bot picks a step, see common/areas/rastafan_hell.tin;
+        #if {&{hell_area}} {.hell_room};
 
         #if $bot[active] {
             #if $debug[bot] {#echo {Prompt reached, calling .determineBotAction}};
@@ -206,6 +211,9 @@
         };
         #var mob[aggressive] 1;
     };
+    #NOP -- A mob fighting someone else shows as Zombie !attacking Vivi!. so strip that part, or Vivi! becomes the target name;
+    #NOP -- Only the !attacking Name! part goes, so a mob count after it is still read;
+    #replace mob[long] { !attacking %S} {};
     #regex {$mob[long]} {7B{[0-9]+}} {#var foundTimes &1;#replace mob[long] { \\x7B%*} {};};
     #regex {$mob[long]} {7B{[A-Za-z]+}} {#replace mob[long] { \\x7B%*} {};};
     #format {mob[long]} {%p} {$mob[long]};
@@ -399,11 +407,11 @@
                             #math mobIndex {$tmpItem[index] + 1};
                         };
                     };
-                    #list room[mobs] add {{{autoName} {$mob[autoName]} {name} {$mob[long]} {health} {$tmpHealth} {index} {$mobIndex} {botTarget} {$botTarget} {botName} {$mob[target]}}};
+                    #list room[mobs] add {{{autoName} {$mob[autoName]} {name} {$mob[long]} {health} {$tmpHealth} {index} {$mobIndex} {botTarget} {$botTarget} {botName} {$mob[target]} {aggressive} {$mob[aggressive]}}};
                 };
             } {
                 #loop 1 $foundTimes tmpIndex {
-                    #list room[mobs] add {{{autoName} {$mob[autoName]} {name} {$mob[long]} {health} {$tmpHealth} {index} {$tmpIndex} {botTarget} {$botTarget} {botName} {$mob[target]}}};
+                    #list room[mobs] add {{{autoName} {$mob[autoName]} {name} {$mob[long]} {health} {$tmpHealth} {index} {$tmpIndex} {botTarget} {$botTarget} {botName} {$mob[target]} {aggressive} {$mob[aggressive]}}};
                 };
             };
         };

@@ -35,12 +35,12 @@
         };
     };
     
-    #delay 4 {
+    #delay {bot_start} {
         #read common/bot/bots/$bot[file].tin;
         update_xp start;
         .pre_bot_check;
         ..;
-    };
+    } {4};
 };
 
 
@@ -49,12 +49,12 @@
 
     #macro {1} {
         #map run $bot[start_vnum];
-        #delay 2 {
+        #delay {bot_start} {
             #read common/bot/bots/$bot[file].tin;
             update_xp start;
             .pre_bot_check;
             ..;
-        };
+        } {2};
         #unmacro {1};
         #unmacro {2};
         #unmacro {3};
@@ -62,12 +62,12 @@
 
     #macro {2} {
         #map goto $bot[start_vnum];
-        #delay .5 {
+        #delay {bot_start} {
             #read common/bot/bots/$bot[file].tin;
             update_xp start;
             .pre_bot_check;
             ..;
-        };
+        } {.5};
         #unmacro {1};
         #unmacro {2};
         #unmacro {3};
@@ -106,12 +106,12 @@
     } {
         #if $cycle {
             #map run $bot[start_vnum];
-            #delay 2 {
+            #delay {bot_start} {
                 #read common/bot/bots/$bot[file].tin;
                 update_xp start;
                 .pre_bot_check;
                 ..;
-            };
+            } {2};
         } {
             #echo {<dfa>--- YOU ARE NOT IN THE CORRECT START ROOM ---<088>};
             #echo {<dfa>   Press (1) If you are not in the correct room, and would like to run there.<088>};
@@ -297,12 +297,19 @@
 .add_bot {dexter_lab} {dexter_lab} {Dexter's Laboratory} {29055} {1} {1} {chaos};
 .add_bot {halo} {halo} {Halo} {21481} {0} {0} {chaos};
 .add_bot {halo-belt} {halo-belt} {Halo: shield belt quest (scalpel, elite, Sandino, Keyes)} {21481} {0} {0} {chaos};
+.add_bot {humpty} {humpty} {Humpty Dumpty} {30647} {1} {1} {chaos};
+.add_bot {truck} {truck} {Good Humor Truck: Ice Cream Freezers (start inside, see findtruck)} {25241} {1} {1} {chaos};
+.add_bot {puppies} {puppies} {Puppy Mill: Puppy Pen} {7340} {0} {0} {chaos};
+.add_bot {groceries} {groceries} {Grocery Store} {302} {1} {1} {chaos};
+.add_bot {archon} {archon} {Archon (above the Chessboard)} {1273} {1} {1} {chaos};
 
 
 #NOP -------------------------- Fantasy Steppers ----------------------------------;
 
 .add_bot {abyss} {abyss} {The Abyss} {26522} {0} {1};
 .add_bot {abyss-sweep} {abyss-sweep} {The Abyss: level sweep from the Abyssmal Portal, learns each level (cable)} {5159} {0} {1};
+.add_bot {rastafan_hell} {hell} {Rastafan Hell: Swirling Mists, every cube room then the mountain} {49782} {0} {1};
+.add_bot {alizarian} {alizarian} {Alizarian Forest (need to slow to start)} {23545} {1} {1};
 .add_bot {catacombs} {catacombs} {Catacombs} {7996} {1} {1};
 .add_bot {catacombs} {catacombs2} {Catacombs v2.0} {20967} {1} {1};
 .add_bot {catacombs-easy} {catacombs2-easy} {Catacombs v2.0 - No Duke/Runner} {20967} {1} {1};
@@ -310,6 +317,7 @@
 .add_bot {pol} {pol2} {Portal of Life v2.0} {6747} {1} {1};
 .add_bot {pol} {pol3} {Portal of Life v3.0} {6748} {1} {1};
 .add_bot {rimalkins} {rimalkins} {Rimalkins} {1601} {0} {0};
+.add_bot {cae} {cae} {Rabbit Fields: Cae (rabbits, King, Ganderei Cae)} {6251} {1} {1};
 .add_bot {kayos} {kayos} {Kayos Wars} {10279} {1} {0};
 .add_bot {zelligars} {zelligars} {Zelligars Castle} {6558} {0} {0};
 .add_bot {crystals1} {crystals1} {Crystals Level 1} {10812} {1} {1};
@@ -360,8 +368,10 @@
 .add_bot {larem-cemetery} {larem-cemetery} {Larem Cemetery} {30237} {1} {1};
 .add_bot {lost-woods} {lost-woods} {Lost Woods} {19854} {1} {1};
 .add_bot {wsea-box} {wsea-box} {Westersea: Iron Lockbox Hunter} {6016} {1} {1};
-.add_bot {orc-village} {orc-village} {Orc Village} {37296} {1} {1};
+.add_bot {orc_village} {orc-village} {Orc Village} {37296} {1} {1};
 .add_bot {xaxis} {xaxis} {Xaxis} {15859} {1} {1};
+.add_bot {tao} {tao} {Tao Te Cheng: All targets} {21400} {1} {0};
+.add_bot {treants} {treants} {Ravenloft: Treant Forest} {4439} {1} {1};
 
 
 #NOP -------------------------- Science Steppers ----------------------------------;
@@ -398,7 +408,9 @@
 
 .add_bot {findtv} {findtv} {Chaos TV Finder} {196} {0} {0};
 .add_bot {findhat} {findhat} {Witch's Hat Finder} {196} {0} {0};
+.add_bot {findtruck} {findtruck} {Ice Cream Truck Finder} {196} {0} {0};
 .add_bot {findevent} {findevent} {Event Portal Finder} {148} {0} {0};
+.add_bot {findevent2} {findevent2} {Event #2 - Find Portal + Start} {148} {0} {0};
 .add_bot {turkeys_full} {turkeys} {Turkey Farm: bok bok} {27717} {1} {1};
 .add_bot {grocery} {grocery} {Grocery Store} {302} {1} {1};
 .add_bot {hippie} {hippie} {Hippie Commune} {1166} {1} {1};

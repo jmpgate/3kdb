@@ -80,7 +80,8 @@
 	#echo {mapm <dir> - move the map cursor one step};
 	#echo {maparea <name> - set area name for the current room};
 	#echo {areamapped <area> - list rooms mapped in that area};
-	#echo {go <name or vnum> - map run to speedrun name or numeric room vnum};
+	#echo {go <name> - map run to speedrun name, see speedruns for the list};
+	#echo {hidemap / showmap - hide the map for more side panel room, or bring it back};
 };
 
 #NOP -- cable branch: renamed from go. This file is read last at login and on every reload, so its go replaced chars/cable/routes.tin go (hmfollow, house links, short quest names). The cable go in routes.tin is the one in use.;

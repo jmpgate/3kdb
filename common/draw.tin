@@ -7,6 +7,11 @@
 #var draw[chat][active] on;
 #var draw[chat][size] .2;
 #var draw[map][active] on;
+#NOP -- hidemap is saved with the other toggles, and this file reloads at every login;
+#if {"$toggles[hidemap]" == "1"}
+{
+    #var draw[map][active] off;
+};
 #var draw[map][position] top;
 #var draw[map][size] .3;
 #var draw[hpbar][active] on;
@@ -27,15 +32,17 @@
 #var caption_toggle[eternal][active] 1;
 #var caption_toggle[strategy][active] 1;
 #var caption_toggle[bot][active] 1;
+#var caption_toggle[xp][active] 1;
 #var caption_toggle[bot_cycle][active] 1;
 #var caption_toggle[map][active] 1;
 
 #var caption_toggle[corpses][order] 1;
 #var caption_toggle[eternal][order] 2;
 #var caption_toggle[bot][order] 3;
-#var caption_toggle[strategy][order] 4;
-#var caption_toggle[bot_cycle][order] 5;
-#var caption_toggle[map][order] 6;
+#var caption_toggle[xp][order] 4;
+#var caption_toggle[strategy][order] 5;
+#var caption_toggle[bot_cycle][order] 6;
+#var caption_toggle[map][order] 7;
 #format caption_title_string {%+9sGeneral    Bot    Map%-9s};
 
 #NOP -- Mouse press events;
@@ -145,6 +152,11 @@
     } {
         #var map[top] 0;
         #var map[bottom] 0;
+        #NOP -- caption[top] comes from map[bottom]. With the map on the side chat is full width, so stay under it;
+        #if {"$draw[map][position]" != "top"}
+        {
+            #var map[bottom] $chat[height];
+        };
     };
 
     
@@ -162,7 +174,8 @@
         #math chat[height] {$chat[rows] + 1};
         #math ticker[top] {$chat[height]};
         #math ticker[bottom] {$ticker[top] + @max{&ticker_data[];3} + 1};
-        #if {"$draw[map][active]" == "on" && "$draw[map][position]" == "top" && "$draw[mobile][mode]" != "portrait"} {
+        #NOP -- Hiding the map keeps this column for the caption, so chat stays out of it;
+        #if {"$draw[map][position]" == "top" && "$draw[mobile][mode]" != "portrait"} {
             #math {chat[right]} {-$map[width]-1};
             #var ticker[right] $chat[right];
         } {
@@ -442,19 +455,7 @@
 #var theme[caption] <cde>;
 
 #alias .bot_xp_string {
-    #format {bot[report-time]} {%T} {};
-    #math bot[delta-time] {$bot[report-time] - $bot[start-time]};
-    #if {$bot[delta-time] > 3600} {
-        #math bot[delta-time] {$bot[delta-time] / 3600 * 1.00};
-        #math bot[delta-rate] {$bot[stats][xp] / $bot[delta-time]};
-        #var xp_rate_str @thousandsFormatNumber{$bot[delta-rate]};
-        #var xp_time_str $bot[delta-time] Hrs;
-    } {
-        #math bot[delta-time] {$bot[delta-time] / 60 * 1.00};
-        #math bot[delta-rate] {$bot[stats][xp] * 60 / $bot[delta-time]};
-        #var xp_rate_str @thousandsFormatNumber{$bot[delta-rate]};
-        #var xp_time_str $bot[delta-time] mins;
-    };
+    .xp_rate {$bot[stats][xp]} {$bot[start-time]};
     #var bot[stats][xp_rate_str] $xp_rate_str;
     #var bot[stats][xp_time_str] $xp_time_str;
 };
@@ -539,6 +540,8 @@
     #if {"$caption[tab]" == "general"} {
         #var tmpFirst 1;
         #foreach $caption_order[] key {
+            #NOP -- A running bot shows its own xp, so the xp tracker steps aside;
+            #if {"$key" == "xp" && "$bot[active]" == "1"} {#continue};
             #if $caption_toggle[$key][active] {
                 #if $tmpFirst {
                     #list caption_data add {$caption_toggle[$key][string]};
@@ -655,24 +658,12 @@
         #math bot_current_room {$bot_current_room - 1};
         #math bot_progress {100 * $bot_current_room / $bot_total_rooms};
 
-        #format {bot[report-time]} {%T} {};
-        #math bot[delta-time] {$bot[report-time] - $bot[start-time]};
-        #if {$bot[delta-time] > 3600} {
-            #math bot[delta-time] {$bot[delta-time] / 3600 * 1.00};
-            #math bot[delta-rate] {$bot[stats][xp] / $bot[delta-time]};
-            #var xp_rate_str @thousandsFormatNumber{$bot[delta-rate]};
-            #var xp_time_str $bot[delta-time] Hrs;
-        } {
-            #math bot[delta-time] {$bot[delta-time] / 60 * 1.00};
-            #math bot[delta-rate] {$bot[stats][xp] * 60 / $bot[delta-time]};
-            #var xp_rate_str @thousandsFormatNumber{$bot[delta-rate]};
-            #var xp_time_str $bot[delta-time] mins;
-        };
+        .xp_rate {$bot[stats][xp]} {$bot[start-time]};
         #var temp_xp @thousandsFormatNumber{$bot[stats][xp]};
 
         #if {"$caption[tab]" == "bot"} {
             #if $bot[paused] {
-                #var bot_string {<088>Bot Status:<DAA><aaa> 🖐 PAUSED 🖐 <088>};
+                #var bot_string {<088>Bot Status:<DAA><aaa> ⏸ PAUSED ⏸ <088>};
             } {
                 #var bot_string {<cde>Bot Status: <dfc> ✔ ACTIVE <088>};
             };
@@ -686,7 +677,7 @@
         };
         #if {"$caption[tab]" == "general"} {
             #if $bot[paused] {
-                #var bot_string {<088>Bot Status:<DAA><aaa> 🖐 <088>};
+                #var bot_string {<088>Bot Status:<DAA><aaa> ⏸ <088>};
             } {
                 #var bot_string {Bot Status:<ACA><fff> ▶ <088>};
             };
@@ -702,7 +693,7 @@
         };
         #if {"$caption[tab]" == "map"} {
             #if $bot[paused] {
-                #var bot_string {<088>Bot Status:<DAA><aaa> 🖐 <088>};
+                #var bot_string {<088>Bot Status:<DAA><aaa> ⏸ <088>};
             } {
                 #var bot_string {Bot Status:<ACA><fff> ▶ <088>};
             };
@@ -719,6 +710,7 @@
 
     } {
         #var bot_string {<ccc>Bot: <fff>OFF<088>};
+        .xp_caption;
     };
 
     #var caption_toggle[bot][string] $bot_string;
@@ -766,8 +758,21 @@
         } {
             #draw <ccc> tubed box $map[top]-1 -$map[width] $map[bottom] -1;
         };
+        .map_vnum_draw;
     } {
         #map flag vtmap off;
+    };
+};
+
+#alias {.map_vnum_draw} {
+    #if {"$toggles[map_vnum]" == "1" && "$draw[map][active]" == "on" && "$draw[mobile][mode]" != "portrait" && "$map[bottom]" != "0"} {
+        #if {"$draw[room][active]" == "on"} {#math map_vnum_row {$map[bottom] + 1}} {#var map_vnum_row $map[bottom]};
+        #draw <ccc> tubed box $map[top]-1 -$map[width] $map_vnum_row -1;
+        #map get roomvnum map_vnum;
+        #format map_vnum_str { %s } {$map_vnum};
+        #format map_vnum_len {%L} {$map_vnum_str};
+        #math map_vnum_left {-2 - $map_vnum_len};
+        #draw <ccc> tile $map_vnum_row $map_vnum_left $map_vnum_row -3 {$map_vnum_str};
     };
 };
 
@@ -775,6 +780,11 @@
 #alias draw_room {
     #NOP -- Direct room updates must obey the same portrait guard as draw_all.;
     #if {"$draw[mobile][mode]" == "portrait"} {
+        #return;
+    };
+    #NOP -- The room strip sits inside the map box, so it goes when the map does;
+    #if {"$draw[map][active]" == "off"}
+    {
         #return;
     };
     #NOP Notes from mapper;
@@ -798,6 +808,35 @@
     #var draw[map][position] top;
     init_screen;
     draw_all;
+};
+
+#NOP -- hidemap gives the map's space to the caption panel. Only the drawing goes, the map itself;
+#NOP -- keeps tracking you, so go, findhere and bots still work. The choice is saved per character;
+#alias {.map_visibility}
+{
+    #if {"$toggles[hidemap]" == "1"}
+    {
+        #var draw[map][active] off;
+    };
+    #else
+    {
+        #var draw[map][active] on;
+    };
+    init_screen;
+};
+
+#alias {hidemap}
+{
+    #var toggles[hidemap] 1;
+    .toggleChanged {hidemap};
+    #echo {<cfb>   -----  Map hidden. Type showmap to bring it back.  -----<088>};
+};
+
+#alias {showmap}
+{
+    #var toggles[hidemap] 0;
+    .toggleChanged {hidemap};
+    #echo {<cfb>   -----  Map is showing again.  -----<088>};
 };
 
 #NOP -- Rotation/SSH/tmux size changes reuse initialization after the existing delay.;

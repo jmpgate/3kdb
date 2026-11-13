@@ -2,6 +2,10 @@
 #class {dmgtracker} {open}
 
 #var dmgtracker 1;
+#NOP -- Counters for .dmgLateLines;
+#if {!&cmbt[lineseq]} {#var cmbt[lineseq] 0};
+#if {!&cmbt[killed_n]} {#var cmbt[killed_n] 0};
+#if {!&cmbt[late][lines]} {#var cmbt[late] {{lines}{0}{dmg}{0}}};
 
 #alias .trackExtraAttack {
     #math cmbt[extra_attacks][round] {$cmbt[extra_attacks][round] + 1};
@@ -87,7 +91,27 @@
     #format dmgBest {%g} {$cmbt[category][%1][high]};
     #format dmgActive {%d} {$tmpPercent};
     #format dmgSummary {%+12s %+9s %+9s %+9s %+9s} {$dmgName} {$dmgAvg} {$dmgTotal} {$dmgBest} {${dmgActive}%};
-    #echo $dmgSummary;
+    .dmgEchoRow {%2} {$dmgSummary};
+};
+
+#NOP -- Echo a section title, every title starting at the same column. A %2 of gap puts a blank line first;
+#format dmgTitleIndent {%20s} {};
+#alias .dmgEchoTitle {
+    #if {"%2" == "gap"} {
+        #echo {\n<faa>%s%s<088>} {$dmgTitleIndent} {%1};
+    } {
+        #echo {<faa>%s%s<088>} {$dmgTitleIndent} {%1};
+    };
+};
+
+#NOP -- Echo a stats row, green if %1 is high and orange if %1 is low;
+#alias .dmgEchoRow {
+    #NOP -- The row is passed to %s, since #echo reads its first argument as a format and the row ends in a %;
+    #if {"%1" == "high"} {
+        #echo {<afa>%s<088>} {%2};
+    } {
+        #if {"%1" == "low"} {#echo {<fca>%s<088>} {%2}} {#echo {%s} {%2}};
+    };
 };
 
 #alias dmgFormatHits {
@@ -137,6 +161,10 @@
     #var cmbt[crit][total] 0;
     #var ewell_round 0;
     #var fry_round 0;
+    #unvar cmbt[multi];
+    #unvar cmbt[round][cat];
+    #var cmbt[round][mobs] 0;
+    #var cmbt[round][dmg] 0;
 
     #var dmgt[curr] 0;
     #var dmgt[avg] 0;
@@ -261,9 +289,8 @@ dreset;
 } {2};
 
 
-#action {^With iron will, you finally guide the deadly spell toward its target!$} {
-    #var cmbt[affects][iprime] 1;
-} {2};
+#NOP -- The iprime flag (cmbt[affects][iprime]) is set in common/guilds/necromancer/iprime_tracker.tin;
+#NOP -- tt++ fires one action per line, so that line can only have one action;
 
 #action {^Smoldering from the impact, the corpse rises with an unholy energy.} {
     #var cmbt[affects][bloodfuse] 1;
@@ -284,14 +311,13 @@ dreset;
 
 #alias .dmg_round_convoke {
     #if {$mip[round] == $convoke[first_round]} {
-        dmgTrack convoke_1 $dmgAmount $dmgTimes;
+        .dmgRoundAdd convoke_1;
     };
     #if {$mip[round] == $convoke[second_round]} {
-        dmgTrack convoke_2 $dmgAmount $dmgTimes;
+        .dmgRoundAdd convoke_2;
     };
     #if {$mip[round] == $convoke[third_round]} {
-        dmgTrack convoke_3 $dmgAmount $dmgTimes;
-        #var cmbt[affects][convoke] 0;
+        .dmgRoundAdd convoke_3;
     };
 };
 
@@ -300,8 +326,171 @@ dreset;
     #var ewell_round 1;
 } {2};
 
+#NOP -- Each mob hit in a round gets its own "You hit" line, so a category's damage is added up here;
+#NOP -- and only handed to dmgTrack once the round is over, so a 2 mob round counts as 1 round;
+#alias .dmgRoundAdd {
+    #NOP -- Categories this hit line went into, for .dmgLateLine;
+    #var dmgLineCats[%1] 1;
+    #if {$cmbt[round][cat][%1][dmg] > 0} {
+        #math cmbt[round][cat][%1][dmg] {$cmbt[round][cat][%1][dmg] + $dmgAmount};
+        #math cmbt[round][cat][%1][times] {$cmbt[round][cat][%1][times] + $dmgTimes};
+    } {
+        #var cmbt[round][cat][%1][dmg] $dmgAmount;
+        #var cmbt[round][cat][%1][times] $dmgTimes;
+    };
+};
+
+#NOP -- Late lines: a dead mob's last damage comes at the end of the next round's hit lines.  Those lines;
+#NOP -- are taken out of the round (so it isn't counted as 2 mobs) and added to the stats without a round;
+
+#NOP -- Called by common/corpsetrig.tin when a mob dies;
+#alias .dmg_mob_died {
+    #format dmgDiedName {%l} {%1};
+    #math cmbt[killed_n] {$cmbt[killed_n] + 1};
+    #format dmgDiedTime {%U};
+    #var cmbt[killed][$cmbt[killed_n]] {{name}{$dmgDiedName}{seq}{$cmbt[lineseq]}{time}{$dmgDiedTime}};
+};
+
+#alias .dmgLateLines {
+    #if {&cmbt[round][lines][] < 2 || &cmbt[killed][] == 0} {#return};
+    #local first {$cmbt[round][lines][1][seq]};
+    #NOP -- Deaths at least 0.75s before this round started, by name.  A death message can come just before;
+    #NOP -- its own round's hit line, late lines come a round later;
+    #local firstTime {$cmbt[round][lines][1][time]};
+    #var dmgLateDue {};
+    #foreach *cmbt[killed][] tmpKill {
+        #if {$cmbt[killed][$tmpKill][seq] < $first && $firstTime - $cmbt[killed][$tmpKill][time] > 750000} {
+            #local kn {$cmbt[killed][$tmpKill][name]};
+            #if {&dmgLateDue[$kn]} {
+                #math dmgLateDue[$kn] {$dmgLateDue[$kn] + 1};
+            } {
+                #var dmgLateDue[$kn] 1;
+            };
+        };
+    };
+    #if {&dmgLateDue[] == 0} {#return};
+    #NOP -- From the end, never the first line. Names may be shortened, so a prefix match counts;
+    #local li {&cmbt[round][lines][]};
+    #while {$li > 1} {
+        #local ln {$cmbt[round][lines][$li][name]};
+        #var dmgLateHit {};
+        #foreach *dmgLateDue[] tmpDue {
+            #if {"$dmgLateHit" == "" && $dmgLateDue[$tmpDue] > 0} {
+                #if {"$ln" == "$tmpDue" || "$tmpDue" == "$ln %*" || "$ln" == "$tmpDue %*"} {#var dmgLateHit {$tmpDue}};
+            };
+        };
+        #if {"$dmgLateHit" == ""} {#break};
+        #math dmgLateDue[$dmgLateHit] {$dmgLateDue[$dmgLateHit] - 1};
+        .dmgLateLine $li;
+        #math li {$li - 1};
+    };
+};
+
+#NOP -- .dmgLateLine <n>: move line n's damage from this round to the stats;
+#alias .dmgLateLine {
+    #local ld {$cmbt[round][lines][%1][dmg]};
+    #local lt {$cmbt[round][lines][%1][times]};
+    #foreach *cmbt[round][lines][%1][cats][] tmpCat {
+        #math cmbt[round][cat][$tmpCat][dmg] {$cmbt[round][cat][$tmpCat][dmg] - $ld};
+        #math cmbt[round][cat][$tmpCat][times] {$cmbt[round][cat][$tmpCat][times] - $lt};
+        #if {$cmbt[round][cat][$tmpCat][dmg] <= 0} {#unvar cmbt[round][cat][$tmpCat]};
+        #if {$cmbt[category][$tmpCat][rnd] > 0} {
+            #math cmbt[category][$tmpCat][dmg] {$cmbt[category][$tmpCat][dmg] + $ld};
+            #math cmbt[category][$tmpCat][avg] {$cmbt[category][$tmpCat][dmg] / $cmbt[category][$tmpCat][rnd]};
+        };
+    };
+    #math cmbt[round][dmg] {$cmbt[round][dmg] - $ld};
+    #math cmbt[round][mobs] {$cmbt[round][mobs] - 1};
+    #local lk {$cmbt[round][lines][%1][kw]};
+    #math cmbt[round][kw][$lk] {$cmbt[round][kw][$lk] - 1};
+    #if {$cmbt[round][kw][$lk] <= 0} {#unvar cmbt[round][kw][$lk]};
+    #NOP -- It was the dead mob's, not the current one's;
+    #math mob[damage_dealt] {$mob[damage_dealt] - $ld};
+    #math cmbt[late][lines] {$cmbt[late][lines] + 1};
+    #math cmbt[late][dmg] {$cmbt[late][dmg] + $ld};
+};
+
+#NOP -- The round is over once the dmg_round_reset delay fires;
+#alias .dmg_round_flush {
+    .dmgLateLines;
+    .dmgRoundTotalEcho;
+    #foreach *cmbt[round][cat][%*] tmpCat {
+        #format dmgDisplay {%g} {$cmbt[round][cat][$tmpCat][dmg]};
+        dmgTrack $tmpCat $cmbt[round][cat][$tmpCat][dmg] $cmbt[round][cat][$tmpCat][times];
+    };
+    #unvar cmbt[round][cat];
+
+    #if {$cmbt[affects][convoke]} {
+        #if {$mip[round] == $convoke[third_round]} {#var cmbt[affects][convoke] 0};
+    };
+
+    #if {$cmbt[round][mobs] > 0} {
+        #NOP -- An eradication round sends a second set of hit lines, resulted in double tracking rounds;
+        #local tmpMobs $cmbt[round][mobs];
+        #local tmpEradRound 0;
+        #if {$cmbt[affects][eradication] && "$cmbt[last][mobs]" != ""} {
+            #local tmpEradRound 1;
+            #local tmpMobs $cmbt[last][mobs];
+        };
+
+        #if {$cmbt[multi][$tmpMobs][rnd] > 0} {
+            #math cmbt[multi][$tmpMobs][rnd] {$cmbt[multi][$tmpMobs][rnd] + 1};
+            #math cmbt[multi][$tmpMobs][dmg] {$cmbt[multi][$tmpMobs][dmg] + $cmbt[round][dmg]};
+            #if {$cmbt[round][dmg] > $cmbt[multi][$tmpMobs][high]} {
+                #var cmbt[multi][$tmpMobs][high] $cmbt[round][dmg];
+            };
+        } {
+            #var cmbt[multi][$tmpMobs][mobs] $tmpMobs;
+            #var cmbt[multi][$tmpMobs][rnd] 1;
+            #var cmbt[multi][$tmpMobs][dmg] $cmbt[round][dmg];
+            #var cmbt[multi][$tmpMobs][high] $cmbt[round][dmg];
+        };
+
+        #NOP -- Keep the mobs hit last round by keyword, and bump round counter;
+        #if {!$tmpEradRound} {
+            #var cmbt[last][kw] {$cmbt[round][kw]};
+            #var cmbt[last][mobs] $cmbt[round][mobs];
+            #math cmbt[last][kwseq] {$cmbt[last][kwseq] + 1};
+        };
+        #math cmbt[last][seq] {$cmbt[last][seq] + 1};
+    };
+    #unvar cmbt[round][kw];
+    #var cmbt[round][mobs] 0;
+    #var cmbt[round][dmg] 0;
+    #NOP -- Kills before this round are used up, later ones are for the next round;
+    #if {&cmbt[round][lines][] > 0} {
+        #local first {$cmbt[round][lines][1][seq]};
+        #foreach *cmbt[killed][] tmpKill {
+            #if {$cmbt[killed][$tmpKill][seq] < $first} {#unvar cmbt[killed][$tmpKill]};
+        };
+    };
+    #var cmbt[round][lines] {};
+};
+
+#NOP -- One line under the round's hit lines with the total;
+#alias .dmgRoundTotalEcho {
+    #if {"$gags[combat_numbers]" == "1" || "$toggles[dmg_total]" == "0" || $cmbt[round][mobs] < 2} {#return};
+    #local tmpMobs $cmbt[round][mobs];
+    #if {$cmbt[affects][eradication] && "$cmbt[last][mobs]" != ""} {#local tmpMobs $cmbt[last][mobs]};
+    #format tmpTotalDmg {%g} {$cmbt[round][cat][total][dmg]};
+    #format tmpTotalTimes {%g} {$cmbt[round][cat][total][times]};
+    #echo {<efb>[TOTAL]:<088> You hit $tmpMobs monsters $tmpTotalTimes times for $tmpTotalDmg damage.};
+};
+
+#NOP -- The word you target a mob by;
+#alias .dmgMobKeyword {
+    #unvar dmgMobKw;
+    #unvar dmgMobKwWords;
+    #var dmgMobKwName {%1};
+    #replace dmgMobKwName { \[%*\]%*} {};
+    #replace dmgMobKwName { \(%*\)%*} {};
+    #var dmgMobKw {$dmgMobKwName};
+    #regexp {$dmgMobKwName} {{(\S+)\s*$}} {#format dmgMobKw {%l} {&1}};
+};
+
 #alias .dmg_round_reset {
     #delay {dmg_round_reset} {
+        .dmg_round_flush;
         #var cmbt[affects][shield_bash] 0;
         #var cmbt[affects][witchHat] 0;
         #var cmbt[affects][rune_sword_green_rune] 0;
@@ -394,100 +583,109 @@ dreset;
 
         #if {$vaf[numbers]} {#var incombat 1};
 
+        #var dmgLineCats {};
+        #math cmbt[lineseq] {$cmbt[lineseq] + 1};
         #if {!$ewell_round} {
             #if $fry_round {
-                dmgTrack Fry $dmgAmount $dmgTimes;
+                .dmgRoundAdd Fry;
             } {
-                dmgTrack total $dmgAmount $dmgTimes;
-
+                .dmgRoundAdd total;
+                #math cmbt[round][dmg] {$cmbt[round][dmg] + $dmgAmount};
+                #math cmbt[round][mobs] {$cmbt[round][mobs] + 1};
+                .dmgMobKeyword {%2};
+                #math cmbt[round][kw][$dmgMobKw] {$cmbt[round][kw][$dmgMobKw] + 1};
                 #if {"$guild" == "necromancer" && $my[necromancer][glamors][furious]} {
-                    dmgTrack fury $dmgAmount $dmgTimes;
+                    .dmgRoundAdd fury;
                 };
 
                 #if {"$guild" == "necromancer" && $my[necromancer][glamors][raging]} {
-                    dmgTrack rage $dmgAmount $dmgTimes;
+                    .dmgRoundAdd rage;
                 };
 
                 #NOP -- If it's an iprime or eradication round, pull those out;
                 #if {$cmbt[affects][eradication] || $cmbt[affects][iprime]} {
                     #if {$cmbt[affects][eradication]} {
-                        dmgTrack eradication $dmgAmount $dmgTimes;
+                        .dmgRoundAdd eradication;
                     };
 
                     #if {$cmbt[affects][iprime]} {
-                        dmgTrack iprime $dmgAmount $dmgTimes;
+                        .dmgRoundAdd iprime;
                     };
                 } {
                     #if {$mob[lucanus_ring]} {
-                        dmgTrack lucanus $dmgAmount $dmgTimes;
+                        .dmgRoundAdd lucanus;
                     };
                     #if {$cmbt[affects][lucanus_cloak]} {
-                        dmgTrack lucan_cloak $dmgAmount $dmgTimes;
+                        .dmgRoundAdd lucan_cloak;
                     };
                     #if {$cmbt[affects][BGH]} {
-                        dmgTrack BGH $dmgAmount $dmgTimes;
+                        .dmgRoundAdd BGH;
                     };
                     #if {$cmbt[affects][assassin]} {
-                        dmgTrack assassin $dmgAmount $dmgTimes;
+                        .dmgRoundAdd assassin;
                     };
                     #if {$cmbt[affects][tactician]} {
-                        dmgTrack tactician $dmgAmount $dmgTimes;
+                        .dmgRoundAdd tactician;
                     };
                     #if {$cmbt[affects][magician]} {
-                        dmgTrack magician $dmgAmount $dmgTimes;
+                        .dmgRoundAdd magician;
                     };
                     #if {$cmbt[affects][DM]} {
-                        dmgTrack DM $dmgAmount $dmgTimes;
+                        .dmgRoundAdd DM;
                     };
                     #if {$cmbt[affects][bloodfuse]} {
-                        dmgTrack bloodfuse $dmgAmount $dmgTimes;
+                        .dmgRoundAdd bloodfuse;
                     };
                     #if {$cmbt[affects][bloodarc]} {
-                        dmgTrack bloodarc $dmgAmount $dmgTimes;
+                        .dmgRoundAdd bloodarc;
                     };
                     #if {$cmbt[affects][clutch]} {
-                        dmgTrack clutch $dmgAmount $dmgTimes;
+                        .dmgRoundAdd clutch;
                     };
                     #if {$cmbt[affects][grasp]} {
-                        dmgTrack grasp $dmgAmount $dmgTimes;
+                        .dmgRoundAdd grasp;
                     };
                     #if {$cmbt[affects][chill]} {
-                        dmgTrack chill $dmgAmount $dmgTimes;
+                        .dmgRoundAdd chill;
                     };
                     #if {$cmbt[affects][double_invoke]} {
-                        dmgTrack dbl_invoke $dmgAmount $dmgTimes;
+                        .dmgRoundAdd dbl_invoke;
                     };
                     #if {$cmbt[affects][skullfire]} {
-                        dmgTrack skullfire $dmgAmount $dmgTimes;
+                        .dmgRoundAdd skullfire;
                     };
                     #if {$cmbt[affects][witchHat]} {
-                        dmgTrack witchHat $dmgAmount $dmgTimes;
+                        .dmgRoundAdd witchHat;
                     };
                     #if {$cmbt[affects][convoke]} {
                         .dmg_round_convoke;
                     };
                     #if {$cmbt[affects][jump]} {
-                        dmgTrack jump $dmgAmount $dmgTimes;
+                        .dmgRoundAdd jump;
                     };
                     #if {$cmbt[affects][punch]} {
-                        dmgTrack punch $dmgAmount $dmgTimes;
+                        .dmgRoundAdd punch;
                     };
                     #if {$cmbt[affects][kick]} {
-                        dmgTrack kick $dmgAmount $dmgTimes;
+                        .dmgRoundAdd kick;
                     };
                     #if {$cmbt[affects][pointDefense]} {
-                        dmgTrack pointDefense $dmgAmount $dmgTimes;
+                        .dmgRoundAdd pointDefense;
                     };
                     #if {$cmbt[affects][CMC]} {
-                        dmgTrack CMC $dmgAmount $dmgTimes;
+                        .dmgRoundAdd CMC;
                     };
                     #if {$mob[gremlin]} {
-                        dmgTrack gremlin $dmgAmount $dmgTimes;
+                        .dmgRoundAdd gremlin;
                     };
                     #if {$cmbt[affects][marshal]} {
-                        dmgTrack marshal $dmgAmount $dmgTimes;
+                        .dmgRoundAdd marshal;
                     };
                 };
+                #NOP -- Kept for .dmgLateLines;
+                #format dmgLineName {%l} {%2};
+                #format dmgLineTime {%U};
+                #list cmbt[round][lines] add {{{name}{$dmgLineName}{kw}{$dmgMobKw}{seq}{$cmbt[lineseq]}{time}{$dmgLineTime}{dmg}{$dmgAmount}{times}{$dmgTimes}{cats}{$dmgLineCats}}};
             };
         };
         .dmg_round_reset;
@@ -500,8 +698,7 @@ dreset;
 #alias {dstats} {
     #format dmgHeader {%+12s %+9s %+9s %+9s %+9s} {} {Avg} {Total} {Best} {% Rnds};
     #format tempNumber {%g} {$cmbt[category][total][rnd]};
-    #format dmgTitle  {%+48s} {DAMAGE REPORT ($tempNumber Rounds)};
-    #echo {<faa>$dmgTitle<088>};
+    .dmgEchoTitle {DAMAGE REPORT ($tempNumber Rounds)};
     #echo $dmgHeader;
 
     #if {"%0" == "hits"} {
@@ -515,9 +712,34 @@ dreset;
     } {
         dmgFormat total;
 
+        #NOP -- Highlight the best and worst Avg, leaving out Total since it's the baseline;
+        #var dmgHighName {};
+        #var dmgLowName {};
+        #var tmpRows 0;
         #foreach $cmbt[category][%*] item {
             #if {"$item[name]" != "total" && $item[rnd] > 0} {
-                dmgFormat $item[name];
+                #math tmpRows {$tmpRows + 1};
+                #if {$tmpRows == 1} {
+                    #var dmgHighName $item[name];
+                    #var dmgLowName $item[name];
+                } {
+                    #if {$item[avg] > $cmbt[category][$dmgHighName][avg]} {#var dmgHighName $item[name]};
+                    #if {$item[avg] < $cmbt[category][$dmgLowName][avg]} {#var dmgLowName $item[name]};
+                };
+            };
+        };
+        #if {$tmpRows < 2} {
+            #var dmgHighName {};
+            #var dmgLowName {};
+        };
+
+        #foreach $cmbt[category][%*] item {
+            #if {"$item[name]" != "total" && $item[rnd] > 0} {
+                #if {"$item[name]" == "$dmgHighName"} {
+                    dmgFormat $item[name] high;
+                } {
+                    #if {"$item[name]" == "$dmgLowName"} {dmgFormat $item[name] low} {dmgFormat $item[name]};
+                };
             };
         };
     };
@@ -586,9 +808,67 @@ dreset;
         #echo {\High Summon damage : $tempHighSummonDmg};
     };
     
-    #echo {\n------- DAMAGE BY # OF HTIS -------};
-    #foreach $cmbt[freq][%*] item {
-        #echo {$item[name] hits : @formatThousands{$item[avg]} Avg. achieved $item[count] times};
+    #if {&cmbt[freq][] > 0} {
+        .dmgEchoTitle {DAMAGE BY # OF HITS} gap;
+        #foreach $cmbt[freq][%*] item {
+            #echo {$item[name] hits : @formatThousands{$item[avg]} Avg. achieved $item[count] times};
+        };
+    };
+
+    #if {&cmbt[multi][] > 0} {
+        #local tmpAllRnds 0;
+        #foreach $cmbt[multi][%*] item {
+            #math tmpAllRnds {$tmpAllRnds + $item[rnd]};
+        };
+        #format tmpAllRndsText {%g} {$tmpAllRnds};
+        .dmgEchoTitle {MULTI-HIT ROUNDS ($tmpAllRndsText Rounds)} gap;
+        #format dmgHeader {%+12s %+9s %+9s %+9s %+9s %+9s} {Mobs} {Rounds} {Avg Rnd} {Avg/Mob} {Best Rnd} {% Rnds};
+        #echo $dmgHeader;
+
+        #NOP -- Highlight the best and worst Avg/Mob;
+        #var dmgHighMobs 0;
+        #var dmgLowMobs 0;
+        #var tmpRows 0;
+        #foreach $cmbt[multi][%*] item {
+            #math tmpMobAvg {$item[dmg] / $item[rnd] / $item[mobs]};
+            #math tmpRows {$tmpRows + 1};
+            #if {$tmpRows == 1} {
+                #var dmgHighMobs $item[mobs];
+                #var dmgHighAvg $tmpMobAvg;
+                #var dmgLowMobs $item[mobs];
+                #var dmgLowAvg $tmpMobAvg;
+            } {
+                #if {$tmpMobAvg > $dmgHighAvg} {
+                    #var dmgHighMobs $item[mobs];
+                    #var dmgHighAvg $tmpMobAvg;
+                };
+                #if {$tmpMobAvg < $dmgLowAvg} {
+                    #var dmgLowMobs $item[mobs];
+                    #var dmgLowAvg $tmpMobAvg;
+                };
+            };
+        };
+        #if {$tmpRows < 2} {
+            #var dmgHighMobs 0;
+            #var dmgLowMobs 0;
+        };
+
+        #foreach $cmbt[multi][%*] item {
+            #math tmpRndAvg {$item[dmg] / $item[rnd]};
+            #math tmpMobAvg {$tmpRndAvg / $item[mobs]};
+            #math tmpPercent {1.00 * $item[rnd] / $tmpAllRnds * 100};
+            #format dmgRounds {%g} {$item[rnd]};
+            #format dmgAvg {%g} {$tmpRndAvg};
+            #format dmgMobAvg {%g} {$tmpMobAvg};
+            #format dmgBest {%g} {$item[high]};
+            #format dmgActive {%d} {$tmpPercent};
+            #format dmgSummary {%+12s %+9s %+9s %+9s %+9s %+9s} {$item[mobs]} {$dmgRounds} {$dmgAvg} {$dmgMobAvg} {$dmgBest} {${dmgActive}%};
+            #if {$item[mobs] == $dmgHighMobs} {
+                .dmgEchoRow high {$dmgSummary};
+            } {
+                #if {$item[mobs] == $dmgLowMobs} {.dmgEchoRow low {$dmgSummary}} {.dmgEchoRow none {$dmgSummary}};
+            };
+        };
     };
 
     #echo {\nDamage taken   : Average @formatThousands{$dmgt[avg]} over @formatThousands{$dmgt[count]} hits.  Total: @formatThousands{$dmgt[dmg]} damage.\n};

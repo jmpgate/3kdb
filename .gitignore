@@ -25,23 +25,7 @@ event_test.tin
 *.log
 tmp/
 
-chars/chad/
-chars/droptable/
-chars/ivy
-chars/karen
-chars/landshark
-chars/mako
-chars/mud
-chars/nameless
-chars/nameless-elemental
-chars/nine
-chars/nix
-chars/piney
-chars/roor
-chars/ryst
-chars/tarnished
-chars/void
-chars/zorbaine
+
 chars/*/private
 chars/*/vars.tin
 vars/boot.tin
@@ -61,7 +45,9 @@ breed.map
 chars/askum/mapstuff.tin
 common/3kReport_temp.tin
 .claude/settings.local.json
+CLAUDE.md
 
 # Startup menu state (startmenu.tin)
 chars/startmenu_data.tin
+chars/guest/
 chars/*/guild.tin

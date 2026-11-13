@@ -1,8 +1,8 @@
 #class {default_aliases} {kill};
 #class {default_aliases} {open};
 
-#alias {echo_on} {#EVENT {SEND OUTPUT} {#line ignore #showme {<038>%0}};};
-#alias {debug} {#debug all on;#EVENT {SEND OUTPUT} {#line ignore #showme {<038>%0}};};
+#alias {echo_on} {#EVENT {SEND OUTPUT} {#line ignore #showme {<038>%%0}};};
+#alias {debug} {#debug all on;#EVENT {SEND OUTPUT} {#line ignore #showme {<038>%%0}};};
 #alias {debugoff} {#debug all off;#UNEVENT {SEND OUTPUT};};
 
 #NOP -- Generic QOL improvements;
@@ -65,6 +65,28 @@
 };
 
 
+#NOP -- recover for every guild. Most players recover after a new guild level, so a hidden score follows;
+#NOP -- and updates my[score] (modules/score). With toggle rounds on, the recover is logged too;
+#alias {recover} {
+    #if {"%0" == ""} {
+        #send {recover};
+    };
+    #else {
+        #send {recover %0};
+    };
+    #if {"$guild" == "necromancer"} {
+        #if {"$toggles[recover_parser_off]" == "1"} {
+            #send {parser off};
+        };
+        #NOP -- Recover usually follows a meditate, which starts a new circle, so the tracker's stats start over;
+        #if {"$toggles[circle_tracker]" == "1"} {
+            circle_tracker reset;
+        };
+    };
+    .roundlog_recover;
+    #delay {score_recover} {.score_quiet} {3};
+};
+
 #NOP -- Override the alias for inventory to reset the variables and set alias to pick which corpse to use;
 #alias {i} {
     #if {"%1" == "unkept"} {
@@ -93,8 +115,15 @@
         #var inventory_check 1;
         #var corpse_check 1;
         #var corpses[inventory] 0;
+        #NOP -- The cooler line in the listing sets this back to 1 (modules/corpsemanager);
+        #var inventory[cooler] 0;
         #send i;
-        #delay 2 {#var corpse_check 0;#var inventory_check 0;};
+        #delay 2
+        {
+            #var corpse_check 0;
+            #var inventory_check 0;
+            .cooler_after_inventory;
+        };
     };
 };
 
@@ -121,6 +150,7 @@
     #class guild_gags kill;
     #class guild_heartbeat kill;
     #class guild_hpbar kill;
+    #class guild_maintenance kill;
     #class guild_mage_defense_tracker kill;
     #class guild_miphp kill;
     #class guild_summoner kill;
@@ -128,6 +158,8 @@
     #class guild_vars kill;
     #class guild_strategy kill;
     #class guild_eval kill;
+    #class circle_tracker kill;
+    #unticker {maint_watch};
 };
 
 #alias .kill_player_classes {
@@ -153,8 +185,10 @@
     #read chars/$user/miphp.tin;
     #read chars/$user/private.tin;
     #read chars/$user/tickers.tin;
+    #read common/strategy.tin;
     #read common/guilds/$guild/index.tin;
     #read common/guilds/eternal/eternal.tin;
+    #read modules/mip/stats.tin;
 };
 
 
@@ -272,6 +306,7 @@
     .kill_guild_classes;
     .kill_player_classes;
     .kill_dmg_trackers;
+    #unvar defs;
     #class botcycle kill;
     #class common_mka kill;
     #class draw kill;

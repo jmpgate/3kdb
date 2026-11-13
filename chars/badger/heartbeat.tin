@@ -6,12 +6,188 @@
 #var pausedtoregen 1;
 #var shelter_pause 1;
 #var tmp_shelter_return 0;
-#var secure_shelter_switch 1;
+#var secure_shelter_switch 0;
 #var tmp_shelter_vnum 0;
 #var tmp_shelter_exit 0;
 #var tmp_shelter_command 0;
 #var zodiac_riftVnum 0;
 #var zodiac_portalVnum 0;
+#var shelter_held_bot 0;
+#var shelter_bot_wait 0;
+#var shelter_bot_foreign 0;
+#var shelter_defer 0;
+#var regen_bot_foreign 0;
+#list zodiac_held clear;
+#class {zodiac_hold} {kill};
+#class {regen_hold} {kill};
+
+#NOP -- While sheltered in the zodiacs, hold what the steppers (common/bot/bots/czodiacs*.tin) send to go in or out of the;
+#NOP -- portal/rift: their portalRoom/riftRoom ticker and mimic/stars-align delays would otherwise fire inside the shelter;
+#NOP -- priority-1 anchored aliases sit over the normal commands (tt++ takes the first match) and queue them, the class kill puts them back;
+#alias {_zodiac_hold} {
+    #list zodiac_held clear;
+    #if {$bot[active] && "$area" == "Celestial Zodiacs"} {
+        #class {zodiac_hold} {open};
+        #alias {^portal$} {#list zodiac_held add {portal}} {1};
+        #alias {^fracture$} {#list zodiac_held add {fracture}} {1};
+        #alias {^open %%1 chest$} {#list zodiac_held add {open %%1 chest}} {1};
+        #alias {^.unpause$} {#list zodiac_held add {.unpause}} {1};
+        #class {zodiac_hold} {close};
+    };
+};
+
+#NOP -- Drop the hold before our own way back (out, portal/fracture) is sent;
+#alias {_zodiac_release} {#class {zodiac_hold} {kill}};
+
+#NOP -- Send what the steppers tried while we were away, in order, once the bot is handed back;
+#alias {_zodiac_replay} {
+    #foreach {$zodiac_held[%*]} {zodiac_cmd} {
+        #NOP -- shelter is waiting on SPs/MC and resumes the bot itself: a held .unpause would cut that short;
+        #if {$shelter_bot_wait && "$zodiac_cmd" == ".unpause"} {
+            #continue;
+        };
+        $zodiac_cmd;
+    };
+    #list zodiac_held clear;
+};
+
+#NOP -- The MC regen pause (pausedtoregen 0) owns the bot until MC > 97, so anything else that tries to .unpause it is stopped here;
+#NOP -- the zodiac steppers are the main one: their mimic delay sends portal, .unpause and glance, and the bot walked on with MC still low;
+#NOP -- priority 2 and a different pattern so the priority 1 _zodiac_hold alias still queues .unpause while sheltered, its replay lands here;
+#alias {_regen_hold}
+{
+    #class {regen_hold} {open};
+    #alias {^{.unpause}$}
+    {
+        _regen_held_unpause;
+    }
+    {2};
+    #alias {^{.pause}$}
+    {
+        _regen_held_pause;
+    }
+    {2};
+    #class {regen_hold} {close};
+};
+
+#alias {_regen_release}
+{
+    #class {regen_hold} {kill};
+};
+
+#NOP -- Whoever paused the bot before us is finished now, so the MC > 97 resume is the one that starts it again;
+#NOP -- to walk on early: #var pausedtoregen 1, then ..;
+#alias {_regen_held_unpause}
+{
+    #if {"$pausedtoregen" == "0"}
+    {
+        #var regen_bot_foreign 0;
+        #NOP -- callers that cleared bot[paused] first and then sent .. or .bot would walk on the glance that follows;
+        #var bot[paused] 1;
+        #echo {<ffa>MC regen: bot stays paused until MC > 97 (MC is $my[mental_cognition]).<088>};
+    };
+    #else
+    {
+        _regen_release;
+        .unpause;
+    };
+};
+
+#NOP -- Something else paused the bot during the wait (a stepper going for a portal, the player): it now waits on them too;
+#NOP -- their .unpause lands in _regen_held_unpause above, or if MC > 97 comes first the resume leaves it to them;
+#alias {_regen_held_pause}
+{
+    _regen_release;
+    .pause;
+    #if {"$pausedtoregen" == "0"}
+    {
+        #var regen_bot_foreign 1;
+        _regen_hold;
+    };
+};
+
+#NOP -- Sets sp_low_unhealed to 1 when SPs are under sp_danger and nothing (immersion, hm heal, eternal heal) will heal them;
+#NOP -- each check is its own #if: one undefined variable (e.g. my[eternal][heal] without eternal) makes a whole tt++ #if false;
+#alias {_check_sp_low_unhealed} {
+    #var sp_low_unhealed 0;
+    #if {$my[sp][current] < $sp_danger} {
+        #var sp_low_unhealed 1;
+    };
+    #if {$my[immersion][count]} {
+        #var sp_low_unhealed 0;
+    };
+    #if {$my[immersion][active]} {
+        #var sp_low_unhealed 0;
+    };
+    #if {$my[hm][heal]} {
+        #var sp_low_unhealed 0;
+    };
+    #if {$my[eternal][heal]} {
+        #var sp_low_unhealed 0;
+    };
+};
+
+#NOP -- Shelter takes the bot over from the mage SP/MC pause (common/guilds/mage/heartbeat.tin);
+#NOP -- its spBotResume/mcBotResume tickers would run .. and walk the bot on mid-shelter, so kill them;
+#NOP -- and keep bot_toggle at 1 while sheltered so the guild heartbeat starts no new pause;
+#alias {_shelter_hold_bot} {
+    #var shelter_held_bot $bot_toggle;
+    #unticker {spBotResume};
+    #unticker {mcBotResume};
+    #var bot_toggle 1;
+};
+
+#NOP -- Hand the bot back after shelter: if a guild pause was held or SP/MC is low, wait like the guild does before resuming;
+#NOP -- while the player MC regen pause (pausedtoregen 0) is still waiting it keeps bot_toggle at 1 and its MC > 97 resume hands the bot back;
+#NOP -- a bot paused by someone else before shelter (shelter_bot_foreign) is left for them to resume;
+#alias {_shelter_release_bot} {
+    #if {"$pausedtoregen" == "0" || $shelter_bot_foreign} {
+        #if {"$pausedtoregen" == "0"} {
+            #NOP -- the MC regen resume must not resume it either;
+            #if {$shelter_bot_foreign} {#var regen_bot_foreign 1};
+        } {
+            #var bot_toggle 0;
+        };
+    } {
+        #var bot_toggle 0;
+        #var shelter_need_wait $shelter_held_bot;
+        #if {$hpbar_mc < $mc_danger} {#var shelter_need_wait 1};
+        _check_sp_low_unhealed;
+        #if {$sp_low_unhealed} {
+            #var shelter_need_wait 1;
+        };
+        #if {$bot[active] && $shelter_need_wait} {
+            #var bot_toggle 1;
+            #var shelter_bot_wait 1;
+            #echo {<ffa>Shelter done, waiting on SPs/MC before resuming the bot.<088>};
+            #ticker {shelterBotResume} {
+                #if {!$bot[active]} {
+                    #NOP -- bot was stopped while waiting: drop the wait instead of resuming a stopped bot;
+                    #var shelter_bot_wait 0;
+                    #unticker {shelterBotResume};
+                    #if {"$pausedtoregen" == "1"} {
+                        #var bot_toggle 0;
+                    };
+                } {
+                    #NOP -- backup refresh of SPs/MC in case the hpbar is slow to update;
+                    hp;
+                    #if {($my[sp][current] > $sp_threshold || $my[immersion][active]) && $hpbar_mc > $mc_threshold} {
+                        #var shelter_bot_wait 0;
+                        #unticker {shelterBotResume};
+                        #if {"$pausedtoregen" == "1"} {
+                            #var bot_toggle 0;
+                            #if {!$incombat} {..} {.unpause};
+                        };
+                    };
+                };
+            } {2};
+        } {
+            #if {$bot[active]} {.unpause};
+        };
+    };
+    #var shelter_held_bot 0;
+    #var shelter_bot_foreign 0;
+};
 
 #nop -- secure shelter;
 #alias {shelter} {
@@ -29,64 +205,112 @@
         };
         #if {"$secure_shelter_switch" == "1"} {
             #if {$my[gp1][current] > 78 && "$my[super][current]" == "0" && "$shelter_pause" == "1"} {
-                #if {$bot[active]} {.pause};
                 #map get roomvnum tmp_shelter_vnum;
-                #var shelter_pause 0;
-                #if {"$tmp_shelter_vnum" == "53914"} {
-                    #var tmp_shelter_exit 1;
-                    #var tmp_shelter_command {portal};
-                } {
-                    #if {"$tmp_shelter_vnum" == "54572"} {
+                #NOP -- zodiac steppers (common/bot/bots/czodiacs*.tin): hold off where sheltering breaks their portal/rift run;
+                #NOP -- treasure room out of combat: the mimic is dead (or no chest opened yet) and the stepper takes you out, shelter once outside;
+                #NOP -- anywhere else _zodiac_hold holds the steppers' portal/rift entry and exit while sheltered, _zodiac_replay sends them once we're back;
+                #var shelter_defer 0;
+                #if {("$tmp_shelter_vnum" == "53914" || "$tmp_shelter_vnum" == "54572") && !$incombat} {#var shelter_defer 1};
+                #if {!$shelter_defer} {
+                    #NOP -- bot already paused by someone else (a zodiac stepper in its treasure room): leave its resume to it;
+                    #var shelter_bot_foreign 0;
+                    #if {$bot[active] && (("$tmp_shelter_vnum" == "53914" || "$tmp_shelter_vnum" == "54572") || ($bot[paused] && "$bot_toggle" != "1" && "$pausedtoregen" == "1"))} {#var shelter_bot_foreign 1};
+                    #NOP -- shelter's own pause is not someone else taking the bot from the MC regen pause;
+                    #var regen_foreign_keep $regen_bot_foreign;
+                    #if {$bot[active]} {.pause};
+                    #var regen_bot_foreign $regen_foreign_keep;
+                    _shelter_hold_bot;
+                    #var shelter_pause 0;
+                    #if {"$tmp_shelter_vnum" == "53914"} {
                         #var tmp_shelter_exit 1;
-                        #var tmp_shelter_command {rift;fracture};
+                        #var tmp_shelter_command {portal};
                     } {
-                        #var tmp_shelter_exit 0;
+                        #if {"$tmp_shelter_vnum" == "54572"} {
+                            #var tmp_shelter_exit 1;
+                            #var tmp_shelter_command {fracture};
+                        } {
+                            #var tmp_shelter_exit 0;
+                        };
                     };
-                };
-                #if {"$tmp_shelter_exit" == "1"} {
-                    #var tmp_shelter_exit 0;
-                    #var tmp_shelter_return 1;
-                    $tmp_shelter_command;
-                    #map get roomvnum tmp_shelter_vnum;
-                    cast secure shelter;
-                } {
-                    cast secure shelter;
+                    #if {"$tmp_shelter_exit" == "1"} {
+                        #var tmp_shelter_exit 0;
+                        #var tmp_shelter_return 1;
+                        $tmp_shelter_command;
+                        #map get roomvnum tmp_shelter_vnum;
+                        cast secure shelter;
+                    } {
+                        cast secure shelter;
+                    };
+                    _zodiac_hold;
                 };
             };
         };
-        #if {"$secure_shelter_switch" == "1"} {
-            #if {"$my[gp1][current]" == "0" && "$shelter_pause" == "0"} {
-                #if {"$tmp_shelter_return" == "1"} {
-                    #var shelter_pause 1;
-                    #var tmp_shelter_return 0;
-                    out;
-                    $tmp_shelter_command;
-                    #if {$bot[active]} {.unpause};
-                    #var tmp_shelter_vnum 0;
-                    glance;
-                    kill mimic;
-                } {
-                    #var shelter_pause 1;
-                    out;
-                    #if {$bot[active]} {.unpause};
-                    #var tmp_shelter_vnum 0;
-                    glance;
-                };
+        #NOP -- no secure_shelter_switch check here: 'shelter off' while sheltered must still come back out and hand the bot back;
+        #if {"$my[gp1][current]" == "0" && "$shelter_pause" == "0"} {
+            #if {"$tmp_shelter_return" == "1"} {
+                #var shelter_pause 1;
+                #var tmp_shelter_return 0;
+                _zodiac_release;
+                out;
+                $tmp_shelter_command;
+                _shelter_release_bot;
+                _zodiac_replay;
+                #var tmp_shelter_vnum 0;
+                glance;
+                kill mimic;
+            } {
+                #var shelter_pause 1;
+                _zodiac_release;
+                out;
+                _shelter_release_bot;
+                _zodiac_replay;
+                #var tmp_shelter_vnum 0;
+                glance;
             };
         };
         #if {$bot[active] && $my[mental_cognition] < 85 && "$pausedtoregen" == "1"} {
             #if {"$roomvnum" != "54572" || "$zodiac_riftVnum" || "$zodiac_portalVnum"} {
+                #NOP -- bot already paused by someone else (a zodiac stepper): the MC > 97 resume leaves it to them;
+                #var regen_bot_foreign 0;
+                #if {$bot[paused] && "$bot_toggle" != "1" && "$shelter_pause" == "1"} {#var regen_bot_foreign 1};
                 .pause;
                 #var pausedtoregen 0;
+                _regen_hold;
+                #NOP -- this pause owns the bot until MC > 97: stop the guild SP/MC resume tickers (they resume at MC > 90);
+                #NOP -- and keep bot_toggle at 1 so the guild heartbeat starts no new pause meanwhile;
+                #unticker {spBotResume};
+                #unticker {mcBotResume};
+                #var bot_toggle 1;
             };
         };
         #if {$my[mental_cognition] > 97 && "$pausedtoregen" == "0"} {
-            #if {"$shelter_pause" == "1"} {
-                #var pausedtoregen 1;
-                #if {$bot[active]} {.unpause;glance};
+            #var pausedtoregen 1;
+            _regen_release;
+            #NOP -- while sheltered (or waiting after it) the shelter hands the bot back itself;
+            #if {"$shelter_pause" == "1" && !$shelter_bot_wait} {
+                #var bot_toggle 0;
+                #if {$bot[active] && !$regen_bot_foreign} {
+                    _check_sp_low_unhealed;
+                    #if {$sp_low_unhealed} {
+                        #NOP -- SPs are low: the guild heartbeat right after this pauses and resumes the bot for SPs;
+                    } {
+                        .unpause;glance;
+                    };
+                };
+                #var regen_bot_foreign 0;
             } {
-                #var pausedtoregen 1;
+                #NOP -- the shelter's hand back must leave a bot someone else paused to them as well;
+                #if {$regen_bot_foreign} {
+                    #var shelter_bot_foreign 1;
+                };
+                #var regen_bot_foreign 0;
             };
+        };
+        #NOP -- backstop for code that clears bot[paused] directly and skips .unpause (corpsemanager, psicorps);
+        #if {"$pausedtoregen" == "0" && $bot[active] && !$bot[paused]}
+        {
+            .pause;
+            #var regen_bot_foreign 0;
         };
     };
 };
