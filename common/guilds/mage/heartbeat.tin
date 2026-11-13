@@ -13,8 +13,8 @@
 #var monitors[saturation-stop] 85;
 
 #alias {_guild_heartbeat} {
-	#var mc_threshold 90;
-    #var mc_danger 60;
+	#var mc_threshold 99;
+    #var mc_danger 90;
     #math sp_danger {$my[sp][max] * .25};
     #math sp_threshold {$my[sp][max] * .90};
     #math sp_percent {$my[sp][current] * 100 / $my[sp][max]};
