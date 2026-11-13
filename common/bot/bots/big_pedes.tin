@@ -13,17 +13,19 @@
 #list botmobs add {{{long} {%*Centipede%*} {target} {centipede}}};
 #list botmobs add {{{long} {%*Mantid%*} {target} {mantid}}};
 
-#NOP -- Interplanar distortion field generator seen on a mob: throw 6 whirlwinds. The action lives in the bot class so it goes when the bot stops. Inventory, shop, give and keep lines are ignored. One burst per 10 seconds so a repeated room line does not queue it again. Untested live: the exact room line for an item carried by a mob is not in the logs, so watch the first time and tell me the line.;
-#action {%*nterplanar distortion field generator%*} {
-    #if {"%0" !~ "^ *[0-9]" && "%0" !~ "^You " && "%0" !~ "keeping" && "%0" !~ "coins" && "%0" !~ "Too heavy" && "%0" !~ ": Ok"} {
-        #if {"$idf_busy" != "1"} {
-            #var idf_busy 1;
-            #delay {idf_busy} {#var idf_busy 0} {10};
-            #showme {<179>big_pedes<088> distortion field generator seen, 6 whirlwinds};
-            #6 ww
-        }
+#NOP -- Any Mantid of <element> (the names are random, e.g. Aeriaa, Guardinal Mantid of Air (effervescent)) or the Interplanar distortion field generator on a mob: throw 3 whirlwinds. The actions live in the bot class so they go when the bot stops. One burst per 10 seconds so a repeated room line does not queue it again. Lines starting with You, a count, or about keeping, coins, Too heavy, Ok are skipped. #regexp is used, not =~ or !~, which never matched in tt++ 2.02.61.;
+#alias {_bp_ww3} {
+    #var bp_skip 0;
+    #regexp {%1} {{^You |^ *[0-9]|keeping|coins|Too heavy|: Ok}} {#var bp_skip 1};
+    #if {$bp_skip == 0 && "$idf_busy" != "1"} {
+        #var idf_busy 1;
+        #delay {idf_busy} {#var idf_busy 0} {10};
+        #showme {<179>big_pedes<088> %2 seen, 3 whirlwinds};
+        #3 ww
     }
-} {4};
+};
+#action {%*Mantid of %*} {_bp_ww3 {%0} {Mantid}} {4};
+#action {%*nterplanar distortion field generator%*} {_bp_ww3 {%0} {distortion field generator}} {4};
 
 #class {bot} {close}
 #read common/bot/generic.tin
