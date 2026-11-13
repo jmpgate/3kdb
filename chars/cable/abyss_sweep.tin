@@ -31,6 +31,14 @@
 #NOP --   abyssconfirm [n] (matching visits needed, default 2), abyssforget [level]. Start with +abyss-sweep or -abyss-sweep.;
 #NOP --   abyssruns (list the stored runs), abyssruns max <n> (how many runs to keep),;
 #NOP --   abyssdiff [level|all] [runA] [runB] (layout differences, default all levels of the last run against the one before).;
+#NOP --   abyssfast [on|off] (abyss fast): fast mode, on by default, saved. See _abyss_sw_fastsay below.;
+#NOP --;
+#NOP -- Speed (measured 2026-11-11): the live run history showed 6.5 rooms/s up to level 20, then 1.1 to 1.9 rooms/s from level 21 on,;
+#NOP --   about 5 minutes into the run, with no growth after that. A local full client costs a flat 8.4 ms CPU per room from level 1 to 53;
+#NOP --   (no growing state). The e2-micro runs about 4 times slower per CPU second and is throttled after a few minutes of sustained CPU,;
+#NOP --   so the room rate falls to what the CPU budget allows. Fast mode cuts the per-room work in this sweep path (see abyssfast):;
+#NOP --   8.4 to 7.6 ms per room locally, and one game command (get all) and its reply less per room. A MIP FFF stats line costs about;
+#NOP --   3 ms more per line in the client (modules/mip/stats.tin, a character loop), outside this file.;
 #NOP --;
 #NOP -- Mobs: the bot engine fights them (aggressive ones are not sent kill, they fight you). A move a mob stops;
 #NOP --   (The creature prevents you from proceeding) is dropped from the queue and not counted as a wall or a failed d.;
@@ -150,6 +158,7 @@
         #if {&{abyss_rf_seq}} {#var abyss_runs_seq $abyss_rf_seq};
         #if {&{abyss_rf_max}} {#var abyss_runs_max $abyss_rf_max};
         #if {&{abyss_rf_cap}} {#var abyss_sw_cap $abyss_rf_cap};
+        #if {&{abyss_rf_fast}} {#var abyss_sw_fast $abyss_rf_fast};
         #if {&{abyss_rf_ids}} {
             #foreach {$abyss_rf_ids} {abyss_sw_i} {
                 #if {&{abyss_r$abyss_sw_i}} {
@@ -166,6 +175,7 @@
     #if {!&{abyss_runs}} {#var abyss_runs {}};
     #if {!&{abyss_runs_seq}} {#var abyss_runs_seq 0};
     #if {!&{abyss_runs_max}} {#var abyss_runs_max 20};
+    #if {!&{abyss_sw_fast}} {#var abyss_sw_fast 1};
     _abyss_sw_posload;
 };
 
@@ -215,6 +225,7 @@
         #var abyss_rf_seq $abyss_runs_seq;
         #var abyss_rf_max $abyss_runs_max;
         #var abyss_rf_cap $abyss_sw_cap;
+        #var abyss_rf_fast $abyss_sw_fast;
         #var abyss_rf_ids {$abyss_sw_ids};
         #foreach {$abyss_sw_ids} {abyss_sw_i} {
             #list {abyss_r$abyss_sw_i} {copy} {abyss_runs[$abyss_sw_i]};
@@ -239,6 +250,10 @@
     #var abyss_sw_nm {};
     #if {&{room_short}} {#var abyss_sw_nm {$room_short}};
     #replace abyss_sw_nm {-R-_} {};
+    #NOP -- room_short is only kept current by the prompt while a bot runs. Without a bot (dive, up) it can be stale, so a MIP room name that is an Abyss plane line wins over a room_short that is not one.;
+    #var abyss_sw_isp 0;
+    #regexp {$abyss_sw_nm} {Plane of} {#var abyss_sw_isp 1};
+    #if {$abyss_sw_isp == 0 && &{room[name]}} {#regexp {$room[name]} {Plane of} {#var abyss_sw_nm {$room[name]}}};
     #if {"$abyss_sw_nm" == "" && &{room[name]}} {#var abyss_sw_nm {$room[name]}};
     #var abyss_sw_r[name] {$abyss_sw_nm};
     #regexp {$abyss_sw_nm} {{The ([0-9]+)[a-z][a-z] Plane of (The )?Abyss}} {#var abyss_sw_r[lv] &2};
@@ -524,7 +539,8 @@
             };
             #var abyss_sw[ck] {$abyss_sw_key};
         };
-        _abyss_sw_posmark 0;
+        #NOP -- fast mode: no position per room, it is written at the start and the end of each level and on a stop;
+        #if {!$abyss_sw_fast} {_abyss_sw_posmark 0};
         #if {"$abyss_sw[phase]" != "probe" && !&{abyss_sw_sw[$abyss_sw_key]}} {
             #var abyss_sw_sw[$abyss_sw_key] 1;
             _abyss_sw_gchg;
@@ -835,6 +851,8 @@
     };
     _abyss_sw_save;
     _abyss_sw_runlevel;
+    #NOP -- the position (the center) into abyss_pos, written to the file with the stairs record just below;
+    _abyss_sw_posmark m;
     _abyss_sw_stairs swept;
 };
 
@@ -847,7 +865,12 @@
     };
     #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
     #var abyss_sw_run[end] {$abyss_sw_now};
-    #var abyss_sw_run[lv][$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{sig}{$abyss_sw_sig}{rooms}{$abyss_sw_n}{path}{$abyss_sw_path}{mode}{$abyss_sw[mode]}{status}{$abyss_lv[$abyss_sw_lk][status]}{conf0}{$abyss_sw[conf0]}{conf}{$abyss_lv[$abyss_sw_lk][confirmed]}{need}{$abyss_sw_need}{t}{$abyss_sw_now}};
+    #NOP -- fast mode keeps the run entry small: no layout and no path (both are in the level file abyss_lv), so abyssdiff skips these levels;
+    #if {$abyss_sw_fast} {
+        #var abyss_sw_run[lv][$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{rooms}{$abyss_sw_n}{mode}{$abyss_sw[mode]}{status}{$abyss_lv[$abyss_sw_lk][status]}{fast}{1}{t}{$abyss_sw_now}};
+    } {
+        #var abyss_sw_run[lv][$abyss_sw_lk] {{w}{$abyss_sw_w}{h}{$abyss_sw_h}{cx}{$abyss_sw_cx}{cy}{$abyss_sw_cy}{sig}{$abyss_sw_sig}{rooms}{$abyss_sw_n}{path}{$abyss_sw_path}{mode}{$abyss_sw[mode]}{status}{$abyss_lv[$abyss_sw_lk][status]}{conf0}{$abyss_sw[conf0]}{conf}{$abyss_lv[$abyss_sw_lk][confirmed]}{need}{$abyss_sw_need}{t}{$abyss_sw_now}};
+    };
     _abyss_sw_runstore;
 };
 
@@ -976,7 +999,8 @@
 };
 
 #NOP -- Position of the tracked room into abyss_pos: x east, y south from the NW corner with ref nw, before the corner is found ref start:;
-#NOP -- from the first room of the current probe. Argument 1 writes the file now, otherwise at most every 5 s.;
+#NOP -- from the first room of the current probe. Argument 1 writes the file now, m only sets abyss_pos (the caller writes the file),;
+#NOP -- otherwise at most every 5 s. In fast mode only the level start, the level end and a stop call it.;
 #alias {_abyss_sw_posmark} {
     #if {"$abyss_sw[lv]" != "" && "$abyss_sw[lv]" != "0" && &{abyss_sw[x]}} {
         #format abyss_sw_ts {%T};
@@ -993,9 +1017,13 @@
         #var abyss_pos {{level}{$abyss_sw[lv]}{x}{$abyss_sw_px}{y}{$abyss_sw_py}{ref}{$abyss_sw_pref}{ts}{$abyss_sw_now}};
         #if {!&{abyss_sw[post]}} {#var abyss_sw[post] 0};
         #math abyss_sw_pt {$abyss_sw_ts - $abyss_sw[post]};
-        #if {"%1" == "1" || $abyss_sw_pt >= 5} {
-            #var abyss_sw[post] $abyss_sw_ts;
-            _abyss_sw_possave;
+        #if {"%1" == "m"} {
+            #NOP -- memory only;
+        } {
+            #if {"%1" == "1" || $abyss_sw_pt >= 5} {
+                #var abyss_sw[post] $abyss_sw_ts;
+                _abyss_sw_possave;
+            };
         };
     };
 };
@@ -1095,6 +1123,8 @@
 #NOP -- the room line of that glance would otherwise be taken for the move (the position would be off by one room).;
 #alias {_abyss_sw_resume} {
     #if {"$abyss_sw[on]" == "1"} {
+        #NOP -- a restart after a fight: in fast mode the bot file sends get all (item collector) in the room of that glance only;
+        #var abyss_sw[loot] 1;
         #if {"$abyss_sw[holdwhy]" == "demon"} {
             #line quiet #undelay {abyss_sw_hold};
             #var abyss_sw[hold] 0;
@@ -1211,7 +1241,7 @@
 
 #NOP -- Start (called by the bot file after generic.tin), stop, end;
 #alias {_abyss_sw_start} {
-    #var abyss_sw {{on}{1}{phase}{start}{mode}{probe}{lv}{0}{x}{$abyss_sw_o}{y}{$abyss_sw_o}{done}{0}{hold}{0}{holdwhy}{}{settle}{0}{kicks}{0}{fails}{0}{dfails}{0}{blocks}{0}{rescues}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{swept}{0}{probe}{0}{reframes}{0}{ck}{}{cy0}{0}{moves}{}{kidx}{1}{why}{}{conf0}{0}{nwx}{}{nwy}{}{fwm}{0}{fwq}{0}{fwn}{0}{posm}{0}{post}{0}};
+    #var abyss_sw {{on}{1}{phase}{start}{mode}{probe}{lv}{0}{x}{$abyss_sw_o}{y}{$abyss_sw_o}{done}{0}{hold}{0}{holdwhy}{}{settle}{0}{kicks}{0}{fails}{0}{dfails}{0}{blocks}{0}{rescues}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{swept}{0}{probe}{0}{reframes}{0}{ck}{}{cy0}{0}{moves}{}{kidx}{1}{why}{}{conf0}{0}{nwx}{}{nwy}{}{fwm}{0}{fwq}{0}{fwn}{0}{posm}{0}{post}{0}{loot}{0}};
     #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
     #var abyss_sw_run {{seq}{0}{id}{}{start}{$abyss_sw_now}{end}{}{status}{running}{why}{}{cap}{$abyss_sw_cap}{lv}{}};
     #list abyss_sw_pq clear;
@@ -1233,7 +1263,8 @@
     #action {Demon arrives%*} {_abyss_sw_demon} {1};
     #action {The entire area seems to shudder and rumble%*} {_abyss_sw_end {the Abyss is resetting (shudder and rumble line)}} {1};
     #class {abyss_sw_watch} {close};
-    _abyss_sw_say {started: cap $abyss_sw_cap levels, a level is known after $abyss_sw_need matching visits. abyssmapstop or .stop to stop};
+    #if {$abyss_sw_fast} {#var abyss_sw_fm {fast mode on}} {#var abyss_sw_fm {fast mode off, full tracking}};
+    _abyss_sw_say {started: cap $abyss_sw_cap levels, a level is known after $abyss_sw_need matching visits, $abyss_sw_fm. abyssmapstop or .stop to stop};
 };
 
 #alias {_abyss_sw_halt} {
@@ -1314,6 +1345,31 @@
     };
 };
 
+#NOP -- Fast mode (abyss_sw_fast, default 1, saved in the run file): the least work per room. No position per room (written at the start;
+#NOP -- and the end of each level and on a stop), no caption redraw and no map lookup per room, get all only where a fight was expected,;
+#NOP -- run entries without layout and path. The level file, the stairs record, known mode and the stall handling are the same as with it off.;
+#alias {_abyss_sw_fastsay} {
+    #if {$abyss_sw_fast} {
+        _abyss_sw_say {fast mode ON: no per-room position save, caption or map lookup, get all only after a fight, small run entries (abyssfast off for full tracking)};
+    } {
+        _abyss_sw_say {fast mode OFF: full tracking, position every 5 s, caption every room, get all every room, layout and path in every run entry (abyssfast on)};
+    };
+};
+
+#alias {abyssfast} {
+    #if {"%1" == "on" || "%1" == "off"} {
+        #if {"%1" == "on"} {#var abyss_sw_fast 1} {#var abyss_sw_fast 0};
+        #var abyss_sw_allowempty 1;
+        _abyss_sw_runsave;
+        #var abyss_sw_allowempty 0;
+        _abyss_sw_fastsay;
+        #if {"$abyss_sw[on]" == "1"} {_abyss_sw_say {takes effect on the next room, saved}} {_abyss_sw_say {saved}};
+    } {
+        #if {"%1" != ""} {_abyss_sw_say {abyssfast on|off}};
+        _abyss_sw_fastsay;
+    };
+};
+
 #alias {abyssmapstop} {
     #foreach {abyss_up_wait;abyss_up_gw;abyss_dive_pw;abyss_dive_wait;abyss_dive_read} {abyss_sw_t} {#line quiet #undelay {$abyss_sw_t}};
     #if {"$abyss_sw[on]" == "1"} {
@@ -1383,6 +1439,7 @@
         #if {&{abyss_sw[why]}} {_abyss_sw_say {not running (last stop: $abyss_sw[why])}} {_abyss_sw_say {not running}};
     };
     _abyss_sw_say {cap $abyss_sw_cap levels, known after $abyss_sw_need matching visits, file $abyss_sw_file};
+    _abyss_sw_fastsay;
     #var abyss_sw_lr {none};
     #if {&abyss_runs[] > 0} {#foreach {*abyss_runs[]} {abyss_sw_i} {#var abyss_sw_lr {$abyss_runs[$abyss_sw_i][id] ($abyss_runs[$abyss_sw_i][status])}}};
     _abyss_sw_say {runs stored &abyss_runs[] of $abyss_runs_max, last run $abyss_sw_lr, file $abyss_sw_rfile};
@@ -1399,7 +1456,7 @@
             #showme {$abyss_sw_ln};
         };
     };
-    _abyss_sw_say {commands: abyssmap [n], abyssmapstop, abyssmapstat, abyssmapcheck, abyssconfirm [n], abyssforget [lv], abyssruns [max n], abyssdiff [lv|all] [runA] [runB], abyssmappos, abyssup, abyssdive <n>. The cap counts levels swept from the start level};
+    _abyss_sw_say {commands: abyssfast [on|off], abyssmap [n], abyssmapstop, abyssmapstat, abyssmapcheck, abyssconfirm [n], abyssforget [lv], abyssruns [max n], abyssdiff [lv|all] [runA] [runB], abyssmappos, abyssup, abyssdive <n>. The cap counts levels swept from the start level};
 };
 
 #NOP ---------------------------------------------------------------- run history;
@@ -1497,7 +1554,11 @@
     #if {&{abyss_runs[%2][lv][%1][sig]}} {#var abyss_sw_ina 1};
     #if {&{abyss_runs[%3][lv][%1][sig]}} {#var abyss_sw_inb 1};
     #if {!$abyss_sw_ina || !$abyss_sw_inb} {
-        #if {$abyss_sw_ina} {_abyss_sw_dsay {L%1 only in run %2}} {_abyss_sw_dsay {L%1 only in run %3}};
+        #if {"$abyss_runs[%2][lv][%1][fast]" == "1" || "$abyss_runs[%3][lv][%1][fast]" == "1"} {
+            _abyss_sw_dsay {L%1 swept in fast mode in run %2 or %3, no layout in that run (abyss fast off keeps it)};
+        } {
+            #if {$abyss_sw_ina} {_abyss_sw_dsay {L%1 only in run %2}} {_abyss_sw_dsay {L%1 only in run %3}};
+        };
     } {
         #var abyss_sw_dcmp 1;
         #var abyss_sw_da {$abyss_runs[%2][lv][%1]};
@@ -1624,4 +1685,5 @@
 #if {!&{abyss_sw[on]}} {#var abyss_sw {{on}{0}{phase}{idle}}};
 #if {!&{abyss_sw_pq}} {#list abyss_sw_pq create {}};
 #if {!&{abyss_sw_gen}} {#var abyss_sw_gen 0};
+#if {!&{abyss_sw_fast}} {#var abyss_sw_fast 1};
 _abyss_sw_load;

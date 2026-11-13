@@ -81,11 +81,70 @@
     #class {bot} {open};
 
     #alias {.botStopWalking} {
-        #map get roomvnum bot[curVnum];
+        #NOP -- cable: fast mode skips the map lookup (the Abyss is not mapped) and the caption redraw on every room;
+        #if {"$abyss_sw_fast" != "1"} {
+            #map get roomvnum bot[curVnum];
+            #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+        };
         #var bot[walk] 0;
-        #if {"$draw[status][active]" == "on"} {_caption_data_bot};
         #NOP -- cable: track the position and the level from this room line;
         _abyss_sw_arrive;
+    };
+
+    #NOP -- Copy of the generic.tin .determineBotAction. cable: in fast mode the item collector sends get all only on the room line after;
+    #NOP -- a restart (abyss_sw[loot], set by _abyss_sw_resume: the .. after a kill, the fight watch, the start), not in every room.;
+    #NOP -- Coins and tomes as before. Without fast mode get all goes out in every room as in generic.tin.;
+    #alias {.determineBotAction} {
+        #if !$bot[paused] {
+            .botStopWalking;
+            #if {$bot[foundplayer]} {
+                #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Found player - calling .botStep<088>}};
+                #var bot[walk] 1;
+                .botStep;
+            } {
+                #if {$collector[items] && ("$abyss_sw_fast" != "1" || "$abyss_sw[loot]" == "1")} {
+                    #var abyss_sw[loot] 0;
+                    get all;
+                } {
+                    #if $room_coins {get coins};
+                    #if $room_tome {get tome};
+                };
+
+                #NOP -- Stack mode (common/bot/stack.tin) takes over when 2 or more listed mobs are in the room;
+                #var stack_handled 0;
+                #if {"$bot[stack]" == "1" && "$stack_loaded" == "1"} {.stack_action};
+                #if {$bot[foundmob] || $stack_handled} {
+                    #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Mob in the list has been found<088>}};
+                    #if {!$stack_handled} {
+                    .pre_fight_check;
+                    #if {$pre_fight_actions} {
+                        .pre_fight_actions;
+                    };
+
+                    #if {!$bot[aggro-mob]} {
+                        #if {$mob_kill_action} {
+                            mka $mob[target];
+                        } {
+                            kill $mob[target];
+                        };
+                    };
+                    };
+                } {
+                    #if {$bot[foundobject]} {
+                        #send $object_action;
+                        #var bot[foundobject] 0;
+                    } {
+                        #if {$check_room} {
+                            .check_room;
+                        } {
+                            #if $debug[bot] {#echo {<cfa>BOT DEBUG: No mob, no item, no check room - calling .botStep<088>}};
+                            #var bot[walk] 1;
+                            .botStep;
+                        };
+                    };
+                };
+            };
+        };
     };
 
     #alias {.botStep} {

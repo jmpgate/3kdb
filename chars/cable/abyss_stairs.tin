@@ -164,6 +164,11 @@
         #var abyss_dive_atp 0;
         #regexp {$abyss_sw_r[name]} {Abyssmal Portal} {#var abyss_dive_atp 1};
         #if {&{room[name]}} {#regexp {$room[name]} {Abyssmal Portal} {#var abyss_dive_atp 1}};
+        #NOP -- Workaround: no usable room name (feed silent) and the map pointer is on the portal room 5159: assume the portal room. The portal is a room change, so the feed is current again after it.;
+        #if {$abyss_sw_r[lv] == 0 && $abyss_dive_atp == 0} {
+            #map get roomvnum abyss_dive_av;
+            #if {"$abyss_dive_av" == "5159"} {#var abyss_dive_atp 1;_abyss_up_say {no room name, assuming the Abyssmal Portal room (map says 5159)}};
+        };
         #if {$abyss_sw_r[lv] > 0} {
             _abyss_dive_burst;
         } {
@@ -427,17 +432,27 @@
     {11} {{sub}{diff}{run}{abyssdiff}{args}{[level|all] [runA] [runB]}{desc}{layout differences between two runs}}
     {12} {{sub}{cap}{run}{abyssmap}{args}{[n]}{desc}{level cap, counted from the level the sweep starts on}}
     {13} {{sub}{check}{run}{abyssmapcheck}{args}{}{desc}{what the sweep would do in this room, sends nothing}}
+    {14} {{sub}{fast}{run}{abyssfast}{args}{[on|off]}{desc}{fast mode (default on): least work per room, abyss fast off = full tracking}}
 };
 
+#NOP -- reload keeps the live value of abyss_cmds (it is not in reload_fresh), so a sub added here is also handled by name in the alias;
+#NOP -- below and added to the menu when the live table does not have it yet.;
 #alias {abyss} {
     #var abyss_c_sub {%1};
     #var abyss_c_run {};
     #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "$abyss_c_sub"} {#var abyss_c_run {$abyss_cmds[$abyss_c_i][run]}}};
+    #if {"$abyss_c_sub" == "fast"} {#var abyss_c_run {abyssfast}};
     #if {"$abyss_c_run" == ""} {
         #if {"$abyss_c_sub" != "" && "$abyss_c_sub" != "help"} {_abyss_up_say {unknown: abyss $abyss_c_sub}};
         #showme {<139>abyss <sub> [args]<088>   (the old names abyssmap, abyssup, abyssdive, abyssruns ... keep working)};
         #foreach {*abyss_cmds[]} {abyss_c_i} {
             #format abyss_c_ln {  abyss %-7s %-26s %s} {$abyss_cmds[$abyss_c_i][sub]} {$abyss_cmds[$abyss_c_i][args]} {$abyss_cmds[$abyss_c_i][desc]};
+            #showme {$abyss_c_ln};
+        };
+        #var abyss_c_hasfast 0;
+        #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "fast"} {#var abyss_c_hasfast 1}};
+        #if {!$abyss_c_hasfast} {
+            #format abyss_c_ln {  abyss %-7s %-26s %s} {fast} {[on|off]} {fast mode (default on): least work per room, abyss fast off = full tracking};
             #showme {$abyss_c_ln};
         };
         #showme {  e.g. abyss dive 100, abyss cap 10, abyss diff 4 3 5, abyss gather then abyss resume};
