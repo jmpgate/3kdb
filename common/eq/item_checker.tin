@@ -114,9 +114,9 @@
     #replace worldDropBase {%s<%*>} {};
     #replace worldDropBase {%s(%*)} {};
     #var worldDropHave 0;
-    #NOP -- The grab lands 1.5s after the You have found line; a walking bot has left
-    #NOP -- the room by then and both gets fail silently. Hold it until the get lands.
-    #NOP -- Only pause a bot we can resume: never touch a user-paused or inactive bot.
+    #NOP -- The grab lands 1.5s after the You have found line; a walking bot has left;
+    #NOP -- the room by then and both gets fail silently. Hold it until the get lands.;
+    #NOP -- Only pause a bot we can resume: never touch a user-paused or inactive bot.;
     #if {$bot[active] && !$bot[paused]} {#var worldDropHold 1; .pause};
     #class {worlddrop_inv} {kill};
     #class {worlddrop_inv} {open};
@@ -132,8 +132,8 @@
             get $worldDropKey from corpse;
             get $worldDropKey;
         };
-        #NOP -- Let the get land, then restart the path we paused. Guarded so a bot
-        #NOP -- that was stopped or unpaused in the meantime is never resumed here.
+        #NOP -- Let the get land, then restart the path we paused. Guarded so a bot;
+        #NOP -- that was stopped or unpaused in the meantime is never resumed here.;
         #if {"$worldDropHold" == "1"} {#var worldDropHold 0; #delay {worldDropResume} {#if {$bot[active] && $bot[paused]} {..}} {1}};
     } {1.5};
 };
