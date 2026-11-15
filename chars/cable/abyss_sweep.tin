@@ -396,15 +396,44 @@
 #alias {_abyss_sw_gchg} {#math abyss_sw_gen {$abyss_sw_gen + 1}};
 
 #NOP -- Send one move. The room line that comes back moves the tracked position (_abyss_sw_arrive).;
+#NOP -- Wall guard: a n e s w step only goes to the game when the room line of the room actually standing in lists that exit.;
+#NOP -- A step the real room does not support is refused client side (_abyss_sw_wall), it is never sent, so the bot cannot hit walls.;
 #alias {_abyss_sw_go} {
     #if {"%1" != ""} {
-        #list abyss_sw_pq add {%1};
-        #var bot[walk] 1;
-        #var bot_first_in_room_check 1;
-        #math abyss_sw[nmoves] {$abyss_sw[nmoves] + 1};
-        #delay {abyss_sw_mv} {_abyss_sw_noroom} {8};
-        %1;
+        #var abyss_sw_gok 1;
+        #if {&{abyss_sw_bit[%1]}} {
+            #math abyss_sw_gw {$abyss_sw_r[mask] & $abyss_sw_bit[%1]};
+            #if {"$abyss_sw_r[ex]" != "" && $abyss_sw_gw == 0} {#var abyss_sw_gok 0};
+        };
+        #if {!$abyss_sw_gok} {
+            _abyss_sw_wall {%1};
+        } {
+            #list abyss_sw_pq add {%1};
+            #var bot[walk] 1;
+            #var bot_first_in_room_check 1;
+            #math abyss_sw[nmoves] {$abyss_sw[nmoves] + 1};
+            #delay {abyss_sw_mv} {_abyss_sw_noroom} {8};
+            %1;
+        };
     };
+};
+
+#NOP -- The wall guard refused a step: same bookkeeping as a game refusal (drop the exit for this room and level, _abyss_sw_ref), then a fresh step.;
+#NOP -- In known mode this is a stored layout that no longer matches the room, so demote like the known phase does.;
+#alias {_abyss_sw_wall} {
+    #math abyss_sw[fails] {$abyss_sw[fails] + 1};
+    _abyss_sw_say {wall guard: %1 is not in the exits of this room ($abyss_sw_r[ex]), the step was not sent};
+    #if {"$abyss_sw[mode]" == "known"} {
+        _abyss_sw_demote {the stored path wants %1 but this room only has $abyss_sw_r[ex]};
+    } {
+        #var abyss_sw_key {$abyss_sw[x]_$abyss_sw[y]};
+        #if {!&{abyss_sw_ref[$abyss_sw_key]}} {#var abyss_sw_ref[$abyss_sw_key] 0};
+        #math abyss_sw_ref[$abyss_sw_key] {$abyss_sw_ref[$abyss_sw_key] | $abyss_sw_bit[%1]};
+        #if {&{abyss_sw_g[$abyss_sw_key]}} {#math abyss_sw_g[$abyss_sw_key] {$abyss_sw_g[$abyss_sw_key] & (15 - $abyss_sw_bit[%1])}};
+        #math abyss_sw_r[mask] {$abyss_sw_r[mask] & (15 - $abyss_sw_bit[%1])};
+        _abyss_sw_gchg;
+    };
+    _abyss_sw_step;
 };
 
 #alias {_abyss_sw_noroom} {
