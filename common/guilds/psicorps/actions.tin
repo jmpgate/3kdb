@@ -149,8 +149,7 @@
 	#math gxp[avg-gxp-per-round] {$gxp[total-gxp] / $gxp[total-rounds]};
 	
 	#math gxp[last-fight-per-round] {$gxp[last-fight] / $last_fight_rounds};
-	#echo {LAST FIGHT GXP: $gxp[last-fight-per-round] per rnd from $gxp[last-fight-mob]};
-	#echo {TOTAL GXP: $gxp[total-gxp] ($gxp[avg-gxp-per-round] per round)};
+	#echo {LAST FIGHT GXP: $gxp[last-fight-per-round] per rnd | TOTAL GXP: $gxp[total-gxp] ($gxp[avg-gxp-per-round] per round)};
 
 } {1};
 
