@@ -103,7 +103,7 @@
 };
 
 #NOP -- Rose quartz heal rotation. This one was only in ~/Documents/WMT/aliases.tin, not in the .tt backup.;
-#NOP -- hh swaps the pickling ring for the ring of spite, taps the rose quartz stone, then swaps back.;
+#NOP -- hh removes whatever ring is on (pickling or none), wears the ring of spite, taps the rose quartz stone, then removes spite and wears ring again.;
 #NOP -- The gloves are not worn again at the end (taken out on purpose).;
 #NOP -- rose wear (see rose below) sets cable_rose_wear to 1: the ring of spite is already worn, so hh only taps the stone and never swaps rings. The rose strategy calls hh, so it follows the same switch.;
 #var cable_rose_wear 0;
@@ -111,11 +111,11 @@
     #if {$cable_rose_wear == 1} {
         tap stone
     } {
-        remove ring of pickling;
+        remove ring;
         wear ring of spite;
         tap stone;
         remove ring of spite;
-        wear ring of pickling
+        wear ring
     }
 };
 
