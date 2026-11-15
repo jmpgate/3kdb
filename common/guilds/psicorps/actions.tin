@@ -54,8 +54,7 @@
 	#var gxp[total-rounds] 0;
 	#var gxp[avg-gxp-per-round] 0;
 	#var gxp[total-gold] 0;
-	#var gxp[gold-rounds] 0;
-	#var gxp[gold-mark] 0;
+	#var gxp[fight-gold] 0;
 	#var gxp[avg-gold-per-round] 0;
 	gs;
 };
@@ -144,38 +143,24 @@
 	};
 };
 
-#NOP -- Gold report, printed at the divvy line itself so kills that award no GXP are counted. Independent of the GXP Awarded action (own totals, own round accounting).;
-#NOP -- Rounds for this kill: mip[round] minus the round at the previous report (same fight, several kills), else mip[round] (new fight), else last_fight_rounds when mip[round] is already 0. Minimum 1.;
+#NOP -- Gold from the party divvy: "Your share of the GOLD: 484." arrives just before "GXP Awarded from ..." in the same kill batch, so it is summed into gxp[fight-gold] and consumed (then zeroed) by the GXP Awarded action below.;
+#var gxp[fight-gold] 0;
 #var gxp[total-gold] 0;
-#var gxp[gold-rounds] 0;
-#var gxp[gold-mark] 0;
+#NOP -- reload puts the old gxp table back over the new file defaults, so a key added later (fight-gold, total-gold) can be missing. Default every key before use, otherwise #math fails and the report line never prints.;
 #alias {_gxp_init} {
-	#foreach {total-kills;total-rounds;total-gxp;total-gold;gold-rounds;gold-mark;avg-gxp-per-round;avg-gold-per-round;last-fight-per-round;last-gold-per-round} {_k} {
+	#foreach {total-kills;total-rounds;total-gxp;total-gold;fight-gold;avg-gxp-per-round;avg-gold-per-round;last-fight-per-round;last-gold-per-round} {_k} {
 		#if {!&gxp[$_k]} {#var gxp[$_k] 0};
 	};
 	#if {!&last_fight_rounds || "$last_fight_rounds" == "" || $last_fight_rounds < 1} {#var last_fight_rounds 1};
-	#if {!&mip[round] || "$mip[round]" == ""} {#var mip[round] 0};
 };
 
 #action {^Your share of the GOLD: %d.$} {
 	_gxp_init;
-	#if {$mip[round] > 0} {
-		#if {$mip[round] >= $gxp[gold-mark]} {#math _gr {$mip[round] - $gxp[gold-mark]}} {#var _gr $mip[round]};
-		#var gxp[gold-mark] $mip[round];
-	} {
-		#var _gr $last_fight_rounds;
-		#var gxp[gold-mark] 0;
-	};
-	#if {$_gr < 1} {#var _gr 1};
-	#math gxp[total-gold] {$gxp[total-gold] + %1};
-	#math gxp[gold-rounds] {$gxp[gold-rounds] + $_gr};
-	#math gxp[avg-gold-per-round] {$gxp[total-gold] / $gxp[gold-rounds]};
-	#math _gpr {%1 / $_gr};
-	#echo {GOLD %1 ($_gpr/rnd) | total $gxp[total-gold] ($gxp[avg-gold-per-round]/rnd)};
+	#math gxp[fight-gold] {$gxp[fight-gold] + %1};
 } {1};
 
-#NOP -- End of fight report, ONE line, no mob name, gxp only (gold has its own line above). gxp[last-fight-mob] is still stored for the hpbar line (miphp.tin) and the death report (corpsetrig.tin).;
-#NOP -- gxp[total-*] are per tt++ session: set to 0 when this file is read at login, cleared by gxp_reset, NOT cleared by a game reboot, not saved in vars.tin. total-kills counts GXP Awarded lines.;
+#NOP -- End of fight report, ONE line, no mob name. gxp[last-fight-mob] is still stored for the hpbar line (miphp.tin) and the death report (corpsetrig.tin).;
+#NOP -- gxp[total-*] are per tt++ session: set to 0 when this file is read at login, cleared by gxp_reset, NOT cleared by a game reboot, not saved in vars.tin.;
 #act {^GXP Awarded from %*: %d} {
 	_gxp_init;
 	#var gxp[last-fight-mob] %1;
@@ -183,9 +168,13 @@
 	#math gxp[total-kills] {$gxp[total-kills] + 1};
 	#math gxp[total-gxp] {$gxp[total-gxp] + %2};
 	#math gxp[total-rounds] {$gxp[total-rounds] + $last_fight_rounds};
+	#math gxp[total-gold] {$gxp[total-gold] + $gxp[fight-gold]};
 	#math gxp[avg-gxp-per-round] {$gxp[total-gxp] / $gxp[total-rounds]};
 	#math gxp[last-fight-per-round] {$gxp[last-fight] / $last_fight_rounds};
-	#echo {FIGHT $last_fight_rounds rnd | gxp %2 ($gxp[last-fight-per-round]/rnd) | total $gxp[total-kills] awards gxp $gxp[total-gxp] ($gxp[avg-gxp-per-round]/rnd)};
+	#math gxp[last-gold-per-round] {$gxp[fight-gold] / $last_fight_rounds};
+	#math gxp[avg-gold-per-round] {$gxp[total-gold] / $gxp[total-rounds]};
+	#echo {FIGHT $last_fight_rounds rnd | gxp %2 ($gxp[last-fight-per-round]/rnd) gold $gxp[fight-gold] ($gxp[last-gold-per-round]/rnd) | total $gxp[total-kills] kills gxp $gxp[total-gxp] ($gxp[avg-gxp-per-round]/rnd) gold $gxp[total-gold] ($gxp[avg-gold-per-round]/rnd)};
+	#var gxp[fight-gold] 0;
 } {1};
 
 #NOP --- See power stats;
