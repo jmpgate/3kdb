@@ -53,9 +53,6 @@
 	#var gxp[total-gxp] 0;
 	#var gxp[total-rounds] 0;
 	#var gxp[avg-gxp-per-round] 0;
-	#var gxp[total-gold] 0;
-	#var gxp[fight-gold] 0;
-	#var gxp[avg-gold-per-round] 0;
 	gs;
 };
 
@@ -143,28 +140,18 @@
 	};
 };
 
-#NOP -- Gold from the party divvy: "Your share of the GOLD: 484." arrives just before "GXP Awarded from ..." in the same kill batch, so it is summed into gxp[fight-gold] and consumed (then zeroed) by the GXP Awarded action below.;
-#var gxp[fight-gold] 0;
-#var gxp[total-gold] 0;
-#action {^Your share of the GOLD: %d.$} {
-	#math gxp[fight-gold] {$gxp[fight-gold] + %1};
-} {1};
-
-#NOP -- End of fight report, ONE line, no mob name. gxp[last-fight-mob] is still stored for the hpbar line (miphp.tin) and the death report (corpsetrig.tin).;
-#NOP -- gxp[total-*] are per tt++ session: set to 0 when this file is read at login, cleared by gxp_reset, NOT cleared by a game reboot, not saved in vars.tin.;
 #act {^GXP Awarded from %*: %d} {
 	#var gxp[last-fight-mob] %1;
 	#var gxp[last-fight] %2;
 	#math gxp[total-kills] {$gxp[total-kills] + 1};
 	#math gxp[total-gxp] {$gxp[total-gxp] + %2};
 	#math gxp[total-rounds] {$gxp[total-rounds] + $last_fight_rounds};
-	#math gxp[total-gold] {$gxp[total-gold] + $gxp[fight-gold]};
 	#math gxp[avg-gxp-per-round] {$gxp[total-gxp] / $gxp[total-rounds]};
+	
 	#math gxp[last-fight-per-round] {$gxp[last-fight] / $last_fight_rounds};
-	#math gxp[last-gold-per-round] {$gxp[fight-gold] / $last_fight_rounds};
-	#math gxp[avg-gold-per-round] {$gxp[total-gold] / $gxp[total-rounds]};
-	#echo {FIGHT $last_fight_rounds rnd | gxp %2 ($gxp[last-fight-per-round]/rnd) gold $gxp[fight-gold] ($gxp[last-gold-per-round]/rnd) | total $gxp[total-kills] kills gxp $gxp[total-gxp] ($gxp[avg-gxp-per-round]/rnd) gold $gxp[total-gold] ($gxp[avg-gold-per-round]/rnd)};
-	#var gxp[fight-gold] 0;
+	#echo {LAST FIGHT GXP: $gxp[last-fight-per-round] per rnd from $gxp[last-fight-mob]};
+	#echo {TOTAL GXP: $gxp[total-gxp] ($gxp[avg-gxp-per-round] per round)};
+
 } {1};
 
 #NOP --- See power stats;
