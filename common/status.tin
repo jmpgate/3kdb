@@ -169,6 +169,7 @@
     #var xdeadmanIdleTimeout $deadmanIdleTimeout;
     #var xdeadmanTimeoutActions $deadmanTimeoutActions;
     #var xdeadman_armed $deadman_armed;
+    #var xtickler_hp $tickler_hp;
     #var xmajor_prof $major_prof;
     #NOP -- Section Z continue codes are only printed by the game once, so keep them across restarts;
     #var xsectionz $sectionz;
@@ -245,6 +246,13 @@
         #if {$_dm_import_int <= 0} {#var deadmanIdleTimeout 900};
     };
     #var deadmanTimeoutActions $xdeadmanTimeoutActions;
+    #NOP -- Tickler move-on percent (common/strategy.tin). Missing or out of range falls back to 3.;
+    #format {_tickler_import} {%d} {$xtickler_hp};
+    #if {"$xtickler_hp" == "" || "$xtickler_hp" == "xtickler_hp" || $_tickler_import < 1 || $_tickler_import > 99} {
+        #var tickler_hp 3;
+    } {
+        #var tickler_hp $_tickler_import;
+    };
 
     #NOP -- Restore chat blacklist from saved xblacklist so it persists across ld;
     #list blacklist clear;

@@ -1,3 +1,5 @@
+#NOP -- tickler_hp is set outside the class, so re-reading this file (#read/reload) does not reset it;
+#if {&{tickler_hp} == 0} {#var tickler_hp 3};
 #class {common_strategy} {kill};
 #class {common_strategy} {open};
 
@@ -19,7 +21,12 @@
 #alias strategy-list {
     formatStrategy {Name} {Desc};
     #foreach $strategyList[%*] item {
-        formatStrategy {$item[name]} {$item[description]};
+        #NOP -- The tickler description is built here so it always shows the live value, even after reload;
+        #if {"$item[name]" == "tickler"} {
+            formatStrategy {$item[name]} {Bot: Leave mobs at $tickler_hp%};
+        } {
+            formatStrategy {$item[name]} {$item[description]};
+        };
     };
     #showme \n<bab>strategy<088> <bcc>name<088> to add or remove a strategy;
 };
@@ -44,10 +51,12 @@
             } {
                 #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
                 #showme <caa>----  <fff> %0 is now an <bfd>active<088> <fff>strategy  <caa>  ----<088>;
+                #if {"%0" == "tickler"} {#showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};};
             };
         } {
             #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
             #showme <caa>----  <fff> %0 is now an <bfd>active<088> <fff>strategy  <caa>  ----<088>;
+            #if {"%0" == "tickler"} {#showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};};
         };
     } {
         #showme <caa>----  <fff> %0 not found in Strategy List.  <caa>  ----<088>;
@@ -82,13 +91,38 @@
 };
 
 
+#NOP -- tickler [percent]: show or set the HP percent the tickler strategy moves on at (see _strategy_heartbeat below);
+#alias tickler {
+    #if {"%0" == ""} {
+        #var tickler_state <ffb>inactive<088>;
+        #if {&strategyActive[] > 0} {
+            #foreach $strategyActive[%*] tickler_item {
+                #if {"$tickler_item[name]" == "tickler"} {#var tickler_state <afa>active<088>};
+            };
+        };
+        #showme {<bab>Tickler<088> moves on once the target is at or below <bfd>$tickler_hp<088>%.  The strategy is $tickler_state<088>.};
+        #showme {<bab>tickler N<088> sets it (1 to 99), <bab>strategy tickler<088> arms or disarms it};
+    } {
+        #format tickler_set {%d} {%0};
+        #if {"$tickler_set" == "" || $tickler_set < 1 || $tickler_set > 99} {
+            #showme {<caa>----  <fff> tickler takes a whole number from 1 to 99  <caa>  ----<088>};
+        } {
+            #var tickler_hp $tickler_set;
+            #NOP -- strategy-list builds the tickler row from tickler_hp itself (a #var on an indexed list item appends a phantom row, tested);
+            #showme {<caa>----  <fff> Tickler will move on once the target is at or below <bfd>$tickler_hp<088><fff>%  <caa>  ----<088>};
+            #if {"$draw[strategy][active]" == "on"} {_caption_data_strategy};
+        };
+    };
+};
+
+
 #list strategyList clear;
 #list strategyList add {{{guild} {all} {name} {lucanus} {active} {0} {description} {Automatically uses amulet and ring}}};
 #list strategyList add {{{guild} {all} {name} {epowers} {active} {0} {description} {Automatically use fry, shred, ewell}}};
 #list strategyList add {{{guild} {all} {name} {rolm}    {active} {0} {description} {Automatically use owl & raven runes}}};
 #list strategyList add {{{guild} {all} {name} {rolm1}   {active} {0} {description} {ROLM Auto-Use Runes + Offhand Weapon}}};
 #list strategyList add {{{guild} {all} {name} {bplate}  {active} {0} {description} {Blood Plate: Automatically feed}}};
-#list strategyList add {{{guild} {all} {name} {tickler}  {active} {0} {description} {Bot: Leave mobs at 3%}}};
+#list strategyList add {{{guild} {all} {name} {tickler}  {active} {0} {description} {Bot: Leave mobs at $tickler_hp%}}};
 #list strategyList add {{{guild} {all} {name} {coffinDonate}  {active} {0} {description} {Bot: Donate Coffin When Full (after combat ends)}}};
 #list strategyList add {{{guild} {all} {name} {coffinSell}  {active} {0} {description} {Bot: Sell Coffin When Full (after combat ends)}}};
 #list strategyList indexate name;
@@ -126,11 +160,12 @@
             #NOP -- Stack mode fight (common/bot/stack.tin): ww once per game round;
             #if {"$botstack_fight" == "1"} {.stack_round};
 
-            #NOP -- Mob Tickler/Leave them at 3%;
+            #NOP -- Mob Tickler/Leave them at tickler_hp percent (set with: tickler <n>);
             #NOP -- Not while stack mode (common/bot/stack.tin) is holding a stack fight, stepping would walk out of it;
             #if {$bot[active] && $incombat && "$botstack_fight" != "1"} {
                 checkStrategy {tickler} {
-                    #if {$enemy[hp] < 4 && $botTickler} {
+                    #if {"$debug[strategy]" == "1"} {#echo {<efc>TICKLER CHECK: hp='$enemy[hp]' limit=$tickler_hp stepReady=$botTickler<088>}};
+                    #if {$botTickler && "$enemy[hp]" != "" && "$enemy[hp]" != "enemy[hp]" && $enemy[hp] > 0 && $enemy[hp] <= $tickler_hp} {
                         #var botTickler 0;
                         .botStep;
                         #delay 4 {#var botTickler 1};
