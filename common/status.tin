@@ -169,7 +169,8 @@
     #var xdeadmanIdleTimeout $deadmanIdleTimeout;
     #var xdeadmanTimeoutActions $deadmanTimeoutActions;
     #var xdeadman_armed $deadman_armed;
-    #var xtickler_hp $tickler_hp;
+    #NOP -- Only once strategy.tin has loaded, so an export before it never saves the literal $tickler_hp;
+    #if {&{tickler_hp}} {#var xtickler_hp $tickler_hp};
     #var xmajor_prof $major_prof;
     #NOP -- Section Z continue codes are only printed by the game once, so keep them across restarts;
     #var xsectionz $sectionz;
