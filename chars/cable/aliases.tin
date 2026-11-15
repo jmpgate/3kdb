@@ -120,7 +120,7 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #var ksc_gap 2.1;
 #alias {ksc} {kill %0; #undelay {ksc_sc}; #delay {ksc_sc} {[sc %0} {$ksc_gap}};
 #NOP -- .botnow <bot alias>: start a 3kdb bot from the room you stand in, now. Same as pressing macro 2 after -<bot>: the map is set to the bot start room, the bot file is read and the bot starts.;
-#NOP -- Use it only when you really are in the start room. .sew starts the Chaos Sewers bot (start room 18960) this way.;
+#NOP -- Use it only when you really are in the start room. .sew starts the Chaos Sewers bot (start room 18906, Dead End (s)) this way.;
 #alias {.botnow} {
     #var bot[alias] %1;
     #var bot[file] {};
