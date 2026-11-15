@@ -93,16 +93,35 @@
 };
 
 #NOP -- Send one move. The room line that comes back moves the tracked position (_abyss_mn_arrive).;
+#NOP -- Wall guard (same as _abyss_sw_go in the sweeper): a n e s w step only goes when the room line of the room actually standing;
+#NOP -- in lists that exit. The phases already check through _abyss_mn_can, this is the last line before the game.;
 #alias {_abyss_mn_go} {
     #if {"%1" != ""} {
-        #var abyss_mn[mv] {%1};
-        #var bot[walk] 1;
-        #var bot_first_in_room_check 1;
-        #math abyss_mn[nmoves] {$abyss_mn[nmoves] + 1};
-        #math abyss_mn[lvmoves] {$abyss_mn[lvmoves] + 1};
-        #delay {abyss_mn_mv} {_abyss_mn_noroom} {8};
-        %1;
+        #var abyss_mn_gok 1;
+        #if {&{abyss_mn_bit[%1]}} {
+            #math abyss_mn_gw {$abyss_mn_r[mask] & $abyss_mn_bit[%1]};
+            #if {"$abyss_mn_r[ex]" != "" && $abyss_mn_gw == 0} {#var abyss_mn_gok 0};
+        };
+        #if {!$abyss_mn_gok} {
+            _abyss_mn_wall {%1};
+        } {
+            #var abyss_mn[mv] {%1};
+            #var bot[walk] 1;
+            #var bot_first_in_room_check 1;
+            #math abyss_mn[nmoves] {$abyss_mn[nmoves] + 1};
+            #math abyss_mn[lvmoves] {$abyss_mn[lvmoves] + 1};
+            #delay {abyss_mn_mv} {_abyss_mn_noroom} {8};
+            %1;
+        };
     };
+};
+
+#NOP -- The wall guard refused a step: refuse it for this room (abyss_mn[blk], same as a game refusal) and take a fresh step.;
+#alias {_abyss_mn_wall} {
+    #math abyss_mn[fails] {$abyss_mn[fails] + 1};
+    _abyss_mn_say {wall guard: %1 is not in the exits of this room ($abyss_mn_r[ex]), the step was not sent};
+    #var abyss_mn[blk] {$abyss_mn[x]_$abyss_mn[y]_%1};
+    _abyss_mn_step;
 };
 
 #alias {_abyss_mn_noroom} {
