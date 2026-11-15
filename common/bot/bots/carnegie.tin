@@ -8,14 +8,14 @@
 #show $bot_message_1;#show $bot_message_2;
 
 
-#var {bot[path]} {w;w;w;nw;ne;e;e;e;se;nw;n;e;e;out;w;w;w;w;w;nw;nw;n;e;s;se;e;e;e;e;e;ne;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;s;sw;sw;ne;ne;n;w;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;ne;sw;w;w;w;w;w;w;w;nw;se;s;s;s;s;s;s;se;e;s;s;sw;u;se;e;e;e;ne;nw;n;e;e;out;w;w;w;w;w;w;out;nw;n;n;n;s;s;s;se;e;e;e;e;s;w;w;w;sw;u;ne;nw;nw;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;e;e;e;e;e;e;e;n;n;n;n;n;e;sw;sw;se;sw;w;w;w;w;w;nw;d;d;se;e;e;e};
+#var {bot[path]} {w;w;w;nw;ne;e;e;e;se;nw;n;e;e;out;w;w;w;w;w;nw;nw;n;e;s;se;e;e;e;e;e;ne;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;e;s;sw;sw;ne;ne;n;w;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;w;w;w;w;w;w;w;n;e;e;e;e;e;e;e;n;ne;sw;w;w;w;w;w;w;w;nw;se;s;s;s;s;s;s;se;e;s;s;sw;u;u;ne;nw;nw;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;e;e;e;e;e;e;e;n;n;n;n;n;e;sw;sw;se;sw;w;w;w;w;w;nw;d;d;se;e;e;e};
 
 
 #list botmobs clear;
 
 #list botmobs add {{{long} {A New Yorker \(waiting in line\)} {target} {human}}};
 #list botmobs add {{{long} {An Usher} {target} {human}}};
-#NOP -- path: the ne;n;n;n;s;s;s;sw side trip from 2353 (Large Ushers) was taken out;
+#NOP -- path: the whole second floor walk (old steps 111 to 144: lobby 2346 to 2347 plus the foyer 2352 to 2363) was taken out. The Large Ushers and the celebs are there and some block. The bot goes up the stairs at 2351 and straight up again to the third floor at 2391. Backup of the old path: backup/carnegie.tin.pre-skip2f;
 #NOP -- A Large Usher is not a target in this no celebs bot, the carnegie-celeb bot still fights it;
 #list botmobs add {{{long} {A bodyguard \(ex-mafia\)} {target} {human}}};
 #list botmobs add {{{long} {A Lady \(waiting to use the toilet\)} {target} {human}}};
