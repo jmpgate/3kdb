@@ -1,0 +1,495 @@
+#NOP ======================================================================;
+#NOP -- Abyss mini sweeper (chars/cable/abyss_mini.tin, read by common/bot/bots/abyss-mini.tin).;
+#NOP -- The bot is common/bot/bots/abyss-mini.tin (+abyss-mini). Same engine hooks as abyss-sweep:;
+#NOP -- .botStep hands every step to _abyss_mn_step, .botStopWalking calls _abyss_mn_arrive on every room line,;
+#NOP -- so the normal bot engine still fights whatever is in the room before the next step.;
+#NOP --;
+#NOP -- One mini bot per level, nothing kept between levels and nothing written to disk:;
+#NOP --   probe:  west while there is a w exit, then north while there is an n exit, until neither (the NW corner).;
+#NOP --   sweep:  snake from the corner, east to the wall, south, west to the wall, south ... every room once.;
+#NOP --   return: walk to the center (the room with u or d) by arithmetic on x,y. No path is stored, none is reversed.;
+#NOP --   down:   d, then the whole level state is thrown away and the next level starts with a probe.;
+#NOP -- The state per level is a few numbers: x, y (corner is 0,0), the center cx,cy, the sweep direction.;
+#NOP -- The center is seen on the way (any room with u or d). A center with u but no d is the last level.;
+#NOP --;
+#NOP -- Anything that loses the position (fire kick, legs run away, no room line after a move) only probes again:;
+#NOP --   the NW corner is the same corner every time, so a level that was already swept goes straight back to the center.;
+#NOP --;
+#NOP -- Not in here on purpose: saved layouts, run history, learn files, confirm counts, diffs, shortest-path search.;
+#NOP -- Rooms the grid is missing (no e or w exit inside a row) end that row early, so a level with holes is swept in part.;
+#NOP --;
+#NOP -- Commands: abyssmini [n] (show, or set how many levels one run does, default 10), abyssministop.;
+#NOP ======================================================================;
+
+#class {abyss_mn} {kill};
+#class {abyss_mn} {open};
+
+#var abyss_mn_loaded 1;
+#NOP -- levels per run, not saved, set with abyssmini n;
+#if {!&{abyss_mn_cap}} {#var abyss_mn_cap 10};
+
+#var abyss_mn_dx {{n}{0}{e}{1}{s}{0}{w}{-1}};
+#var abyss_mn_dy {{n}{-1}{e}{0}{s}{1}{w}{0}};
+#var abyss_mn_bit {{n}{1}{e}{2}{s}{4}{w}{8}};
+#var abyss_mn_word {{north}{n}{south}{s}{east}{e}{west}{w}{up}{u}{down}{d}};
+
+#alias {_abyss_mn_say} {#showme {<139>ABYSS-MINI<088> %1}};
+#alias {_abyss_mn_loud} {
+    #showme {<119>ABYSS-MINI ==================================================<088>};
+    #showme {<119>ABYSS-MINI %1<088>};
+    #showme {<119>ABYSS-MINI ==================================================<088>};
+};
+
+#NOP -- Room line: level, exit mask (n 1, e 2, s 4, w 8) and the d and u flags. Same reading as abyss_sweep.tin, which has run live.;
+#alias {_abyss_mn_parse} {
+    #var abyss_mn_r {{lv}{0}{ex}{}{mask}{0}{d}{0}{u}{0}{name}{}};
+    #var abyss_mn_nm {};
+    #if {&{room_short}} {#var abyss_mn_nm {$room_short}};
+    #replace abyss_mn_nm {-R-_} {};
+    #NOP -- room_short can be stale while no bot runs: a MIP room name that is an Abyss plane line wins over a room_short that is not one;
+    #var abyss_mn_isp 0;
+    #regexp {$abyss_mn_nm} {Plane of} {#var abyss_mn_isp 1};
+    #if {$abyss_mn_isp == 0 && &{room[name]}} {#regexp {$room[name]} {Plane of} {#var abyss_mn_nm {$room[name]}}};
+    #if {"$abyss_mn_nm" == "" && &{room[name]}} {#var abyss_mn_nm {$room[name]}};
+    #var abyss_mn_r[name] {$abyss_mn_nm};
+    #regexp {$abyss_mn_nm} {{The ([0-9]+)[a-z][a-z] Plane of (The )?Abyss}} {#var abyss_mn_r[lv] &2};
+    #regexp {$abyss_mn_nm} {{\(([a-z, ]+)\)\s*$}} {#var abyss_mn_r[ex] {&2}};
+    #if {"$abyss_mn_r[ex]" == "" && &{room[exits]}} {
+        #var abyss_mn_r[ex] {$room[exits]};
+        #replace abyss_mn_r[ex] {~} {,};
+    };
+    #var abyss_mn_t {$abyss_mn_r[ex]};
+    #replace abyss_mn_t {,} {;};
+    #replace abyss_mn_t { } {};
+    #foreach {$abyss_mn_t} {abyss_mn_e} {
+        #if {&{abyss_mn_bit[$abyss_mn_e]}} {#math abyss_mn_r[mask] {$abyss_mn_r[mask] | $abyss_mn_bit[$abyss_mn_e]}};
+        #if {"$abyss_mn_e" == "d"} {#var abyss_mn_r[d] 1};
+        #if {"$abyss_mn_e" == "u"} {#var abyss_mn_r[u] 1};
+    };
+};
+
+#NOP -- Fresh state for a level. The frame is the start room until the corner is found, then the corner is 0,0.;
+#NOP -- cen: 0 center not seen, 1 seen in the start frame (shifted at the corner), 2 known in the corner frame.;
+#alias {_abyss_mn_newlevel} {
+    #var abyss_mn[lv] {$abyss_mn_r[lv]};
+    #math abyss_mn[nlev] {$abyss_mn[nlev] + 1};
+    #var abyss_mn[phase] {probe};
+    #var abyss_mn[x] 0;
+    #var abyss_mn[y] 0;
+    #var abyss_mn[mx] 0;
+    #var abyss_mn[my] 0;
+    #var abyss_mn[cx] 0;
+    #var abyss_mn[cy] 0;
+    #var abyss_mn[cen] 0;
+    #var abyss_mn[last] 0;
+    #var abyss_mn[swept] 0;
+    #var abyss_mn[dir] {e};
+    #var abyss_mn[blk] {};
+    #var abyss_mn[dfails] 0;
+    #var abyss_mn[reprobes] 0;
+    #var abyss_mn[lvmoves] 0;
+    #var abyss_mn[lost] {};
+    #var abyss_mn[mv] {};
+};
+
+#NOP -- Send one move. The room line that comes back moves the tracked position (_abyss_mn_arrive).;
+#alias {_abyss_mn_go} {
+    #if {"%1" != ""} {
+        #var abyss_mn[mv] {%1};
+        #var bot[walk] 1;
+        #var bot_first_in_room_check 1;
+        #math abyss_mn[nmoves] {$abyss_mn[nmoves] + 1};
+        #math abyss_mn[lvmoves] {$abyss_mn[lvmoves] + 1};
+        #delay {abyss_mn_mv} {_abyss_mn_noroom} {8};
+        %1;
+    };
+};
+
+#alias {_abyss_mn_noroom} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #math abyss_mn[fails] {$abyss_mn[fails] + 1};
+        #var abyss_mn[mv] {};
+        #if {$abyss_mn[fails] >= 3} {
+            _abyss_mn_end {no room seen 8 s after a move, 3 times in a row};
+        } {
+            _abyss_mn_say {no room 8 s after a move, position unknown};
+            #var abyss_mn[lost] {no room after a move};
+            #var bot[walk] 0;
+            glance;
+        };
+    };
+};
+
+#NOP -- A room line (from .botStopWalking). Applies the move that was in flight, notices a new level and the center.;
+#alias {_abyss_mn_arrive} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #line quiet #undelay {abyss_mn_mv};
+        _abyss_mn_parse;
+        #if {$abyss_mn_r[lv] == 0} {
+            #var bot[foundmob] 0;
+            #var bot[foundplayer] 0;
+            _abyss_mn_halt {not in an Abyss plane (room: $abyss_mn_r[name])};
+            #delay {abyss_mn_stopbot} {#if {"$bot[active]" == "1"} {.stop}} {0};
+        } {
+            #if {$abyss_mn[settle]} {
+                #NOP -- displaced while a forced move was happening, wait for the settle glance;
+            } {
+                _abyss_mn_arrive2;
+            };
+        };
+    };
+};
+
+#alias {_abyss_mn_arrive2} {
+    #var abyss_mn_mv1 {$abyss_mn[mv]};
+    #var abyss_mn[mv] {};
+    #var abyss_mn_vert {};
+    #if {"$abyss_mn_mv1" != ""} {
+        #var abyss_mn[fails] 0;
+        #if {"$abyss_mn_mv1" == "d" || "$abyss_mn_mv1" == "u"} {
+            #var abyss_mn_vert {$abyss_mn_mv1};
+        } {
+            #math abyss_mn[x] {$abyss_mn[x] + $abyss_mn_dx[$abyss_mn_mv1]};
+            #math abyss_mn[y] {$abyss_mn[y] + $abyss_mn_dy[$abyss_mn_mv1]};
+            #NOP -- an s in the sweep is a row end: turn around;
+            #if {"$abyss_mn_mv1" == "s" && "$abyss_mn[phase]" == "sweep"} {
+                #if {"$abyss_mn[dir]" == "e"} {#var abyss_mn[dir] {w}} {#var abyss_mn[dir] {e}};
+            };
+            #if {$abyss_mn[x] > $abyss_mn[mx]} {#var abyss_mn[mx] $abyss_mn[x]};
+            #if {$abyss_mn[y] > $abyss_mn[my]} {#var abyss_mn[my] $abyss_mn[y]};
+        };
+    };
+    #NOP -- first room of the run, or a new level;
+    #if {$abyss_mn_r[lv] != $abyss_mn[lv]} {
+        #if {"$abyss_mn_vert" == "d"} {_abyss_mn_say {down to level $abyss_mn_r[lv]}} {_abyss_mn_say {on level $abyss_mn_r[lv]}};
+        _abyss_mn_newlevel;
+        #if {"$abyss_mn_vert" == "d" && !$abyss_mn_r[u]} {
+            _abyss_mn_say {this room has no u exit, so it is not the center. Probing from here};
+        };
+    } {
+        #if {"$abyss_mn_vert" == "d"} {_abyss_mn_say {d did not change the level, still on level $abyss_mn[lv]}};
+    };
+    #NOP -- the center is the room with u or d;
+    #if {($abyss_mn_r[d] || $abyss_mn_r[u]) && $abyss_mn[cen] == 0} {
+        #var abyss_mn[cen] 1;
+        #var abyss_mn[cx] $abyss_mn[x];
+        #var abyss_mn[cy] $abyss_mn[y];
+    };
+    #if {$abyss_mn_r[u] && !$abyss_mn_r[d]} {#var abyss_mn[last] 1};
+};
+
+#NOP -- Is the exit %1 usable from here: in the room line and not refused here before. Result in abyss_mn_c.;
+#alias {_abyss_mn_can} {
+    #math abyss_mn_c {$abyss_mn_r[mask] & $abyss_mn_bit[%1]};
+    #if {"$abyss_mn[blk]" == "$abyss_mn[x]_$abyss_mn[y]_%1"} {#var abyss_mn_c 0};
+};
+
+#NOP -- The next step (from .botStep in the bot file, after the engine found nothing to fight);
+#alias {_abyss_mn_step} {
+    #if {"$abyss_mn[on]" == "1" && !$abyss_mn[hold] && !$abyss_mn[settle] && "$abyss_mn[mv]" == ""} {
+        #if {"$abyss_mn[lost]" != ""} {
+            _abyss_mn_say {position lost ($abyss_mn[lost]), probing again from here};
+            #var abyss_mn[lost] {};
+            #var abyss_mn[phase] {probe};
+            #var abyss_mn[x] 0;
+            #var abyss_mn[y] 0;
+            #var abyss_mn[blk] {};
+            #NOP -- a center seen in the old start frame means nothing now, one in the corner frame (2) stays true;
+            #if {$abyss_mn[cen] == 1} {#var abyss_mn[cen] 0};
+        };
+        #switch {"$abyss_mn[phase]"} {
+            #case {"probe"} {_abyss_mn_probe};
+            #case {"sweep"} {_abyss_mn_sweep};
+            #case {"return"} {_abyss_mn_return};
+            #case {"down"} {_abyss_mn_down};
+        };
+    };
+};
+
+#alias {_abyss_mn_probe} {
+    _abyss_mn_can w;
+    #if {$abyss_mn_c} {_abyss_mn_go w} {
+        _abyss_mn_can n;
+        #if {$abyss_mn_c} {_abyss_mn_go n} {_abyss_mn_corner};
+    };
+};
+
+#NOP -- No w and no n exit: the NW corner. It is 0,0 from now on.;
+#alias {_abyss_mn_corner} {
+    #if {$abyss_mn[cen] == 1} {
+        #math abyss_mn[cx] {$abyss_mn[cx] - $abyss_mn[x]};
+        #math abyss_mn[cy] {$abyss_mn[cy] - $abyss_mn[y]};
+        #var abyss_mn[cen] 2;
+    };
+    #var abyss_mn[x] 0;
+    #var abyss_mn[y] 0;
+    #var abyss_mn[blk] {};
+    #var abyss_mn[dir] {e};
+    #if {$abyss_mn[swept] && $abyss_mn[cen] == 2} {
+        _abyss_mn_say {corner found, the level is swept already, back to the center};
+        #var abyss_mn[phase] {return};
+    } {
+        #var abyss_mn[phase] {sweep};
+        #var abyss_mn[mx] 0;
+        #var abyss_mn[my] 0;
+        _abyss_mn_say {level $abyss_mn[lv]: corner found, sweeping};
+    };
+    _abyss_mn_step;
+};
+
+#alias {_abyss_mn_sweep} {
+    _abyss_mn_can $abyss_mn[dir];
+    #if {$abyss_mn_c} {_abyss_mn_go $abyss_mn[dir]} {
+        _abyss_mn_can s;
+        #if {$abyss_mn_c} {_abyss_mn_go s} {_abyss_mn_swept};
+    };
+};
+
+#alias {_abyss_mn_swept} {
+    #var abyss_mn[swept] 1;
+    #math abyss_mn_w {$abyss_mn[mx] + 1};
+    #math abyss_mn_h {$abyss_mn[my] + 1};
+    _abyss_mn_say {level $abyss_mn[lv] swept: $abyss_mn_w x $abyss_mn_h rooms, $abyss_mn[lvmoves] moves};
+    #if {$abyss_mn[cen] == 0} {
+        _abyss_mn_end {level $abyss_mn[lv] swept but no center (u or d) was seen};
+    } {
+        #var abyss_mn[phase] {return};
+        _abyss_mn_step;
+    };
+};
+
+#NOP -- Back to the center by arithmetic: along the row first, then up or down the column. Nothing stored.;
+#alias {_abyss_mn_try} {
+    #if {"$abyss_mn_pick" == ""} {
+        _abyss_mn_can %1;
+        #if {$abyss_mn_c} {#var abyss_mn_pick {%1}};
+    };
+};
+
+#alias {_abyss_mn_return} {
+    #if {$abyss_mn_r[d]} {
+        #var abyss_mn[phase] {down};
+        _abyss_mn_step;
+    } {
+        #if {$abyss_mn[last] && $abyss_mn[x] == $abyss_mn[cx] && $abyss_mn[y] == $abyss_mn[cy]} {
+            _abyss_mn_end {level $abyss_mn[lv] is the last level (center has u but no d)};
+        } {
+            #math abyss_mn_ddx {$abyss_mn[cx] - $abyss_mn[x]};
+            #math abyss_mn_ddy {$abyss_mn[cy] - $abyss_mn[y]};
+            #var abyss_mn_pick {};
+            #if {$abyss_mn_ddx > 0} {_abyss_mn_try e};
+            #if {$abyss_mn_ddx < 0} {_abyss_mn_try w};
+            #if {$abyss_mn_ddy > 0} {_abyss_mn_try s};
+            #if {$abyss_mn_ddy < 0} {_abyss_mn_try n};
+            #if {"$abyss_mn_pick" != ""} {_abyss_mn_go $abyss_mn_pick} {
+                #math abyss_mn[reprobes] {$abyss_mn[reprobes] + 1};
+                #if {$abyss_mn[reprobes] > 3} {
+                    _abyss_mn_end {cannot get back to the center of level $abyss_mn[lv]};
+                } {
+                    _abyss_mn_say {stuck at $abyss_mn[x],$abyss_mn[y] going to $abyss_mn[cx],$abyss_mn[cy], probing again};
+                    #var abyss_mn[lost] {stuck on the way to the center};
+                    _abyss_mn_step;
+                };
+            };
+        };
+    };
+};
+
+#alias {_abyss_mn_down} {
+    #if {$abyss_mn[nlev] >= $abyss_mn_cap} {
+        _abyss_mn_end {level cap, $abyss_mn[nlev] levels done};
+    } {
+        #math abyss_mn[dfails] {$abyss_mn[dfails] + 1};
+        #if {$abyss_mn[dfails] > 3} {_abyss_mn_end {d did not take you down after 3 tries}} {_abyss_mn_go d};
+    };
+};
+
+#NOP -- The game said You cannot go: drop that exit for this room. Copy of the maphelper.tin action body this action hides.;
+#alias {_abyss_mn_cantgo} {
+    #if {"$mapstatic" == "1"} {mapUndo};
+    #if {"$abyss_mn[on]" == "1"} {
+        #line quiet #undelay {abyss_mn_mv};
+        #var abyss_mn_cd {$abyss_mn[mv]};
+        #var abyss_mn[mv] {};
+        #if {"$abyss_mn_cd" != ""} {
+            #math abyss_mn[fails] {$abyss_mn[fails] + 1};
+            #var abyss_mn[blk] {$abyss_mn[x]_$abyss_mn[y]_$abyss_mn_cd};
+            #if {$abyss_mn[fails] >= 5} {
+                _abyss_mn_end {blocked 5 times in a row};
+            } {
+                _abyss_mn_say {blocked going $abyss_mn_cd, planning again};
+                #if {"$mapstatic" != "1"} {#var bot[walk] 0;glance};
+            };
+        };
+    };
+};
+
+#NOP -- A mob stopped the move. Not a wall: nothing is dropped, a blocked d is not a failed d. One glance lets the engine see the mob.;
+#alias {_abyss_mn_mobblock} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #line quiet #undelay {abyss_mn_mv};
+        #var abyss_mn_cd {$abyss_mn[mv]};
+        #var abyss_mn[mv] {};
+        #if {"$abyss_mn_cd" != ""} {
+            #math abyss_mn[fails] {$abyss_mn[fails] + 1};
+            #if {"$abyss_mn_cd" == "d"} {#math abyss_mn[dfails] {$abyss_mn[dfails] - 1}};
+            #var bot[walk] 0;
+            #if {$abyss_mn[fails] >= 5} {
+                _abyss_mn_end {a mob blocked the way 5 times in a row};
+            } {
+                _abyss_mn_say {a mob blocks going $abyss_mn_cd, fighting first};
+                #if {"%1" == "map"} {mapUndo} {#if {!$incombat} {glance}};
+            };
+        };
+    };
+};
+
+#NOP -- The bot engine restarts with .. after a kill (the bot file points it here). Glances only with no move in flight,;
+#NOP -- the room line of that glance would otherwise be taken for the move.;
+#alias {_abyss_mn_resume} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #var abyss_mn[loot] 1;
+        #if {"$abyss_mn[holdwhy]" == "demon"} {
+            #line quiet #undelay {abyss_mn_hold};
+            #var abyss_mn[hold] 0;
+            #var abyss_mn[holdwhy] {};
+        };
+        #if {"$abyss_mn[mv]" == ""} {#var bot[walk] 0;glance};
+    } {
+        glance;
+    };
+};
+
+#NOP -- Killing blow seen but the engine did not restart us (corpsetrig failed): go on after 1.2 s if nothing moved.;
+#alias {_abyss_mn_kb} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #var abyss_mn[kbm] $abyss_mn[nmoves];
+        #delay {abyss_mn_kbr} {_abyss_mn_kbgo} {1.2};
+    };
+};
+
+#alias {_abyss_mn_kbgo} {
+    #if {"$abyss_mn[on]" == "1" && "$abyss_mn[nmoves]" == "$abyss_mn[kbm]" && "$abyss_mn[mv]" == "" && !$abyss_mn[hold] && !$abyss_mn[settle]} {
+        _abyss_mn_say {kill seen but no bot restart, going on};
+        _abyss_mn_resume;
+    };
+};
+
+#NOP -- Fire blast or panic: you are about to be moved. Wait for the forced move, then probe again.;
+#alias {_abyss_mn_kick} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #var abyss_mn[hold] 1;
+        #var abyss_mn[holdwhy] {kick};
+        _abyss_mn_say {%1, waiting for the forced move};
+        #delay {abyss_mn_kick} {#var abyss_mn[hold] 0;#var abyss_mn[holdwhy] {};#if {"$abyss_mn[on]" == "1"} {#var abyss_mn[lost] {kicked, no forced move seen};#var bot[walk] 0;glance}} {4};
+    };
+};
+
+#NOP -- Legs run away: the new position is unknown. Ignore room lines for 1.5 s, then glance and probe again.;
+#alias {_abyss_mn_legs} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #line quiet #undelay {abyss_mn_kick};
+        #var abyss_mn[hold] 0;
+        #var abyss_mn[holdwhy] {};
+        #var abyss_mn[settle] 1;
+        #var abyss_mn[lost] {forced move};
+        #var abyss_mn[mv] {};
+        #line quiet #undelay {abyss_mn_mv};
+        _abyss_mn_say {forced move, probing again after 1.5 s};
+        #delay {abyss_mn_settle} {#var abyss_mn[settle] 0;#if {"$abyss_mn[on]" == "1"} {#var bot[walk] 0;glance}} {1.5};
+    };
+};
+
+#alias {_abyss_mn_demon} {
+    #if {"$abyss_mn[on]" == "1"} {
+        #var abyss_mn[hold] 1;
+        #var abyss_mn[holdwhy] {demon};
+        #delay {abyss_mn_hold} {#var abyss_mn[hold] 0;#var abyss_mn[holdwhy] {};#if {"$abyss_mn[on]" == "1" && "$abyss_mn[mv]" == "" && !$abyss_mn[settle]} {#var bot[walk] 0;glance}} {3};
+    };
+};
+
+#NOP -- Start (called by the bot file after generic.tin), stop, end;
+#alias {_abyss_mn_start} {
+    #var abyss_mn {{on}{1}{phase}{start}{lv}{0}{nlev}{0}{x}{0}{y}{0}{mx}{0}{my}{0}{cx}{0}{cy}{0}{cen}{0}{last}{0}{swept}{0}{dir}{e}{blk}{}{mv}{}{hold}{0}{holdwhy}{}{settle}{0}{fails}{0}{dfails}{0}{reprobes}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{kbm}{0}{loot}{1}};
+    #class {abyss_mn_watch} {kill};
+    #class {abyss_mn_watch} {open};
+    #action {^You cannot go %*} {_abyss_mn_cantgo} {1};
+    #action {^The %* will not let you pass%*} {_abyss_mn_mobblock map} {1};
+    #action {^The creature prevents you from proceeding%*} {_abyss_mn_mobblock} {1};
+    #NOP -- priority 6: common/corpsetrig.tin takes this line (oneshot, priority 5) whenever it registered the kill;
+    #action {^%* dealt the killing blow to %*.} {_abyss_mn_kb} {6};
+    #action {^The blast of fire is so intense it forces you from the room%*} {_abyss_mn_kick {fire blast}} {1};
+    #action {^Your wit is sharp, but not sharp enough, you panic%*} {_abyss_mn_kick {panic}} {1};
+    #action {^Your legs run away with you %w.%*} {.followMapMove %%1;_abyss_mn_legs} {1};
+    #action {^Your legs run away with you!%*} {_abyss_mn_legs} {1};
+    #action {Demon arrives%*} {_abyss_mn_demon} {1};
+    #action {The entire area seems to shudder and rumble%*} {_abyss_mn_end {the Abyss is resetting (shudder and rumble line)}} {1};
+    #class {abyss_mn_watch} {close};
+    _abyss_mn_say {started: $abyss_mn_cap levels per run, nothing is saved. abyssministop or .stop to stop, abyssmini n to change the levels};
+};
+
+#alias {_abyss_mn_halt} {
+    #var abyss_mn[on] 0;
+    #var abyss_mn[phase] {stopped};
+    #var abyss_mn[hold] 0;
+    #var abyss_mn[settle] 0;
+    #var abyss_mn[mv] {};
+    #line quiet #undelay {abyss_mn_mv};
+    #line quiet #undelay {abyss_mn_kick};
+    #line quiet #undelay {abyss_mn_hold};
+    #line quiet #undelay {abyss_mn_settle};
+    #line quiet #undelay {abyss_mn_kbr};
+    #class {abyss_mn_watch} {kill};
+    _abyss_mn_say {stopped: %1};
+};
+
+#NOP -- Stop the sweep and the bot engine (from inside the bot logic);
+#alias {_abyss_mn_end} {
+    _abyss_mn_halt {%1};
+    #if {"$bot[active]" == "1"} {.stop};
+};
+
+#NOP -- Run from the bot file before generic.tin is read. abyss_mn_ok 1 when the bot may start.;
+#alias {_abyss_mn_preflight} {
+    #var abyss_mn_ok 0;
+    _abyss_mn_parse;
+    #if {"$bot[active]" == "1"} {
+        _abyss_mn_say {refused: another bot is running, stop it first (.stop)};
+        #if {"$bot[paused]" == "1"} {#delay {abyss_mn_repause} {#var bot[paused] 1} {0}};
+    } {
+        #if {"$abyss_mn[on]" == "1"} {
+            _abyss_mn_say {refused: already running (abyssministop first)};
+        } {
+            #if {$abyss_mn_r[lv] == 0} {
+                _abyss_mn_say {refused: not in an Abyss plane (last room: $abyss_mn_r[name])};
+                #NOP -- the +bot alias runs .. next, which would go to the game as text without a loaded bot;
+                #alias {..} {#unalias {..}};
+            } {
+                #var abyss_mn_ok 1;
+            };
+        };
+    };
+};
+
+#alias {abyssmini} {
+    #if {"%1" != ""} {
+        #format abyss_mn_set {%d} {%1};
+        #if {$abyss_mn_set < 1 || $abyss_mn_set > 200} {
+            _abyss_mn_say {abyssmini takes a whole number from 1 to 200 (levels per run)};
+        } {
+            #var abyss_mn_cap $abyss_mn_set;
+            _abyss_mn_say {$abyss_mn_cap levels per run (not saved)};
+        };
+    } {
+        _abyss_mn_say {$abyss_mn_cap levels per run (abyssmini n to change)};
+        #if {"$abyss_mn[on]" == "1"} {
+            _abyss_mn_say {running: level $abyss_mn[lv], $abyss_mn[nlev] this run, phase $abyss_mn[phase], at $abyss_mn[x],$abyss_mn[y], center $abyss_mn[cx],$abyss_mn[cy] (seen $abyss_mn[cen]), $abyss_mn[nmoves] moves};
+        };
+    };
+};
+
+#alias {abyssministop} {
+    #if {"$abyss_mn[on]" == "1"} {_abyss_mn_end {abyssministop}} {_abyss_mn_say {not running}};
+};
+
+#class {abyss_mn} {close};

@@ -1,0 +1,171 @@
+#NOP -- cable: Abyss mini sweeper (+abyss-mini). One mini bot per level: probe to the NW corner, snake every room once,;
+#NOP -- walk back to the center by arithmetic, d, and forget the level. No saved state, no stored or reversed path.;
+#NOP -- Logic and commands in chars/cable/abyss_mini.tin. abyss-sweep.tin and abyss.tin are left as they are.;
+#NOP -- Start it at the Abyssmal Portal 5159 (where .abyss ends) or inside an Abyss plane. It refuses anywhere else and while another bot runs.;
+
+#NOP -- the logic is read here when it is not loaded yet, nothing in config.tin is needed;
+#if {!&{abyss_mn_loaded}} {#read chars/cable/abyss_mini.tin};
+
+#NOP -- From the portal: take it, wait for the Abyss plane room, then read this file again to start the sweep.;
+#alias {_abyss_mn_portal_wait} {
+    _abyss_mn_parse;
+    #if {$abyss_mn_r[lv] > 0} {
+        #showme {<139>ABYSS-MINI<088> through the portal, starting};
+        #read common/bot/bots/abyss-mini.tin;
+        #NOP -- the +bot alias already ran its .. (unaliased below) before the portal, so kick off the first step here;
+        ..
+    } {
+        #math abyss_mn_ptries {$abyss_mn_ptries + 1};
+        #NOP -- the room feed can stay silent after a reload: after 3 s assume the arrival, the portal leads to the center of level 1;
+        #if {$abyss_mn_ptries == 3 && $abyss_mn_r[lv] == 0} {
+            #var room[name] {The 1st Plane of The Abyss (e,w,s,n,d,u)};
+            #var room_short {The 1st Plane of The Abyss (e,w,s,n,d,u)};
+            #showme {<139>ABYSS-MINI<088> no room line after the portal, assuming level 1 center};
+        };
+        #if {$abyss_mn_ptries >= 10} {
+            #showme {<139>ABYSS-MINI<088> no Abyss room 10 s after portal, not starting};
+            #unvar abyss_mn_ptries
+        } {
+            #delay {abyss_mn_portal} {_abyss_mn_portal_wait} {1}
+        }
+    }
+};
+
+#NOP -- the MIP room name decides, the map pointer stays on 5159 inside the unmapped Abyss. #regexp, not =~ (never matched in tt++ 2.02.61);
+#var abyss_mn_atp 0;
+#regexp {$room[name]} {Abyssmal Portal} {#var abyss_mn_atp 1};
+#if {!$abyss_mn_atp && "$room[name]" == ""} {
+    #map get roomvnum abyss_mn_av;
+    #if {"$abyss_mn_av" == "5159"} {
+        #var abyss_mn_atp 1;
+        #showme {<139>ABYSS-MINI<088> no room name, assuming the Abyssmal Portal room (map says 5159)};
+    };
+};
+#if {$abyss_mn_atp} {
+    #NOP -- the +bot alias runs .. next, which would go to the game as text without a loaded bot;
+    #alias {..} {#unalias {..}};
+    #var abyss_mn_ok 0;
+    #var abyss_mn_ptries 0;
+    #showme {<139>ABYSS-MINI<088> at the Abyssmal Portal, taking the portal};
+    portal;
+    #undelay {abyss_mn_portal};
+    #delay {abyss_mn_portal} {_abyss_mn_portal_wait} {1};
+} {
+    _abyss_mn_preflight;
+};
+
+#if {$abyss_mn_ok} {
+    #class {bot} {kill};
+    #class {bot} {open};
+
+    #var {area} {The Abyss};
+    #NOP -- every step goes through .botStep below, so no check_room;
+    #var check_room 0;
+
+    #var bot_message_1 '---- ABYSS MINI SWEEP (cable) ----';
+    #showme $bot_message_1;
+
+    #NOP -- no fixed path, the steps come from the room exits;
+    #var {bot[path]} {};
+
+    #NOP -- same mobs as common/bot/bots/abyss.tin;
+    #list botmobs clear;
+    #list botmobs add {{{long} {A small fire mite} {target} {mite}}};
+    #list botmobs add {{{long} {%p} {target} {demon}}};
+
+    #class {bot} {close};
+    #read common/bot/generic.tin;
+
+    #NOP -- Overrides of generic.tin, defined after it in class bot so .stop removes them with the bot.;
+    #NOP -- Copies of the generic.tin ones (same as abyss-sweep.tin). If generic.tin changes these must be updated.;
+    #class {bot} {open};
+
+    #alias {.botStopWalking} {
+        #NOP -- no map lookup (the Abyss is not mapped) and no caption redraw on every room;
+        #var bot[walk] 0;
+        _abyss_mn_arrive;
+    };
+
+    #NOP -- Copy of the generic.tin .determineBotAction. get all is sent only on the room line after a restart (abyss_mn[loot]), not in every room.;
+    #alias {.determineBotAction} {
+        #if !$bot[paused] {
+            .botStopWalking;
+            #if {$bot[foundplayer]} {
+                #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Found player - calling .botStep<088>}};
+                #var bot[walk] 1;
+                .botStep;
+            } {
+                #if {$collector[items] && "$abyss_mn[loot]" == "1"} {
+                    #var abyss_mn[loot] 0;
+                    get all;
+                } {
+                    #if $room_coins {get coins};
+                    #if $room_tome {get tome};
+                };
+
+                #NOP -- Stack mode (common/bot/stack.tin) takes over when 2 or more listed mobs are in the room;
+                #var stack_handled 0;
+                #if {"$bot[stack]" == "1" && "$stack_loaded" == "1"} {.stack_action};
+                #if {$bot[foundmob] || $stack_handled} {
+                    #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Mob in the list has been found<088>}};
+                    #if {!$stack_handled} {
+                    .pre_fight_check;
+                    #if {$pre_fight_actions} {
+                        .pre_fight_actions;
+                    };
+
+                    #if {!$bot[aggro-mob]} {
+                        #if {$mob_kill_action} {
+                            mka $mob[target];
+                        } {
+                            kill $mob[target];
+                        };
+                    };
+                    };
+                } {
+                    #if {$bot[foundobject]} {
+                        #send $object_action;
+                        #var bot[foundobject] 0;
+                    } {
+                        #if $debug[bot] {#echo {<cfa>BOT DEBUG: No mob, no item - calling .botStep<088>}};
+                        #var bot[walk] 1;
+                        .botStep;
+                    };
+                };
+            };
+        };
+    };
+
+    #alias {.botStep} {
+        #if !$bot[paused] {
+            #if {$bloodarc_active} {
+                #if !$bot[holding] {
+                    #var bot[holding] 1;
+                    #echo {<cfb>   BOT HOLDING: BLOODARC IS ACTIVE   <088>};
+                };
+            } {
+                #var bot[holding] 0;
+                #NOP -- the next step comes from the level logic, never from bot[steps];
+                _abyss_mn_step;
+            };
+        };
+    };
+
+    #NOP -- the restart after a kill (generic BOT REGISTERED KILL action, .bot) and the stuck ticker come here;
+    #alias {..} {.unpause;_abyss_mn_resume};
+
+    #alias {.stop} {
+        #NOP -- stop the level logic first (its delays and watch actions);
+        #if {"$abyss_mn[on]" == "1"} {_abyss_mn_halt {.stop}};
+        .backupBot;
+        #if {"$botstack_fight" == "1"} {.stack_end};
+        #unvar bot;
+        #unalias {..};
+        #class {bot} {kill};
+        #echo {Bot killed.};
+        #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
+    };
+
+    #class {bot} {close};
+    _abyss_mn_start;
+};

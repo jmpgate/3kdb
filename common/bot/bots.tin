@@ -308,6 +308,7 @@
 
 .add_bot {abyss} {abyss} {The Abyss} {26522} {0} {1};
 .add_bot {abyss-sweep} {abyss-sweep} {The Abyss: level sweep from the Abyssmal Portal, learns each level (cable)} {5159} {0} {1};
+.add_bot {abyss-mini} {abyss-mini} {The Abyss: per-level mini sweep, nothing saved (cable)} {5159} {0} {1};
 .add_bot {rastafan_hell} {hell} {Rastafan Hell: Swirling Mists, every cube room then the mountain} {49782} {0} {1};
 .add_bot {alizarian} {alizarian} {Alizarian Forest (need to slow to start)} {23545} {1} {1};
 .add_bot {catacombs} {catacombs} {Catacombs} {7996} {1} {1};
