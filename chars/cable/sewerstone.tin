@@ -1,0 +1,281 @@
+#NOP -- Chaos Sewers black stone recovery (cable). Read by common/bot/bots/sewers.tin when the bot starts, and by chars/cable/config.tin at login.;
+#NOP -- When the game says "You cannot perform such actions with the black stone obstructing", a cursed black stone is grafted to the hand and nothing can be picked up.;
+#NOP -- The action lives in the sewers bot class (sewers.tin), so it only exists while the sewers bot is loaded. It calls _sewstone_hit.;
+#NOP -- With recovery on and the winch known: .pause, touch winch rune, ss., gypsy, uncurse stone, dispose stone, wield the weapon again, touch winch rune in the;
+#NOP -- gypsy room, map set to Dead End (s), then the sewers bot is started again from step 1 there (.stop, .botnow sewers). Each step waits for its room or game line.;
+#NOP -- Any failed step pauses and says where it stopped. A stone within sewstone_cfg[guard] seconds after a recovery, or after a failed one, pauses and stops.;
+#NOP -- Recovery off or no winch known: the bot is not paused (divvy gold still scoops the coins), one message per run.;
+#NOP -- Game lines used here come from cable logs (2026-02 and 2026-03): the gypsy room short, "The Gypsy says: It is done.", "You dispose of black stone.";
+#NOP -- the winch landing room "Dead End (s)", the house "Entrance (...)" room short and "You unwield runesword." when the stone grafts.;
+
+#NOP -- Toggle: sewerstone on|off, no argument shows the state. Kept in toggles[sewerstone], which is saved with the other toggles. Unset means on.;
+#NOP -- The winch: the sewers bot path starts and ends in Dead End (s), room 18906 (the whole path replays on the map from there), and ss. walks out from there.;
+#NOP -- The client only knows the winch is set there when it saw it this session: the anchor set line while the map was in 18906 (rolm[anchor_point]),;
+#NOP -- or the last winch landing it saw was in Dead End (s) (the action at the end of this file, a landing anywhere else clears it). sewerstone winch / nowinch set it by hand.;
+
+#NOP -- Settings. The commands are the ones the user typed in the logs.;
+#var sewstone_cfg {
+    {room}{18906}
+    {room_short}{Dead End (s)}
+    {home_short}{Entrance}
+    {gypsy_short}{Home of the Gypsy}
+    {cmd_winch}{touch winch rune}
+    {cmd_out}{ss.}
+    {cmd_gypsy}{gypsy}
+    {cmd_uncurse}{uncurse stone}
+    {cmd_dispose}{dispose stone}
+    {cmd_wield}{wield rod}
+    {cmd_restart}{.botnow sewers}
+    {guard}{120}
+    {t_winch}{15}
+    {t_out}{45}
+    {t_gypsy}{15}
+    {t_uncurse}{15}
+    {t_dispose}{10}
+};
+
+#NOP -- Session state, kept when this file is read again;
+#NOP -- busy: a recovery runs. done: epoch second the last recovery finished. failed: a recovery failed this run. noted: the no recovery message was shown this run.;
+#NOP -- unwielded: the last "You unwield X." seen while the sewers bot was loaded (action in sewers.tin).;
+#if {&{sewstone} == 0} {#var sewstone {{busy}{0}{done}{0}{failed}{0}{noted}{0}{winch}{0}{unwielded}{}}};
+
+#class {sewer_stone} {kill};
+#class {sewer_stone} {open};
+
+#alias {_sewstone_msg} {#showme {<179>sewerstone<088> %0}};
+
+#NOP -- room_short as room.tin stores it still has the -R-_ markers around the name, this gives the bare short;
+#function {_sws_rs} {#local sws_r {$room_short};#replace {sws_r} {-R-_} {};#return {$sws_r}};
+
+#function {_sewstone_on} {#if {"$toggles[sewerstone]" == "0"} {#return 0} {#return 1}};
+
+#NOP -- 1 when the winch is known to return to the bot start room;
+#function {_sewstone_winch_ok} {
+    #if {"$rolm[anchor_point]" == "$sewstone_cfg[room]" || "$sewstone[winch]" == "1"} {#return 1} {#return 0};
+};
+
+#alias {sewerstone} {
+    #switch {"%1"} {
+        #case {"on"} {#var toggles[sewerstone] 1;_sewstone_msg recovery ON};
+        #case {"off"} {#var toggles[sewerstone] 0;_sewstone_msg recovery OFF, a black stone only gets one message, the bot keeps running};
+        #case {"winch"} {#var sewstone[winch] 1;_sewstone_msg winch marked as set in room $sewstone_cfg[room] ($sewstone_cfg[room_short]) for this session};
+        #case {"nowinch"} {#var sewstone[winch] 0;_sewstone_msg winch mark cleared};
+        #case {"stop"} {_sewstone_abort stopped by hand};
+        #default {
+            #if {@_sewstone_on{}} {#var sws_s ON} {#var sws_s OFF};
+            #if {@_sewstone_winch_ok{}} {#var sws_w {set (room $sewstone_cfg[room])}} {#var sws_w {not known, use sewerstone winch if it is set in $sewstone_cfg[room_short]}};
+            _sewstone_msg recovery $sws_s, winch $sws_w, running $sewstone[busy], last recovery done at $sewstone[done], failed this run $sewstone[failed];
+            _sewstone_msg usage: sewerstone on|off|winch|nowinch|stop;
+        };
+    };
+};
+
+#NOP -- Called by the sewers bot action on the black stone line;
+#alias {_sewstone_hit} {
+    #if {"$sewstone[busy]" == "1"} {#NOP} {
+    #if {"$bot[active]" != "1" || "$bot[alias]" != "sewers"} {#NOP} {
+        #format sws_now {%T};
+        #math sws_since {$sws_now - $sewstone[done]};
+        #if {"$sewstone[failed]" == "1" || ($sewstone[done] > 0 && $sws_since < $sewstone_cfg[guard])} {
+            #if {"$bot[paused]" != "1"} {
+                _sewstone_pause;
+                _sewstone_msg <119>black stone again after recovery, stopping<088>. Bot paused, handle it by hand and .. to continue;
+            };
+        } {
+        #if {!@_sewstone_on{} || !@_sewstone_winch_ok{}} {
+            #if {"$sewstone[noted]" != "1"} {
+                #var sewstone[noted] 1;
+                #if {!@_sewstone_on{}} {#var sws_why {recovery off}} {#var sws_why {no winch known}};
+                _sewstone_msg <119>black stone: $sws_why, bot keeps running (divvy gold still scoops coins)<088>;
+            };
+        } {
+            _sewstone_pause;
+            #var sewstone[busy] 1;
+            #var sewstone[step] {$bot[step]};
+            _sewstone_msg black stone at bot step $bot[step] in @_sws_rs{}, recovery starts;
+            _sewstone_msg 1/7 touch the winch;
+            _sewstone_send {$sewstone_cfg[cmd_winch]};
+            _sewstone_wait {exact} {$sewstone_cfg[room_short]} {$sewstone_cfg[t_winch]} {_sewstone_2} {winch touch, no landing in $sewstone_cfg[room_short]};
+        };
+        };
+    };
+    };
+};
+
+#NOP -- Same pause as pathrun: no bot kick, no slip hold that would unpause;
+#alias {_sewstone_pause} {
+    .pause;
+    #undelay {bot_restart};
+    #undelay {sew_hold};
+    #var sew_holding 0;
+};
+
+#alias {_sewstone_send} {#if {"%1" != ""} {%1}};
+
+#NOP -- _sewstone_wait {room|exact|flag} {target} {seconds} {next alias} {what failed}. Polls every 0.5 s.;
+#NOP -- room: room_short starts with target. exact: room_short is target. flag: sewstone[flag] becomes 1 (set by the actions below).;
+#NOP -- A room counts once no new room line came for 0.6 s after the match, so a walk through rooms with the same short does not stop early.;
+#alias {_sewstone_wait} {
+    #var sewstone[w_kind] {%1};
+    #var sewstone[w_target] {%2};
+    #math sewstone[w_left] {%3 * 2};
+    #var sewstone[w_next] {%4};
+    #var sewstone[w_what] {%5};
+    #var sewstone[flag] 0;
+    #var sewstone[w_settle] 0;
+    #NOP -- A sentinel short, so a room line from before the command never counts;
+    #var room_short {sewstone-wait};
+    #delay {sewstone_poll} {_sewstone_poll} {0.5};
+};
+
+#alias {_sewstone_poll} {
+    #if {"$sewstone[busy]" != "1"} {#NOP} {
+    #if {"$bot[active]" != "1"} {_sewstone_abort the bot was stopped} {
+        #var sws_hit 0;
+        #switch {"$sewstone[w_kind]"} {
+            #case {"flag"} {#if {"$sewstone[flag]" == "1"} {#var sws_hit 1}};
+            #case {"exact"} {#if {"@_sws_rs{}" == "$sewstone[w_target]"} {#var sws_hit 1}};
+            #default {#if {"@_sws_rs{}" == "$sewstone[w_target]%*"} {#var sws_hit 1}};
+        };
+        #if {"$sewstone[w_settle]" == "1"} {
+            #if {"$room_short" == "sewstone-settle"} {
+                #NOP -- No new room since the match: arrived;
+                #var room_short {$sewstone[w_short]};
+                #undelay {sewstone_poll};
+                $sewstone[w_next];
+            } {
+                #var sewstone[w_settle] 0;
+                _sewstone_poll_again;
+            };
+        } {
+        #if {$sws_hit} {
+            #if {"$sewstone[w_kind]" == "flag"} {
+                #undelay {sewstone_poll};
+                $sewstone[w_next];
+            } {
+                #var sewstone[w_short] {$room_short};
+                #var sewstone[w_settle] 1;
+                #var room_short {sewstone-settle};
+                #delay {sewstone_poll} {_sewstone_poll} {0.6};
+            };
+        } {
+            _sewstone_poll_again;
+        };
+        };
+    };
+    };
+};
+
+#alias {_sewstone_poll_again} {
+    #math sewstone[w_left] {$sewstone[w_left] - 1};
+    #if {$sewstone[w_left] > 0} {
+        #delay {sewstone_poll} {_sewstone_poll} {0.5};
+    } {
+        _sewstone_abort failed at: $sewstone[w_what];
+    };
+};
+
+#NOP -- Stops the recovery, the bot stays paused;
+#alias {_sewstone_abort} {
+    #undelay {sewstone_poll};
+    #if {"$room_short" == "sewstone-wait" || "$room_short" == "sewstone-settle"} {#var room_short {}};
+    #if {"$sewstone[busy]" == "1"} {
+        #var sewstone[busy] 0;
+        #var sewstone[failed] 1;
+        #if {"$bot[active]" == "1"} {
+            #var bot[paused] 1;
+            _sewstone_msg <119>%0<088>. Bot paused at step $sewstone[step], finish by hand and .. to continue;
+        } {
+            _sewstone_msg <119>%0<088>. Recovery stopped, no bot running;
+        };
+    };
+};
+
+#alias {_sewstone_2} {
+    #map goto $sewstone_cfg[room];
+    _sewstone_msg 2/7 in $sewstone_cfg[room_short] (map set to $sewstone_cfg[room]), ss. out to the house;
+    _sewstone_send {$sewstone_cfg[cmd_out]};
+    _sewstone_wait {room} {$sewstone_cfg[home_short]} {$sewstone_cfg[t_out]} {_sewstone_3} {ss., house $sewstone_cfg[home_short] not reached};
+};
+
+#alias {_sewstone_3} {
+    _sewstone_msg 3/7 house reached, going to the gypsy;
+    _sewstone_send {$sewstone_cfg[cmd_gypsy]};
+    _sewstone_wait {room} {$sewstone_cfg[gypsy_short]} {$sewstone_cfg[t_gypsy]} {_sewstone_4} {gypsy room not reached};
+};
+
+#alias {_sewstone_4} {
+    #map goto 17;
+    _sewstone_msg 4/7 at the gypsy, $sewstone_cfg[cmd_uncurse];
+    _sewstone_send {$sewstone_cfg[cmd_uncurse]};
+    _sewstone_wait {flag} {uncurse} {$sewstone_cfg[t_uncurse]} {_sewstone_5} {$sewstone_cfg[cmd_uncurse], no "The Gypsy says: It is done."};
+};
+
+#NOP -- Dispose only after the gypsy said it is done, and only the stone;
+#alias {_sewstone_5} {
+    _sewstone_msg 5/7 uncursed, $sewstone_cfg[cmd_dispose];
+    _sewstone_send {$sewstone_cfg[cmd_dispose]};
+    _sewstone_wait {flag} {dispose} {$sewstone_cfg[t_dispose]} {_sewstone_6} {$sewstone_cfg[cmd_dispose], no "You dispose of black stone."};
+};
+
+#NOP -- Wield the weapon the stone made us drop, then winch from the gypsy room. No wait for the wield reply;
+#alias {_sewstone_6} {
+    _sewstone_wield_cmd;
+    _sewstone_msg 6/7 stone gone, $sws_wcmd, touch the winch rune;
+    _sewstone_send {$sws_wcmd};
+    _sewstone_send {$sewstone_cfg[cmd_winch]};
+    _sewstone_wait {exact} {$sewstone_cfg[room_short]} {$sewstone_cfg[t_winch]} {_sewstone_7} {winch touch in the gypsy room, no landing in $sewstone_cfg[room_short]};
+};
+
+#NOP -- The wield command: the rod for a rod form name (rolm.tin), else the eq_data alias for the name (as .rewield in common/eq/general.tin does),;
+#NOP -- else wield <name> for a one word name, else sewstone_cfg[cmd_wield] (wield rod). Nothing captured: cmd_wield.;
+#alias {_sewstone_wield_cmd} {
+    #var sws_wcmd {$sewstone_cfg[cmd_wield]};
+    #var sws_wn {$sewstone[unwielded]};
+    #if {"$sws_wn" != ""} {
+        #if {"$sws_wn" == "{DragonBlade|PsiMace|AcidSlinger|VenomClaw|PhotonSphere|HolyScythe|GlacialAxe|ArcLance|SolarFlail|Rod of Lordly Might}"} {
+            #var sws_wcmd {wield rod};
+        } {
+            #var sws_ix 0;
+            #if {&{eq_data[]} > 0} {
+                #list eq_data indexate long;
+                #list eq_data find {$sws_wn} sws_ix;
+            };
+            #if {$sws_ix > 0} {
+                #var sws_wcmd {wield $eq_data[$sws_ix][alias]};
+            } {
+                #if {"$sws_wn" != "%* %*"} {
+                    #format sws_wl {%l} {$sws_wn};
+                    #var sws_wcmd {wield $sws_wl};
+                };
+            };
+        };
+    };
+};
+
+#NOP -- Landed in Dead End (s), the bot path start: map synced there and the sewers bot starts again from step 1, as .sew does. The map goto after it;
+#NOP -- covers a client that still has the old 18960 start room in its bot list.;
+#alias {_sewstone_7} {
+    #map goto $sewstone_cfg[room];
+    #var sewstone[busy] 0;
+    #format sewstone[done] {%T};
+    _sewstone_msg 7/7 in $sewstone_cfg[room_short], map set to $sewstone_cfg[room], sewers bot starts again from step 1;
+    .stop;
+    $sewstone_cfg[cmd_restart];
+    #map goto $sewstone_cfg[room];
+};
+
+#NOP -- .continue: the name the user uses for continuing a paused bot, same as .. (not used by the code, kept for typing);
+#alias {.continue} {..};
+
+#NOP -- Remembers where the winch lands. Not while the recovery runs (it checks the landing itself). rolm.tin owns the strand line, this is the line after it.;
+#action {^and with a brief flash, it whisks you away!} {
+    #if {"$sewstone[busy]" != "1"} {
+        #delay {sewstone_wl} {#if {"@_sws_rs{}" == "$sewstone_cfg[room_short]"} {#var sewstone[winch] 1} {#var sewstone[winch] 0}} {1.5};
+    };
+} {2};
+
+#action {^The Gypsy says: It is done.} {#if {"$sewstone[busy]" == "1" && "$sewstone[w_target]" == "uncurse"} {#var sewstone[flag] 1}} {2};
+#action {^You dispose of black stone.} {#if {"$sewstone[busy]" == "1" && "$sewstone[w_target]" == "dispose"} {#var sewstone[flag] 1}} {2};
+
+#class {sewer_stone} {close};

@@ -63,6 +63,11 @@
 };
 
 #action {You lose your footing and wind up flat on your butt!} {
+    #if {"$sewstone[busy]" == "1"} {
+        #NOP -- The black stone recovery is walking, not the bot: fix the map only, the recovery wait reports a wrong room;
+        #map undo;
+        #showme {<179>sewers<088> slip during the black stone recovery, map undone};
+    } {
     #if {$bot[active] && $bot[step] > 1} {
         #map undo;
         #math sew_last {$bot[step] - 1};
@@ -77,8 +82,31 @@
         #showme {<179>sewers<088> slip: resending step $sew_last ($bot[steps][$sew_last]) in room $sew_vnum, next step stays $bot[step]};
         ${bot[steps][$sew_last]};
     };
+    };
 } {1};
 
+#NOP -- cable only: black stone recovery (chars/cable/sewerstone.tin). The stone grafts to the hand and every get fails with this line.;
+#NOP -- In the bot class, so it only exists while the sewers bot is loaded. _sewstone_hit fires once and ignores repeats while it runs.;
+#action {^You cannot perform such actions with the black stone obstructing%*} {
+    #if {"$user" == "cable" && "$bot[alias]" == "sewers"} {_sewstone_hit};
+} {1};
+
+#NOP -- cable only: the stone grafts and prints "You unwield <weapon>.", kept for the re-wield after the gypsy. Priority 1 hides the;
+#NOP -- common/eq/general.tin action on this line, so it also clears wielded like that one does. Gone with the bot class.;
+#if {"$user" == "cable"} {
+    #action {^You unwield %*.} {#var sewstone[unwielded] {%1};#var wielded {}} {1};
+};
+
 #class {bot} {close}
+
+#NOP -- cable only: load the black stone recovery and reset its per run state (a stone right after a recovery restart stops, see sewerstone.tin);
+#if {"$user" == "cable"} {
+    #read chars/cable/sewerstone.tin;
+    #undelay {sewstone_poll};
+    #NOP -- sewstone[done] is kept, it guards a stone right after a recovery restart;
+    #var sewstone[busy] 0;
+    #var sewstone[failed] 0;
+    #var sewstone[noted] 0;
+};
 #read common/bot/generic.tin;
 _sew_patch;
