@@ -33,18 +33,29 @@
 };
 
 #NOP -- go: the short quest names (cgate, crune, cf1 to cf4) are the dotted aliases .cgate .crune .cf1 to .cf4, so go calls them. Everything else goes to the lookup above.;
+#NOP -- In an Abyss plane the map pointer is not where you are (it stays on 5159), so go refuses there and points to abyssup.;
+#NOP -- The room name: the MIP one (set after the last room line), else room_short. Braced pattern, a plain (The )? never matches.;
 #alias {go} {
-    #switch {"%1"} {
-        #case {"cgate"} {.cgate};
-        #case {"crune"} {.crune};
-        #case {"crune2"} {.crune2};
-        #case {"cf1"} {.cf1};
-        #case {"cf2"} {.cf2};
-        #case {"cf3"} {.cf3};
-        #case {"cf4"} {.cf4};
-        #case {"ud"} {_cable_ud_walk};
-        #default {_cable_go_name %0}
-    }
+    #var cable_go_rn {};
+    #if {&{room[name]}} {#var cable_go_rn {$room[name]}};
+    #if {"$cable_go_rn" == "" && &{room_short}} {#var cable_go_rn {$room_short}};
+    #var cable_go_ab 0;
+    #regexp {$cable_go_rn} {{Plane of (The )?Abyss}} {#var cable_go_ab 1};
+    #if {$cable_go_ab} {
+        #showme {<119>go refused<088>: you are in the Abyss and the map does not know where you are. Use abyssup to climb out.};
+    } {
+        #switch {"%1"} {
+            #case {"cgate"} {.cgate};
+            #case {"crune"} {.crune};
+            #case {"crune2"} {.crune2};
+            #case {"cf1"} {.cf1};
+            #case {"cf2"} {.cf2};
+            #case {"cf3"} {.cf3};
+            #case {"cf4"} {.cf4};
+            #case {"ud"} {_cable_ud_walk};
+            #default {_cable_go_name %0}
+        }
+    };
 };
 
 #NOP -- go ud: the map route to the Stone Shed uses diagonal forest links that the game does not have, so it is the walked route that .abyss uses. From a hub room, home then fantasy then efor to the East Forest portal 4297, then e, 8 s, w, 4 s, sw, sw, s into the Stone Shed 4853. Flat run, no checks.;

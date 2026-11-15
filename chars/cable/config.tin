@@ -35,8 +35,10 @@
 #read chars/cable/cmc.tin;
 #NOP -- Abyss level sweeper for +abyss-sweep (abyssmap, abyssmapstop, abyssmapstat, abyssmapcheck, abyssconfirm, abyssforget, abyssruns, abyssdiff);
 #read chars/cable/abyss_sweep.tin;
-#NOP -- Abyss stairs: abyssup (burst to the level 1 center), abyssmappos (last position and stairs), after abyss_sweep.tin;
+#NOP -- Abyss stairs: abyssup (step by step out of the Abyss, exit checked before every move), abyssmappos (last position and stairs), after abyss_sweep.tin;
 #read chars/cable/abyss_stairs.tin;
+#NOP -- Abyss marker: ABYSS L<n> map off on the data panel while in an Abyss plane, redrawn only when the level changes;
+#read chars/cable/abyss_marker.tin;
 #NOP -- Extra manual soul crush by stamina and profession boosts (scx on|off|status|set, tp.scx, strategy scx), saved with the strategies;
 #NOP -- Owl rune when the target is under rolm_owl_hp percent (5), not in rounds 3 to 5 (common/strategy.tin);
 #var rolm_owl_late 1;

@@ -1,16 +1,32 @@
 #NOP ======================================================================;
 #NOP -- Abyss stairs helpers (chars/cable/abyss_stairs.tin, read from chars/cable/config.tin after abyss_sweep.tin). No bot, no triggers.;
 #NOP --   abyssdive <n>        n d in one burst, read the real level, start +abyss-sweep there (see below).;
-#NOP --   abyssup              .stop first (any bot, also +abyss-sweep, when one is loaded), glance, read the level N from the room name;
-#NOP --                        1.5 s later, then one burst of moves: west w-1 and south h-1 to the SW corner, extra moves bounce off;
-#NOP --                        the wall, then north and east to the center, the only room with u and d, then u N times, N-1 of them reach the;
-#NOP --                        level 1 center and the last one leaves the Abyss.;
-#NOP --   abyssup portal on|off  also portal at the very end (off by default).;
+#NOP --   abyssup              climbs out of the Abyss and never sends a direction into a wall:;
+#NOP --                        .stop first (any bot, also +abyss-sweep and +abyss-mini, when one is loaded), then a glance.;
+#NOP --                        FINDING THE CENTER, one move at a time: every step waits for the room line of the last command (the prompt;
+#NOP --                        after the room line, or the room name after 0.8 s, 8 s at most), reads the level and the exits from that room;
+#NOP --                        name and sends a direction ONLY when that exit is in the list. A room with u is the center. Otherwise west;
+#NOP --                        while there is a w exit, north while there is an n exit (the NW corner, no wall touched), then east cx and;
+#NOP --                        south cy to the center of the size below, each only when the exit is there.;
+#NOP --                        THE U BURST: only in a room whose exit list has u, the level N is read from its name and exactly N u go out;
+#NOP --                        in one burst (N-1 reach the level 1 center, every arrival after u is a center with u, the last leaves the;
+#NOP --                        Abyss). Then it waits for the room lines: level 0 read = out (portal if on and listed). If the level read;
+#NOP --                        is not 0 after 2 s plus 0.2 s per u (a mob blocked some u, those were sent from the same center so they;
+#NOP --                        hit nothing), it says where you are and sends nothing more.;
+#NOP --                        It STOPS and says why (level, position from the corner, room) and sends nothing more when: an exit it;
+#NOP --                        needs is missing before the center (size or layout not as expected), the center position has no u,;
+#NOP --                        a mob blocks a move while finding the center (not a wall, never retried), a fire blast, panic or legs run;
+#NOP --                        away moves you, the game refuses a move, or no room line comes. Run abyssup again then.;
+#NOP --   abyssup burst        the same as abyssup (accepted alias). The old blind corner burst that hit walls is gone.;
+#NOP --   abyssup step         the slow safe fallback: the same center finding, then ONE u at a time, each only when the room has u,;
+#NOP --                        waiting for its room line, one line per level, stops if u does not change the level.;
+#NOP --   abyssupstop          stops it (also abyss stop). .stop does not, it is not a bot. u already sent in a burst cannot be recalled.;
+#NOP --   abyssup portal on|off  also portal at the very end (off by default), sent only when the room has a portal exit.;
 #NOP --   abyssmappos          the last tracked position (abyss_pos) and the stairs of that level.;
 #NOP -- Size and center of level N: the stairs record abyss_stairs, written by the sweep when it measures a level, file;
 #NOP --   chars/cable/private/abyss_pos.tin, else the learned layout abyss_lv, else ASSUMED: odd squares, three levels per size,;
-#NOP --   S = 2 * ceil(N / 3) + 1 (1-3 3x3, 4-6 5x5, 7-9 7x7 ...), center in the middle. Mobs only block d, so a step is never;
-#NOP --   handled for a block, run abyssup again if one fails. The .stop first ends a running sweep cleanly (its own .stop).;
+#NOP --   S = 2 * ceil(N / 3) + 1 (1-3 3x3, 4-6 5x5, 7-9 7x7 ...), center in the middle. A room with u on the way is used whatever the size said.;
+#NOP --   The step walk blanks room_short and unsets room[name] and room[exits] before each command, so the room it reads is always the new one.;
 #NOP ======================================================================;
 
 #class {abyss_up} {kill};
@@ -21,41 +37,319 @@
 #alias {abyssup} {
     #if {"%1" == "portal"} {
         #if {"%2" == "on"} {#var abyss_up_portal 1} {#if {"%2" == "off"} {#var abyss_up_portal 0}};
-        _abyss_up_say {portal $abyss_up_portal (portal at the end of the burst). abyssup portal on|off};
+        _abyss_up_say {portal $abyss_up_portal (portal at the very end, only when the room has a portal exit). abyssup portal on|off};
     } {
-        #if {"%1" != ""} {
-            _abyss_up_say {abyssup (no argument) climbs out of the Abyss, abyssup portal on|off};
+        #if {"%1" != "" && "%1" != "burst" && "%1" != "step"} {
+            _abyss_up_say {abyssup: center found one checked move at a time, then one burst of N u. abyssup burst = the same. abyssup step = one u at a time (slow fallback). abyssupstop stops. abyssup portal on|off};
         } {
+            #if {"$abyss_up[on]" == "1"} {_abyss_up_halt {restarted}};
+            #line quiet #undelay {abyss_up_wait};
+            #line quiet #undelay {abyss_up_st};
             #NOP -- .stop only exists while a bot is loaded, without one it would go to the game as text;
-            #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
-            #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssup}};
-            _abyss_up_say {glance, then the burst in 1.5 s};
-            glance;
-            #delay {abyss_up_wait} {_abyss_up_go} {1.5};
+            #var abyss_up_hadbot 0;
+            #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop;#var abyss_up_hadbot 1};
+            #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssup};#var abyss_up_hadbot 1};
+            #if {"$abyss_mn[on]" == "1"} {_abyss_mn_halt {abyssup};#var abyss_up_hadbot 1};
+            #if {"%1" == "step"} {#var abyss_up_mode step} {#var abyss_up_mode burst};
+            #NOP -- a stopped bot can still have a move in flight: let its room line land first, so it is not read as the glance;
+            #if {$abyss_up_hadbot} {
+                _abyss_up_say {starting in 1 s (abyssupstop to stop)};
+                #delay {abyss_up_st} {_abyss_up_start} {1};
+            } {
+                _abyss_up_start;
+            };
         };
     };
 };
 
-#NOP -- The burst. Size from abyss_stairs, then abyss_lv, then the assumed odd square of three levels per size;
-#alias {_abyss_up_go} {
-    #if {"$abyss_sw[on]" == "1"} {
-        _abyss_up_say {refused: +abyss-sweep started meanwhile};
-    } {
-        _abyss_sw_parse;
-        #var abyss_up_n $abyss_sw_r[lv];
-        #if {"$abyss_up_n" == "" || "$abyss_up_n" == "0"} {
-            _abyss_up_say {not in an Abyss plane or the level is not readable (room: $abyss_sw_r[name]), nothing sent};
+#NOP ---------------------------------------------------------------- step walk;
+#NOP -- State in abyss_up: on, lv (level now), lv0 (level at the start), phase (west, north, east, south), x y (from the start room,;
+#NOP -- then from the NW corner once found), cx cy (target), mv (command in flight, burst while the u burst is out), t (polls), moves,;
+#NOP -- src (size source), mode (burst or step), bn (u in the burst), tmax (polls to wait), blk (a block or refusal seen in the burst).;
+#alias {_abyss_up_start} {
+    #var abyss_up {{on}{1}{lv}{0}{lv0}{0}{phase}{start}{x}{0}{y}{0}{cx}{0}{cy}{0}{mv}{}{t}{0}{moves}{0}{src}{}{mode}{$abyss_up_mode}{bn}{0}{tmax}{0}{blk}{}};
+    #class {abyss_up_watch} {kill};
+    #class {abyss_up_watch} {open};
+    #NOP -- Patterns differ from the sweep and mini ones on purpose (same text would replace theirs). Priority 1 like theirs.;
+    #action {^You cannot go%*} {_abyss_up_cantgo} {1};
+    #action {^The %* will not let you pass} {_abyss_up_mobblock map} {1};
+    #action {^The creature prevents you from proceeding} {_abyss_up_mobblock} {1};
+    #action {^The blast of fire is so intense it forces you from the room} {_abyss_up_forced {a fire blast moved you}} {1};
+    #action {^Your wit is sharp, but not sharp enough, you panic} {_abyss_up_forced {you panicked}} {1};
+    #action {^Your legs run away with you} {_abyss_up_forced {your legs ran away with you}} {1};
+    #action {The entire area seems to shudder and rumble} {_abyss_up_forced {the Abyss is resetting (shudder and rumble line)}} {1};
+    #class {abyss_up_watch} {close};
+    _abyss_up_send glance;
+};
+
+#NOP -- Send ONE command and wait for its room line. Blanking the room data first means the room read after it is the new room.;
+#alias {_abyss_up_blank} {
+    #var room_short {};
+    #var room[updated] 0;
+    #unvar room[name];
+    #unvar room[exits];
+};
+
+#alias {_abyss_up_send} {
+    #var abyss_up[mv] {%1};
+    #var abyss_up[t] 0;
+    _abyss_up_blank;
+    #if {"%1" != "glance"} {#math abyss_up[moves] {$abyss_up[moves] + 1}};
+    %1;
+    #delay {abyss_up_wait} {_abyss_up_poll} {0.2};
+};
+
+#NOP -- Arrival: room[updated] is set by common/room.tin at the prompt after the room line (what the bots use). A room name alone;
+#NOP -- (no prompt seen, or the room line taken by another action, like the Abyssmal Portal one in maphelper.tin) counts after 0.8 s.;
+#alias {_abyss_up_poll} {
+    #if {"$abyss_up[on]" == "1"} {
+        #math abyss_up[t] {$abyss_up[t] + 1};
+        #var abyss_up_got 0;
+        #if {"$room[updated]" == "1"} {#var abyss_up_got 1};
+        #if {$abyss_up[t] >= 4} {
+            #if {"$room_short" != ""} {#var abyss_up_got 1};
+            #if {&{room[name]}} {#if {"$room[name]" != ""} {#var abyss_up_got 1}};
+        };
+        #if {$abyss_up_got} {
+            _abyss_up_arrive;
         } {
-            _abyss_up_size $abyss_up_n;
-            #var abyss_up_nu $abyss_up_n;
-            #var abyss_up_cmd {};
-            _abyss_up_corner;
-            _abyss_up_add u $abyss_up_nu;
-            #if {"$abyss_up_portal" == "1"} {_abyss_up_add portal 1};
-            _abyss_up_say {level $abyss_up_n, ${abyss_up_w}x$abyss_up_h center $abyss_up_cx,$abyss_up_cy from $abyss_up_src: w $abyss_up_nw, s $abyss_up_ns, n $abyss_up_nn, e $abyss_up_ne, u $abyss_up_nu};
-            #if {"$abyss_up_cmd" != ""} {$abyss_up_cmd};
+            #if {$abyss_up[t] >= 40} {
+                #if {"$abyss_up[mv]" == "u" && $abyss_up[lv] == 1} {
+                    _abyss_up_halt {u from level 1 sent, no room line in 8 s. You are probably out of the Abyss, glance to check};
+                } {
+                    _abyss_up_halt {no room line 8 s after $abyss_up[mv] on level $abyss_up[lv], nothing more sent. Glance, then abyssup again};
+                };
+            } {
+                #delay {abyss_up_wait} {_abyss_up_poll} {0.2};
+            };
         };
     };
+};
+
+#alias {_abyss_up_arrive} {
+    #line quiet #undelay {abyss_up_wait};
+    #var abyss_up_m {$abyss_up[mv]};
+    #var abyss_up[mv] {};
+    _abyss_sw_parse;
+    #var abyss_up_l $abyss_sw_r[lv];
+    #var abyss_up_go 1;
+    #switch {"$abyss_up_m"} {
+        #case {"glance"} {
+            #if {$abyss_up_l == 0} {
+                #var abyss_up_go 0;
+                _abyss_up_halt {not in an Abyss plane or the level is not readable (room: $abyss_sw_r[name]), nothing sent};
+            } {
+                #var abyss_up[lv] $abyss_up_l;
+                #var abyss_up[lv0] $abyss_up_l;
+                #var abyss_up[phase] {west};
+                #if {"$abyss_up[mode]" == "step"} {#var abyss_up_how {then u one at a time}} {#var abyss_up_how {then one burst of u}};
+                #if {$abyss_sw_r[u]} {
+                    _abyss_up_say {level $abyss_up_l, in the center, $abyss_up_how};
+                } {
+                    _abyss_up_say {level $abyss_up_l, not the center: west then north to the corner, then to the center, exits checked before every move, $abyss_up_how};
+                };
+            };
+        };
+        #case {"u"} {
+            #if {$abyss_up_l == 0} {
+                #var abyss_up_go 0;
+                #var abyss_up_onm {$abyss_sw_r[name]};
+                _abyss_up_out;
+            } {
+                #if {$abyss_up_l >= $abyss_up[lv]} {
+                    #var abyss_up_go 0;
+                    _abyss_up_halt {u did not take you up (still level $abyss_up_l, room: $abyss_sw_r[name]), nothing more sent};
+                } {
+                    _abyss_up_say {level $abyss_up[lv] -> $abyss_up_l};
+                    #var abyss_up[lv] $abyss_up_l;
+                    #var abyss_up[phase] {west};
+                    #var abyss_up[x] 0;
+                    #var abyss_up[y] 0;
+                };
+            };
+        };
+        #default {
+            #math abyss_up[x] {$abyss_up[x] + $abyss_sw_dx[$abyss_up_m]};
+            #math abyss_up[y] {$abyss_up[y] + $abyss_sw_dy[$abyss_up_m]};
+            #if {$abyss_up_l != $abyss_up[lv]} {
+                #var abyss_up_go 0;
+                #if {$abyss_up_l == 0} {
+                    _abyss_up_halt {after $abyss_up_m the room is not an Abyss plane (room: $abyss_sw_r[name]), nothing more sent};
+                } {
+                    _abyss_up_halt {after $abyss_up_m the level is $abyss_up_l, not $abyss_up[lv] (moved by something else?), nothing more sent. Run abyssup again};
+                };
+            };
+        };
+    };
+    #if {$abyss_up_go} {_abyss_up_next};
+};
+
+#NOP -- Exit bit test on the room just read: abyss_up_c 1 when the exit %1 (n e s w) is in its list;
+#alias {_abyss_up_can} {
+    #math abyss_up_c {$abyss_sw_r[mask] & $abyss_sw_bit[%1]};
+    #if {$abyss_up_c} {#var abyss_up_c 1};
+};
+
+#NOP -- The next single command, decided only from the room just read;
+#alias {_abyss_up_next} {
+    #if {$abyss_sw_r[u]} {
+        #if {"$abyss_up[mode]" == "step"} {_abyss_up_send u} {_abyss_up_burst};
+    } {
+        #switch {"$abyss_up[phase]"} {
+            #case {"west"} {
+                _abyss_up_can w;
+                #if {$abyss_up_c} {_abyss_up_send w} {#var abyss_up[phase] {north};_abyss_up_next};
+            };
+            #case {"north"} {
+                _abyss_up_can n;
+                #if {$abyss_up_c} {_abyss_up_send n} {_abyss_up_corner_found};
+            };
+            #case {"east"} {
+                #if {$abyss_up[x] < $abyss_up[cx]} {
+                    _abyss_up_can e;
+                    #if {$abyss_up_c} {_abyss_up_send e} {_abyss_up_missing e};
+                } {
+                    #var abyss_up[phase] {south};
+                    _abyss_up_next;
+                };
+            };
+            #case {"south"} {
+                #if {$abyss_up[y] < $abyss_up[cy]} {
+                    _abyss_up_can s;
+                    #if {$abyss_up_c} {_abyss_up_send s} {_abyss_up_missing s};
+                } {
+                    _abyss_up_halt {level $abyss_up[lv]: at $abyss_up[x],$abyss_up[y] from the NW corner, where the center should be (${abyss_up_w}x$abyss_up_h from $abyss_up[src]), but this room has no u (room: $abyss_sw_r[name]). The size is wrong for this level, nothing more sent};
+                };
+            };
+        };
+    };
+};
+
+#NOP -- No w and no n exit: the NW corner, 0,0. Target from the size of this level.;
+#alias {_abyss_up_corner_found} {
+    _abyss_up_size $abyss_up[lv];
+    #var abyss_up[x] 0;
+    #var abyss_up[y] 0;
+    #var abyss_up[cx] $abyss_up_cx;
+    #var abyss_up[cy] $abyss_up_cy;
+    #var abyss_up[src] {$abyss_up_src};
+    #var abyss_up[phase] {east};
+    _abyss_up_next;
+};
+
+#alias {_abyss_up_missing} {
+    _abyss_up_halt {level $abyss_up[lv]: no %1 exit at $abyss_up[x],$abyss_up[y] from the NW corner on the way to the center $abyss_up[cx],$abyss_up[cy] (${abyss_up_w}x$abyss_up_h from $abyss_up[src]). Size or layout differs, nothing more sent (room: $abyss_sw_r[name])};
+};
+
+#NOP -- The u burst: only called from _abyss_up_next in a room whose exit list has u. Exactly N u, N = the level in the room name.;
+#alias {_abyss_up_burst} {
+    #var abyss_up[bn] $abyss_up[lv];
+    #var abyss_up[blk] {};
+    #var abyss_up[mv] {burst};
+    #var abyss_up[t] 0;
+    #math abyss_up[tmax] {10 + $abyss_up[bn]};
+    #math abyss_up[moves] {$abyss_up[moves] + $abyss_up[bn]};
+    #var abyss_up_cmd {};
+    _abyss_up_add u $abyss_up[bn];
+    _abyss_up_say {level $abyss_up[lv] center (u listed): $abyss_up[bn] u in one burst};
+    _abyss_up_blank;
+    $abyss_up_cmd;
+    #delay {abyss_up_wait} {_abyss_up_bpoll} {0.2};
+};
+
+#NOP -- After the burst: the freshest room name is room[name] when set (common/room.tin unsets it on every room line, MIP sets it after),;
+#NOP -- else room_short. room_short alone is not enough: the Abyssmal Portal room line is taken by a maphelper.tin action.;
+#alias {_abyss_up_bpoll} {
+    #if {"$abyss_up[on]" == "1"} {
+        #math abyss_up[t] {$abyss_up[t] + 1};
+        #var abyss_up_onm {};
+        #if {&{room[name]}} {#var abyss_up_onm {$room[name]}};
+        #if {"$abyss_up_onm" == ""} {#var abyss_up_onm {$room_short};#replace abyss_up_onm {-R-_} {}};
+        #var abyss_up_bl 0;
+        #regexp {$abyss_up_onm} {{The ([0-9]+)[a-z][a-z] Plane of (The )?Abyss}} {#var abyss_up_bl &2};
+        #if {"$abyss_up_onm" != "" && $abyss_up_bl == 0} {
+            #var abyss_up[mv] {};
+            #var abyss_up[lv] 1;
+            _abyss_up_out;
+        } {
+            #if {$abyss_up[t] >= $abyss_up[tmax]} {
+                #var abyss_up_endmsg {burst of $abyss_up[bn] u from level $abyss_up[lv0] done, but you are still on level $abyss_up_bl (room: $abyss_up_onm)};
+                #if {"$abyss_up_onm" == ""} {#var abyss_up_endmsg {burst of $abyss_up[bn] u from level $abyss_up[lv0] done, no room line seen}};
+                #if {"$abyss_up[blk]" != ""} {#cat abyss_up_endmsg {, $abyss_up[blk]}};
+                _abyss_up_halt {$abyss_up_endmsg. Not out, nothing more sent, run abyssup again};
+            } {
+                #delay {abyss_up_wait} {_abyss_up_bpoll} {0.2};
+            };
+        };
+    };
+};
+
+#NOP -- Out of the Abyss after u from level 1. portal only when this room lists a portal exit.;
+#alias {_abyss_up_out} {
+    #var abyss_up_pex 0;
+    #regexp {$abyss_up_onm} {portal} {#var abyss_up_pex 1};
+    #if {&{room[exits]}} {#regexp {$room[exits]} {portal} {#var abyss_up_pex 1}};
+    #var abyss_up_endmsg {out of the Abyss from level $abyss_up[lv0], $abyss_up[moves] moves (room: $abyss_up_onm)};
+    #if {"$abyss_up_portal" == "1"} {
+        #if {$abyss_up_pex} {#cat abyss_up_endmsg {, portal sent}} {#cat abyss_up_endmsg {, no portal exit here so portal NOT sent}};
+    };
+    _abyss_up_halt {$abyss_up_endmsg};
+    #if {"$abyss_up_portal" == "1" && $abyss_up_pex} {portal};
+};
+
+#NOP -- Game lines while a command is in flight;
+#alias {_abyss_up_cantgo} {
+    #if {"$mapstatic" == "1"} {mapUndo};
+    #if {"$abyss_up[mv]" == "burst"} {
+        #var abyss_up[blk] {the game refused a u};
+    } {
+    #if {"$abyss_up[on]" == "1" && "$abyss_up[mv]" != ""} {
+        _abyss_up_halt {the game refused $abyss_up[mv] on level $abyss_up[lv] although the room listed it, nothing more sent};
+    };
+    };
+};
+
+#NOP -- A mob stopped the move: not a wall, not retried. %1 map = the maphelper.tin line this action hides (it runs mapUndo).;
+#alias {_abyss_up_mobblock} {
+    #if {"%1" == "map"} {mapUndo};
+    #if {"$abyss_up[mv]" == "burst"} {
+        #var abyss_up[blk] {a mob blocked a u (the other u came from the same center)};
+    } {
+    #if {"$abyss_up[on]" == "1" && "$abyss_up[mv]" != ""} {
+        _abyss_up_halt {a mob blocks going $abyss_up[mv] on level $abyss_up[lv] (not a wall). Kill it or wait, then abyssup again};
+    };
+    };
+};
+
+#alias {_abyss_up_forced} {
+    #if {"$abyss_up[on]" == "1"} {
+        _abyss_up_halt {%1 on level $abyss_up[lv], position unknown, nothing more sent. Run abyssup again once it settles};
+    };
+};
+
+#alias {_abyss_up_halt} {
+    #var abyss_up[on] 0;
+    #var abyss_up[mv] {};
+    #line quiet #undelay {abyss_up_wait};
+    #line quiet #undelay {abyss_up_st};
+    #class {abyss_up_watch} {kill};
+    _abyss_up_say {stopped: %1};
+};
+
+#alias {abyssupstop} {
+    #line quiet #undelay {abyss_up_st};
+    #if {"$abyss_up[on]" == "1"} {
+        _abyss_up_halt {abyssupstop};
+    } {
+        #line quiet #undelay {abyss_up_wait};
+        _abyss_up_say {abyssup is not running (pending burst, if any, cancelled)};
+    };
+};
+
+#NOP -- abyss stop: the step walk and the sweep;
+#alias {_abyss_up_stopall} {
+    #if {"$abyss_up[on]" == "1"} {_abyss_up_halt {abyss stop}};
+    abyssmapstop;
 };
 
 #NOP -- Size and center of level %1 into abyss_up_w h cx cy and abyss_up_src: stairs record, learned layout, else assumed;
@@ -420,8 +714,8 @@
 #NOP -- One table drives the menu and the dispatch: sub, the alias it runs (gets the remaining words), arguments, what it does.;
 #var abyss_cmds {
     {1} {{sub}{sweep}{run}{+abyss-sweep}{args}{}{desc}{start the level sweep, also from the Abyssmal Portal room}}
-    {2} {{sub}{stop}{run}{abyssmapstop}{args}{}{desc}{stop the sweep (or a pending up or dive)}}
-    {3} {{sub}{up}{run}{abyssup}{args}{}{desc}{.stop, glance, corner burst to the center, then u once per level}}
+    {2} {{sub}{stop}{run}{_abyss_up_stopall}{args}{}{desc}{stop the sweep and abyssup (or a pending dive)}}
+    {3} {{sub}{up}{run}{abyssup}{args}{[step|portal on|off]}{desc}{.stop, checked moves to the center, then a burst of N u (step: one u at a time)}}
     {4} {{sub}{dive}{run}{abyssdive}{args}{<n>}{desc}{n d in one burst from a center or the portal room, then sweep there}}
     {5} {{sub}{gather}{run}{_abyss_gather}{args}{}{desc}{pause the sweep, burst the rest of this level to the center, stay}}
     {6} {{sub}{resume}{run}{_abyss_resume}{args}{}{desc}{after gather: walk back to the saved point and carry on}}

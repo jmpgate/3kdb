@@ -1,0 +1,58 @@
+#NOP ======================================================================;
+#NOP -- Abyss marker (chars/cable/abyss_marker.tin, read from chars/cable/config.tin after abyss_stairs.tin).;
+#NOP -- While the room you are in is an Abyss plane, the data panel (caption, General tab) shows a first line;
+#NOP --   ABYSS L<n> map off;
+#NOP -- because the map pointer does not follow you in the Abyss (it stays on 5159) and go is refused there (use abyssup).;
+#NOP -- One echo line when you enter the Abyss and one when you leave it. Nothing per level in the echo.;
+#NOP -- Cost: two events, VARIABLE UPDATED room_short (common/room.tin, every room line) and VARIABLE UPDATED mip_room_name;
+#NOP --   (modules/mip/room.tin, every MIP room name, also where another action takes the room line, like the Abyssmal Portal);
+#NOP --   run one regexp each per room. The panel is redrawn only when the level changes (entering, each new level, leaving),;
+#NOP --   never on a room of the same level, so the sweep's fast mode keeps its no redraw per room.;
+#NOP -- The panel line is the caption item abyss (caption_toggle[abyss], order 0 so it is on top). It exists only while in the;
+#NOP -- Abyss and is removed on leaving, so caption and caption- never list it outside. It is never saved.;
+#NOP -- abyssmark shows the state. The level is abyss_mk_lv (0 = not in the Abyss).;
+#NOP ======================================================================;
+
+#class {abyss_mark} {kill};
+#class {abyss_mark} {open};
+
+#NOP -- %1 = the name of the variable holding a fresh room name. Empty names (abyssup blanks room_short before each move) are skipped.;
+#alias {_abyss_mk_seen} {
+    #if {"$%1" != ""} {
+        #var abyss_mk_n 0;
+        #regexp {$%1} {{The ([0-9]+)[a-z][a-z] Plane of (The )?Abyss}} {#var abyss_mk_n &2};
+        #if {"$abyss_mk_n" != "$abyss_mk_lv"} {_abyss_mk_set $abyss_mk_n};
+    };
+};
+
+#alias {_abyss_mk_set} {
+    #var abyss_mk_was $abyss_mk_lv;
+    #var abyss_mk_lv %1;
+    #if {%1 > 0} {
+        #var caption_toggle[abyss][active] 1;
+        #var caption_toggle[abyss][order] 0;
+        #var caption_toggle[abyss][string] {<fff><AAA> ABYSS L%1 <088> <faa>map off<088>};
+        #if {"$abyss_mk_was" == "0"} {#showme {<119>ABYSS<088> level %1: in the Abyss, the map is not tracking you (go is off here, use abyssup)}};
+    } {
+        #line quiet #unvar caption_toggle[abyss];
+        #if {"$abyss_mk_was" != "0"} {#showme {<119>ABYSS<088> left the Abyss, the map tracks rooms again}};
+    };
+    #NOP -- draw_caption exists only when common/draw.tin is loaded, which is what sets draw[caption][active];
+    #if {"$draw[caption][active]" == "on"} {draw_caption};
+};
+
+#event {VARIABLE UPDATED room_short} {_abyss_mk_seen room_short};
+#event {VARIABLE UPDATED mip_room_name} {#if {&{room[name]}} {_abyss_mk_seen {room[name]}}};
+
+#alias {abyssmark} {
+    #if {$abyss_mk_lv > 0} {
+        #showme {<119>ABYSS<088> marker: level $abyss_mk_lv, map off};
+    } {
+        #showme {<119>ABYSS<088> marker: not in the Abyss};
+    };
+};
+
+#class {abyss_mark} {close};
+
+#NOP -- Outside the class so a re-read keeps the level. Starts at 0, the next room line sets it.;
+#if {!&{abyss_mk_lv}} {#var abyss_mk_lv 0};
