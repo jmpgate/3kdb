@@ -25,6 +25,8 @@
 #list botmobs add {{{long} {Undead elven hunter} {target} {elf}}};
 #list botmobs add {{{long} {Undead elven huntress} {target} {elf}}};
 #list botmobs add {{{long} {Will o' wisp} {target} {wisp}}};
+#NOP -- Vampiress (elven) goes first: the plain Vampiress line below also matches it as a substring and the first match wins, and its keyword is vampiress because elf is not a prefix of elven;
+#list botmobs add {{{long} {Vampiress \(elven\)} {target} {vampiress}}};
 #list botmobs add {{{long} {Vampiress} {target} {elf}}};
 #list botmobs add {{{long} {Vampire} {target} {elf}}};
 #list botmobs add {{{long} {Dark vampiress} {target} {elf}}};
