@@ -87,12 +87,14 @@
     _cable_cg_group combat_items $cable_cg
 };
 
-#NOP -- Lines the game brief mode does not hide (shield of prudence flash). They follow cg, on with it and gone with cg off.;
+#NOP -- Lines the game brief mode does not hide (shield of prudence flash, soul crush every kill). They follow cg, on with it and gone with cg off.;
 #alias {_cable_cg_gags} {
     #class {gags_cable_cg} {kill};
     #if {$cable_cg == 1} {
         #class {gags_cable_cg} {open};
         #gag {^Your shield flashes brightly, absorbing the assault.$};
+        #NOP -- Soul crush hit line, any mob name (tt++ raw regex). The fixed tail keeps the grasp power line (You grasp hold of your enemy...) out of it.;
+        #gag {^You grasp %!{.+?} mental energies; and crush them like matchsticks.$};
         #class {gags_cable_cg} {close};
     };
 };
