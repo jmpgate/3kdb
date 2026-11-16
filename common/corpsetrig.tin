@@ -85,14 +85,24 @@
             } {
                 corpse_trig;
             };
-            update_xp;
-            update_coins;
-            #if {"$eternal" == "1"} {_update_eternal_gxp};
+            #NOP -- ktrack: every command a kill sends to the mud is in this one block, so one toggle turns them all off;
+            #NOP -- (toggle ktrack) and a killing blow then sends nothing;
+            #NOP --   xp        modules/xptracker: my[xp], the caption, the psicorps FIGHT line, bot and loop xp counts;
+            #NOP --   coins     update_coins below: my[coins] and the bot coin counts;
+            #NOP --   !(hp      eternals only: eternal gxp for the caption and the kill report;
+            #NOP --   !(cstats  eternals only, and it needs 3kreport too: mob class and damage received for the kill report;
+            #NOP -- While it is off those trackers go stale, and the first kill after it comes back counts the whole gap;
+            #NOP -- as one fight, so turn it back on before a bot run rather than during one;
+            #if {$toggles[ktrack]} {
+                update_xp;
+                update_coins;
+                #if {"$eternal" == "1"} {_update_eternal_gxp};
+            };
             #NOP -- Clean up other tracking from modules/dmgtracker.tin and common/status.tin;
             #if $dmgtracker {.dmg_round_reset;#var cmbt[affects][convoke] 0};
 
             #NOP -- Pull data from (cstats for how much damage was received and mob class;
-            #if $toggles[3kreport] {#if $eternal {_update_cstats}};
+            #if {$toggles[ktrack] && $toggles[3kreport]} {#if $eternal {_update_cstats}};
             .processDeathReport;
             _kill_dmg_report;
 

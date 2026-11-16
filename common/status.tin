@@ -235,6 +235,10 @@
     #var chat[log][emotes] $xchat[log][emotes];
     #var dReportList $xdReportList;
     #var toggles $xtoggles;
+    #NOP -- ktrack is newer than some saved vars.tin files. The default fill in common/toggles.tin only;
+    #NOP -- fires once at startup, which can be before this import, and this replaces toggles wholesale,
+    #NOP -- so put the one default back here. Same default as toggleDefaults[ktrack];
+    #if {&{toggles[ktrack]} == 0} {#var toggles[ktrack] 1};
     #NOP -- A setting missing from vars.tin comes through as its own name, e.g. the text $xdeadman_armed, and;
     #NOP -- then got saved back like that, so only 0 and 1 count as saved;
     #if {"$xdeadman_armed" == "0"} {#var deadman_armed 0} {#var deadman_armed 1};

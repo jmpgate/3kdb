@@ -27,6 +27,7 @@
     {fracture_notify} {0}
     {go_echo} {1}
     {hidemap} {0}
+    {ktrack} {1}
     {map_follow} {1}
     {map_vnum} {0}
     {mission} {0}
@@ -91,6 +92,7 @@
     {fracture_notify} {Zodiacs: NOTE in your chat window (and Discord) when timecheck shows a fracture (grimoire) hour}
     {go_echo} {Says 'here we go!' when go finds the room}
     {hidemap} {Hides the map to give its space to the side panel. go and bots still work}
+    {ktrack} {Sends xp, coins, (hp and (cstats after a kill for the trackers. Off: a killing blow sends nothing to the mud}
     {map_vnum} {Shows the room number in the bottom right corner of the map}
     {map_follow} {While you follow someone, moves your map with you each time they lead you to another room}
     {mission} {Asks for a mission when you find a mission giver}
