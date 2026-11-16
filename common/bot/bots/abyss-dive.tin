@@ -1,0 +1,76 @@
+#NOP -- cable: abyss-dive: the down walk of abyssdive (chars/cable/abyss_stairs.tin). A standard bot whose path is;
+#NOP -- straight down: on every prompt with no mob in the room the engine sends one d, until the level in the room;
+#NOP -- name reaches abyss_df[exp]. Mobs are the engine's job (same kill list as common/bot/bots/abyss.tin: the room;
+#NOP -- is fought first and the BOT REGISTERED KILL restart restarts it, the next d then goes from the same room);
+#NOP -- a blocking creature shows as "The creature prevents you from proceeding" and only re-glances so the engine;
+#NOP -- can see and kill what blocked. When the wanted level is here the bot stops itself and abyssdive, via;
+#NOP -- _abyss_df_end, places abyss_pos and starts +abyss-sweep. Started only by abyssdive, target abyss_df[exp].;
+
+#if {!&{abyss_sw_loaded}} {#read chars/cable/abyss_sweep.tin};
+
+#class {bot} {kill};
+#class {bot} {open};
+
+#var {area} {The Abyss};
+#NOP -- no path: on every prompt the engine calls .check_room below and that sends the next d;
+#var check_room 1;
+#var {bot[path]} {};
+
+#var bot_message_1 '---- ABYSS DIVE DOWN (cable) ----';
+#showme $bot_message_1;
+
+#NOP -- same mobs as common/bot/bots/abyss.tin;
+#list botmobs clear;
+#list botmobs add {{{long} {A small fire mite} {target} {mite}}};
+#list botmobs add {{{long} {%p} {target} {demon}}};
+
+#NOP -- a mob blocking the way down: the step died, re-glance so the engine sees the mob and the next prompt kills it.;
+#action {The creature prevents you from proceeding%*} {#var bot[walk] 1;#if {!$incombat} {glance}} {1};
+#action {The %* will not let you pass%*} {#var bot[walk] 1;#if {!$incombat} {glance}} {1};
+#action {Demon arrives%*} {.pause;#delay 3 {.unpause}} {1};
+
+#NOP -- the forced moves of the Abyss (common/bot/bots/abyss.tin, simplified: after 3 s a glance re-reads the level;
+#NOP -- wherever the kick landed, and the walk continues down from there);
+#action {You cannot go%*} {#var bot[walk] 1;_abyss_df_end {the game refuses going from this room}} {2};
+#action {The entire area seems to shudder and rumble%*} {_abyss_df_end {the Abyss is resetting}} {2};
+#action {The blast of fire is so intense it forces you from the room%*} {.pause;#delay 3 {..}} {2};
+#action {Your wit is sharp, but not sharp enough, you panic%*} {.pause;#delay 3 {..}} {2};
+#action {Your legs run away with you%*} {.pause;#delay 3 {..}} {2};
+
+#class {bot} {close};
+#read common/bot/generic.tin;
+
+#NOP -- Overrides of generic.tin, defined after it in class bot so .stop removes them with the bot.;
+#class {bot} {open};
+
+#NOP -- The whole path: the level in the room name is the odometer. Target reached (or out of the Abyss): stop and;
+#NOP -- hand back to abyssdive. Otherwise one d and the next prompt decides again.;
+#alias {.check_room} {
+    #if {"$abyss_df[on]" != "1"} {#return};
+    _abyss_sw_parse;
+    #if {$abyss_sw_r[lv] <= 0} {
+        _abyss_df_end {not in an Abyss plane (room: $abyss_sw_r[name])};
+        #return;
+    };
+    #if {$abyss_sw_r[lv] >= $abyss_df[exp]} {
+        _abyss_df_end {level $abyss_sw_r[lv] reached};
+        #return;
+    };
+    #var bot[walk] 1;
+    d;
+};
+
+#NOP -- Copy of the generic.tin .stop plus one cable line: stopping (target, reset, by hand) clears abyss_df[on];
+#NOP -- so nothing walks on after the dive is over. If generic.tin changes .stop this must be updated.;
+#alias {.stop} {
+    #var abyss_df[on] 0;
+    .backupBot;
+    #if {"$botstack_fight" == "1"} {.stack_end};
+    #unvar bot;
+    #unalias {..};
+    #class {bot} {kill};
+    #echo {Bot killed.};
+    #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
+};
+
+#class {bot} {close};

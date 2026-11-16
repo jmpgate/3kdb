@@ -439,7 +439,7 @@
     } {
         #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
         #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssdive}};
-        #if {"$abyss_df[on]" == "1"} {_abyss_df_stop};
+        #if {"$abyss_df[on]" == "1"} {#var abyss_df[on] 0};
         #line quiet #undelay {abyss_dive_wait};
         #line quiet #undelay {abyss_dive_read};
         #line quiet #undelay {abyss_dive_pw};
@@ -504,98 +504,36 @@
     #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {$abyss_dive_settle};
 };
 
-#NOP -- Dive fix (like a bot whose path is straight down): one d at a time, a room line proves each level.;
-#NOP -- "The creature prevents you from proceeding." answers a blocked d: kill mite + kill demon go out at once (the two;
-#NOP -- abyss mobs), the killing blow sends d again right away (30 s kill ceiling as backstop), a d that goes nowhere at all;
-#NOP -- after 6 s is a try, 3 tries at most, then the sweep starts from wherever we are.;
+#NOP -- Dive walk: the burst stopped a few levels short (creatures blocked some d). The rest of the way goes as a;
+#NOP -- standard bot with a straight down path: common/bot/bots/abyss-dive.tin. Like every bot it is all events, no;
+#NOP -- waiting: the engine kills what stands in the room (mite/demon list), one d goes out per prompt, the level in;
+#NOP -- the room name says when the target is here. _abyss_df_end ends it (target, reset, left the Abyss, .stop) and;
+#NOP -- the sweep starts from where we stand, same handoff as a dive that went through clean.;
 #alias {_abyss_df_start} {
-    #var abyss_df {{on}{1}{exp}{$abyss_dive_exp}{tries}{0}{t}{0}{last}{0}{blk}{0}};
-    #class {abyss_df_watch} {kill};
-    #class {abyss_df_watch} {open};
-    #action {^The creature prevents you from proceeding%*} {#var abyss_df[blk] 1;_abyss_up_say {a creature blocks going down, fighting it (kill mite/kill demon, the abyss bot list)};kill mite;kill demon} {1};
-    #NOP -- priority 6 so common/corpsetrig.tin (oneshot, 5) cannot take the line first, same as the sweep and mini bots;
-    #action {^%* dealt the killing blow to %*.} {_abyss_df_kb} {6};
-    #class {abyss_df_watch} {close};
-    _abyss_df_send;
-};
-
-#NOP -- The blocker died: send d right away, the way is open. The poll keeps ticking for the room line.;
-#alias {_abyss_df_kb} {
-    #if {"$abyss_df[on]" == "1" && "$abyss_df[blk]" == "1"} {
-        #var abyss_df[blk] 0;
-        #var abyss_df[t] 0;
-        _abyss_up_say {the blocker is down, going d};
-        d;
-    };
-};
-
-#NOP -- Remember the current room name, send d, poll every 0.5 s. Arrival = prompt refreshed the room (room[updated]) or;
-#NOP -- the room name/short differs from the saved one after 1 s. Not blanking keeps the last real room readable, so giving up;
-#NOP -- can still start the sweep where we stand.;
-#alias {_abyss_df_send} {
-    #var abyss_df[t] 0;
-    #var abyss_df[blk] 0;
-    #var abyss_df[prev] {$room_short};
-    #var abyss_df[prevn] {no};
-    #if {&{room[name]}} {#var abyss_df[prevn] {$room[name]}};
-    #var room[updated] 0;
-    d;
-    #delay {abyss_df_wait} {_abyss_df_poll} {0.5};
-};
-
-#alias {_abyss_df_poll} {
-    #if {"$abyss_df[on]" != "1"} {#return};
-    #math abyss_df[t] {$abyss_df[t] + 1};
-    #var abyss_df_got 0;
-    #if {"$room[updated]" == "1"} {#var abyss_df_got 1};
-    #if {$abyss_df[t] >= 2 && !$abyss_df_got} {
-        #if {"$room_short" != "" && "$room_short" != "$abyss_df[prev]"} {#var abyss_df_got 1};
-        #if {&{room[name]}} {#if {"$room[name]" != "" && "$room[name]" != "$abyss_df[prevn]"} {#var abyss_df_got 1}};
-    };
-    #if {$abyss_df_got} {
-        #line quiet #undelay {abyss_df_wait};
-        _abyss_sw_parse;
-        #if {$abyss_sw_r[lv] <= 0} {
-            _abyss_df_stop;
-            _abyss_up_say {dive fix: not in an Abyss plane anymore (room: $abyss_sw_r[name]), nothing more sent};
-            #return;
+    #var abyss_df {{on}{1}{exp}{$abyss_dive_exp}};
+    #var bot[alias] abyss-dive;
+    #loop 1 &botlist_alias[] abyss_df_i {
+        #if {"$botlist_alias[$abyss_df_i]" == "abyss-dive"} {
+            #var bot[loop] $botlist_loop[$abyss_df_i];
+            #var bot[playercheck] $botlist_playercheck[$abyss_df_i];
+            #var bot[start_vnum] $botlist_start_vnum[$abyss_df_i];
+            #var bot[file] $botlist_file[$abyss_df_i];
         };
-        #if {$abyss_sw_r[lv] > $abyss_df[last]} {#var abyss_df[tries] 0;#var abyss_df[last] $abyss_sw_r[lv]};
-        #if {$abyss_sw_r[lv] >= $abyss_df[exp]} {
-            _abyss_up_say {dive fix: level $abyss_sw_r[lv] reached};
-            _abyss_df_stop;
-            _abyss_dive_finish;
-            #return;
-        };
-        _abyss_df_send;
-        #return;
     };
-    #NOP -- Timeout: 30 s while a kill is in progress (the block line fired, the fight takes its time, the killing blow sends d),;
-    #NOP -- 6 s otherwise. Only a silence that runs out counts as a try.;
-    #var abyss_df_max 12;
-    #if {"$abyss_df[blk]" == "1"} {#var abyss_df_max 60};
-    #if {$abyss_df[t] >= $abyss_df_max} {
-        #line quiet #undelay {abyss_df_wait};
-        #if {"$abyss_df[blk]" == "1"} {_abyss_up_say {no killing blow in 30 s, the fight is not resolving}};
-        #var abyss_df[blk] 0;
-        #math abyss_df[tries] {$abyss_df[tries] + 1};
-        #if {$abyss_df[tries] > 3} {
-            _abyss_df_stop;
-            _abyss_up_say {dive fix: still stopped after 3 kills, the sweep starts here};
-            _abyss_dive_finish;
-            #return;
-        };
-        _abyss_up_say {dive fix: d did not go through (try $abyss_df[tries] of 3), going d again};
-        _abyss_df_send;
-        #return;
-    };
-    #delay {abyss_df_wait} {_abyss_df_poll} {0.5};
+    #if {!&{bot[file]}} {#var bot[file] abyss-dive};
+    #read common/bot/bots/abyss-dive.tin;
+    update_xp start;
+    .pre_bot_check;
+    ..;
 };
 
-#alias {_abyss_df_stop} {
-    #line quiet #undelay {abyss_df_wait};
-    #var abyss_df[on] 0;
-    #class {abyss_df_watch} {kill};
+#NOP -- The walk bot ends here, then the normal dive finish (abyss_pos, +abyss-sweep). Its own .stop clears abyss_df[on].;
+#alias {_abyss_df_end} {
+    #if {"$abyss_df[on]" == "1"} {
+        .stop;
+        _abyss_up_say {dive walk: %1};
+        _abyss_dive_finish;
+    };
 };
 
 #alias {_abyss_dive_read} {
