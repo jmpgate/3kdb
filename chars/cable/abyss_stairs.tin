@@ -1,6 +1,6 @@
 #NOP ======================================================================;
 #NOP -- Abyss stairs helpers (chars/cable/abyss_stairs.tin, read from chars/cable/config.tin after abyss_sweep.tin). No bot, no triggers.;
-#NOP --   abyssdive <n>        n d in one burst, read the real level, start +abyss-sweep there (see below).;
+#NOP --   abyssdive <n>        dives to level n (n-1 d from level 1), reads the real level, starts +abyss-sweep there (see below).;
 #NOP --   abyssup              climbs out of the Abyss and never sends a direction into a wall:;
 #NOP --                        .stop first (any bot, also +abyss-sweep and +abyss-mini, when one is loaded), then a glance.;
 #NOP --                        FINDING THE CENTER, one move at a time: every step waits for the room line of the last command (the prompt;
@@ -428,14 +428,15 @@
 
 #NOP ---------------------------------------------------------------- abyssdive;
 #NOP -- abyssdive <n>: .stop first (any bot), a glance, then from the Abyssmal Portal room portal (waits up to 10 s for the Abyss room), then;
-#NOP -- exactly n d in one burst (you must stand in a center, each d lands in the next center). After 2 s plus 0.05 s per d a glance,;
+#NOP -- (n - current level) d in one burst: n is the level to reach, from level 1 that is n-1 d (you must stand in a;
+#NOP -- center, each d lands in the next center). After 2 s plus 0.05 s per d a glance,;
 #NOP -- the real level is read from the room name (not counted), abyss_pos is set to that center and +abyss-sweep starts there.;
 #NOP -- The level cap counts levels swept from where the sweep starts: abyssdive 100 with cap 10 sweeps levels 101 to 110.;
 #alias {abyssdive} {
     #var abyss_dive_ok 0;
     #regexp {%1} {^%d$} {#if {%1 > 0} {#var abyss_dive_ok 1}};
     #if {!$abyss_dive_ok || "%2" != ""} {
-        _abyss_up_say {usage: abyssdive <number of d to send>, e.g. abyssdive 100, from a center or the Abyssmal Portal room};
+        _abyss_up_say {usage: abyssdive <level to reach>, e.g. abyssdive 100, from a center or the Abyssmal Portal room};
     } {
         #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
         #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssdive}};
@@ -495,13 +496,23 @@
 
 #alias {_abyss_dive_burst} {
     #var abyss_dive_lv0 $abyss_sw_r[lv];
-    #var abyss_dive_cmd {};
-    #loop 1 $abyss_dive_n abyss_dive_i {#if {"$abyss_dive_cmd" == ""} {#var abyss_dive_cmd {d}} {#cat abyss_dive_cmd {;d}}};
-    #math abyss_dive_exp {$abyss_dive_lv0 + $abyss_dive_n};
-    #math abyss_dive_settle {2 + $abyss_dive_n * 0.05};
-    _abyss_up_say {level $abyss_dive_lv0: $abyss_dive_n d in one burst, reading the level in $abyss_dive_settle s};
-    $abyss_dive_cmd;
-    #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {$abyss_dive_settle};
+    #var abyss_dive_exp $abyss_dive_n;
+    #math abyss_dive_n {$abyss_dive_n - $abyss_dive_lv0};
+    #if {$abyss_dive_n < 0} {
+        _abyss_up_say {already on level $abyss_dive_lv0, deeper than level $abyss_dive_exp: the dive only walks down, nothing sent};
+    } {
+        #if {$abyss_dive_n == 0} {
+            _abyss_up_say {already on level $abyss_dive_lv0, that is the target};
+            _abyss_dive_finish;
+        } {
+            #var abyss_dive_cmd {};
+            #loop 1 $abyss_dive_n abyss_dive_i {#if {"$abyss_dive_cmd" == ""} {#var abyss_dive_cmd {d}} {#cat abyss_dive_cmd {;d}}};
+            #math abyss_dive_settle {2 + $abyss_dive_n * 0.05};
+            _abyss_up_say {level $abyss_dive_lv0: $abyss_dive_n d to reach level $abyss_dive_exp, reading the level in $abyss_dive_settle s};
+            $abyss_dive_cmd;
+            #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {$abyss_dive_settle};
+        };
+    };
 };
 
 #NOP -- Dive walk: the burst stopped a few levels short (creatures blocked some d). The rest of the way goes as a;
