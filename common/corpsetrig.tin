@@ -250,6 +250,12 @@
         #echo { <efa>corpsetrig-all<088> to see available actions};
         #echo { If the action doesn't exist, it will be added};
     };
+    #NOP -- cable: the loot built-ins: get all while walking runs from the bot engine (common/bot/generic.tin);
+    #NOP -- on its own toggle (autocollect), assumed on by the char config, so it shows here too instead of only;
+    #NOP -- being visible when the bot does it. put all in bag is a list entry to add (corpsetrig-all has both).;
+    #if $collector[items] {#var ct_getall {<dfd>ON<088>}} {#var ct_getall {<caa>off<088>}};
+    #echo {\n <ffb>Built-in<088>  get all while walking (bot collector): $ct_getall <bcc>autocollect<088> to toggle};
+    #echo { <ffb>put all in bag<088>: add it to the list with <efa>corpsetrig+ collector<088> (bags 1-10) or <efa>corpsetrig+ hoarder<088> (bags 1-20)};
 };
 
 #alias corpsetrig-clear {
