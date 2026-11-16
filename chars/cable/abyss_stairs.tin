@@ -505,15 +505,26 @@
 };
 
 #NOP -- Dive fix (like a bot whose path is straight down): one d at a time, a room line proves each level.;
-#NOP -- A creature blocking is answered by the kill action below (the two abyss mobs) and the d goes again from the poll;
-#NOP -- after 6 s, 3 tries at most, then the sweep starts from wherever we are.;
+#NOP -- "The creature prevents you from proceeding." answers a blocked d: kill mite + kill demon go out at once (the two;
+#NOP -- abyss mobs), the killing blow sends d again right away (30 s kill ceiling as backstop), a d that goes nowhere at all;
+#NOP -- after 6 s is a try, 3 tries at most, then the sweep starts from wherever we are.;
 #alias {_abyss_df_start} {
-    #var abyss_df {{on}{1}{exp}{$abyss_dive_exp}{tries}{0}{t}{0}{last}{0}};
+    #var abyss_df {{on}{1}{exp}{$abyss_dive_exp}{tries}{0}{t}{0}{last}{0}{blk}{0}};
     #class {abyss_df_watch} {kill};
     #class {abyss_df_watch} {open};
-    #action {^The creature prevents you from proceeding%*} {kill mite;kill demon} {1};
+    #action {^The creature prevents you from proceeding%*} {kill mite;kill demon;#var abyss_df[blk] 1} {1};
+    #action {^%* dealt the killing blow to %*.} {_abyss_df_kb} {1};
     #class {abyss_df_watch} {close};
     _abyss_df_send;
+};
+
+#NOP -- The blocker died: send d right away, the way is open. The poll keeps ticking for the room line.;
+#alias {_abyss_df_kb} {
+    #if {"$abyss_df[on]" == "1" && "$abyss_df[blk]" == "1"} {
+        #var abyss_df[blk] 0;
+        #var abyss_df[t] 0;
+        d;
+    };
 };
 
 #NOP -- Remember the current room name, send d, poll every 0.5 s. Arrival = prompt refreshed the room (room[updated]) or;
@@ -521,6 +532,7 @@
 #NOP -- can still start the sweep where we stand.;
 #alias {_abyss_df_send} {
     #var abyss_df[t] 0;
+    #var abyss_df[blk] 0;
     #var abyss_df[prev] {$room_short};
     #var abyss_df[prevn] {no};
     #if {&{room[name]}} {#var abyss_df[prevn] {$room[name]}};
@@ -556,8 +568,13 @@
         _abyss_df_send;
         #return;
     };
-    #if {$abyss_df[t] >= 12} {
+    #NOP -- Timeout: 30 s while a kill is in progress (the block line fired, the fight takes its time, the killing blow sends d),;
+    #NOP -- 6 s otherwise. Only a silence that runs out counts as a try.;
+    #var abyss_df_max 12;
+    #if {"$abyss_df[blk]" == "1"} {#var abyss_df_max 60};
+    #if {$abyss_df[t] >= $abyss_df_max} {
         #line quiet #undelay {abyss_df_wait};
+        #var abyss_df[blk] 0;
         #math abyss_df[tries] {$abyss_df[tries] + 1};
         #if {$abyss_df[tries] > 3} {
             _abyss_df_stop;
