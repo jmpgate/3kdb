@@ -439,6 +439,7 @@
     } {
         #if {"$bot[active]" == "1"} {_abyss_up_say {.stop first};.stop};
         #if {"$abyss_sw[on]" == "1"} {_abyss_sw_halt {abyssdive}};
+        #if {"$abyss_df[on]" == "1"} {_abyss_df_stop};
         #line quiet #undelay {abyss_dive_wait};
         #line quiet #undelay {abyss_dive_read};
         #line quiet #undelay {abyss_dive_pw};
@@ -503,9 +504,79 @@
     #delay {abyss_dive_wait} {glance;#delay {abyss_dive_read} {_abyss_dive_read} {1.5}} {$abyss_dive_settle};
 };
 
-#NOP -- HOOK for later: the game line for a refused d (blocked going down) is not known yet. When it is, add in this file;
-#NOP -- #action {^<that line>} {_abyss_dive_blocked} {1} and fill this alias. It does nothing now.;
-#alias {_abyss_dive_blocked} {#nop};
+#NOP -- Dive fix (like a bot whose path is straight down): one d at a time, a room line proves each level.;
+#NOP -- A creature blocking is answered by the kill action below (the two abyss mobs) and the d goes again from the poll;
+#NOP -- after 6 s, 3 tries at most, then the sweep starts from wherever we are.;
+#alias {_abyss_df_start} {
+    #var abyss_df {{on}{1}{exp}{$abyss_dive_exp}{tries}{0}{t}{0}{last}{0}};
+    #class {abyss_df_watch} {kill};
+    #class {abyss_df_watch} {open};
+    #action {^The creature prevents you from proceeding%*} {kill mite;kill demon} {1};
+    #class {abyss_df_watch} {close};
+    _abyss_df_send;
+};
+
+#NOP -- Remember the current room name, send d, poll every 0.5 s. Arrival = prompt refreshed the room (room[updated]) or;
+#NOP -- the room name/short differs from the saved one after 1 s. Not blanking keeps the last real room readable, so giving up;
+#NOP -- can still start the sweep where we stand.;
+#alias {_abyss_df_send} {
+    #var abyss_df[t] 0;
+    #var abyss_df[prev] {$room_short};
+    #var abyss_df[prevn] {no};
+    #if {&{room[name]}} {#var abyss_df[prevn] {$room[name]}};
+    #var room[updated] 0;
+    d;
+    #delay {abyss_df_wait} {_abyss_df_poll} {0.5};
+};
+
+#alias {_abyss_df_poll} {
+    #if {"$abyss_df[on]" != "1"} {#return};
+    #math abyss_df[t] {$abyss_df[t] + 1};
+    #var abyss_df_got 0;
+    #if {"$room[updated]" == "1"} {#var abyss_df_got 1};
+    #if {$abyss_df[t] >= 2 && !$abyss_df_got} {
+        #if {"$room_short" != "" && "$room_short" != "$abyss_df[prev]"} {#var abyss_df_got 1};
+        #if {&{room[name]}} {#if {"$room[name]" != "" && "$room[name]" != "$abyss_df[prevn]"} {#var abyss_df_got 1}};
+    };
+    #if {$abyss_df_got} {
+        #line quiet #undelay {abyss_df_wait};
+        _abyss_sw_parse;
+        #if {$abyss_sw_r[lv] <= 0} {
+            _abyss_df_stop;
+            _abyss_up_say {dive fix: not in an Abyss plane anymore (room: $abyss_sw_r[name]), nothing more sent};
+            #return;
+        };
+        #if {$abyss_sw_r[lv] > $abyss_df[last]} {#var abyss_df[tries] 0;#var abyss_df[last] $abyss_sw_r[lv]};
+        #if {$abyss_sw_r[lv] >= $abyss_df[exp]} {
+            _abyss_up_say {dive fix: level $abyss_sw_r[lv] reached};
+            _abyss_df_stop;
+            _abyss_dive_finish;
+            #return;
+        };
+        _abyss_df_send;
+        #return;
+    };
+    #if {$abyss_df[t] >= 12} {
+        #line quiet #undelay {abyss_df_wait};
+        #math abyss_df[tries] {$abyss_df[tries] + 1};
+        #if {$abyss_df[tries] > 3} {
+            _abyss_df_stop;
+            _abyss_up_say {dive fix: still stopped after 3 kills, the sweep starts here};
+            _abyss_dive_finish;
+            #return;
+        };
+        _abyss_up_say {dive fix: d did not go through (try $abyss_df[tries] of 3), going d again};
+        _abyss_df_send;
+        #return;
+    };
+    #delay {abyss_df_wait} {_abyss_df_poll} {0.5};
+};
+
+#alias {_abyss_df_stop} {
+    #line quiet #undelay {abyss_df_wait};
+    #var abyss_df[on] 0;
+    #class {abyss_df_watch} {kill};
+};
 
 #alias {_abyss_dive_read} {
     _abyss_sw_parse;
@@ -514,24 +585,35 @@
         _abyss_up_say {after the dive: not in an Abyss plane or the level is not readable (room: $abyss_sw_r[name]), the sweep is not started};
     } {
         #if {$abyss_dive_lv != $abyss_dive_exp} {
-            _abyss_up_say {after the dive: level $abyss_dive_lv, not $abyss_dive_exp ($abyss_dive_lv0 + $abyss_dive_n): some d did not go through, using level $abyss_dive_lv};
+            _abyss_up_say {after the dive: level $abyss_dive_lv, not $abyss_dive_exp ($abyss_dive_lv0 + $abyss_dive_n): some d did not go through};
         } {
             _abyss_up_say {after the dive: level $abyss_dive_lv as expected};
         };
-        #format abyss_dive_now {%t} {%Y-%m-%d %H:%M:%S};
-        #if {$abyss_sw_r[u] || $abyss_sw_r[d]} {
-            #if {&{abyss_stairs[$abyss_dive_lv][cx]}} {
-                #var abyss_pos {{level}{$abyss_dive_lv}{x}{$abyss_stairs[$abyss_dive_lv][cx]}{y}{$abyss_stairs[$abyss_dive_lv][cy]}{ref}{nw}{ts}{$abyss_dive_now}};
-            } {
-                #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{center}{ts}{$abyss_dive_now}};
-            };
-        } {
-            #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{unknown room}{ts}{$abyss_dive_now}};
-        };
-        _abyss_sw_possave;
-        _abyss_up_say {starting +abyss-sweep on level $abyss_dive_lv, cap $abyss_sw_cap levels from here};
-        _abyss_dive_startbot;
+        #if {$abyss_dive_lv > 0 && $abyss_dive_lv < $abyss_dive_exp} {_abyss_df_start} {_abyss_dive_finish};
     };
+};
+
+#NOP -- Set abyss_pos for the room just read and start +abyss-sweep (the normal dive end and the fix end both come here);
+#alias {_abyss_dive_finish} {
+    _abyss_sw_parse;
+    #var abyss_dive_lv $abyss_sw_r[lv];
+    #if {"$abyss_dive_lv" == "" || "$abyss_dive_lv" == "0"} {
+        _abyss_up_say {not in an Abyss plane (room: $abyss_sw_r[name]), the sweep is not started};
+        #return;
+    };
+    #format abyss_dive_now {%t} {%Y-%m-%d %H:%M:%S};
+    #if {$abyss_sw_r[u] || $abyss_sw_r[d]} {
+        #if {&{abyss_stairs[$abyss_dive_lv][cx]}} {
+            #var abyss_pos {{level}{$abyss_dive_lv}{x}{$abyss_stairs[$abyss_dive_lv][cx]}{y}{$abyss_stairs[$abyss_dive_lv][cy]}{ref}{nw}{ts}{$abyss_dive_now}};
+        } {
+            #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{center}{ts}{$abyss_dive_now}};
+        };
+    } {
+        #var abyss_pos {{level}{$abyss_dive_lv}{x}{0}{y}{0}{ref}{unknown room}{ts}{$abyss_dive_now}};
+    };
+    _abyss_sw_possave;
+    _abyss_up_say {starting +abyss-sweep on level $abyss_dive_lv, cap $abyss_sw_cap levels from here};
+    _abyss_dive_startbot;
 };
 
 #NOP -- The start of +abyss-sweep (common/bot/bots.tin) without the map walk: the bot list values, the bot file, update_xp, .pre_bot_check, ..;
