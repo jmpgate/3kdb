@@ -404,8 +404,7 @@
             .xp_rate {$bot[stats][xp]} {$bot[start-time]};
             #var xp_rate_str $xp_rate_str/hr ($xp_time_str);
             #var temp_xp $bot[stats][xp];
-            #send {ptell $tmpName Bot Complete. Mobs Killed: $bot[stats][mobs] XP Gained: @thousandsFormatNumber{$temp_xp} ($xp_rate_str)};
-            #echo {<dfa>Coins Earned: $bot[stats][coins]<088>};
+            #send {ptell $tmpName Bot Complete. Mobs Killed: $bot[stats][mobs] XP Gained: @thousandsFormatNumber{$temp_xp} ($xp_rate_str) Coins: @thousandsFormatNumber{$bot[stats][coins]}};
             #if {&{botcycle[]} > 0} {
                 .stop;
                 nextarea;
@@ -425,8 +424,7 @@
                 .xp_rate {$bot[stats][xp]} {$bot[start-time]};
                 #var xp_rate_str $xp_rate_str/hr ($xp_time_str);
                 #var temp_xp $bot[stats][xp];
-                #send {ptell $tmpName Bot Complete. Mobs Killed: $bot[stats][mobs] XP Gained: @thousandsFormatNumber{$temp_xp} ($xp_rate_str)};
-                #echo {Coins Earned: $bot[stats][coins]};
+                #send {ptell $tmpName Bot Complete. Mobs Killed: $bot[stats][mobs] XP Gained: @thousandsFormatNumber{$temp_xp} ($xp_rate_str) Coins: @thousandsFormatNumber{$bot[stats][coins]}};
                 #if {&{botcycle[]} > 0} {
                     .stop;
                     nextarea;
