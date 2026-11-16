@@ -149,9 +149,37 @@
 	#math gxp[avg-gxp-per-round] {$gxp[total-gxp] / $gxp[total-rounds]};
 	
 	#math gxp[last-fight-per-round] {$gxp[last-fight] / $last_fight_rounds};
-	#echo {LAST FIGHT GXP: $gxp[last-fight-per-round] per rnd | TOTAL GXP: $gxp[total-gxp] ($gxp[avg-gxp-per-round] per round)};
-
+	#NOP -- The ending report is one FIGHT line: gxp, xp and dmg, each with its per-round rate. The GXP line arrives;
+	#NOP -- with the killing blow, but the xp gain is only known when update_xp's query answers (common/corpsetrig.tin;
+	#NOP -- sends xp ~0.3 s after the death line, and its answer is the last bit of kill data), damage likewise:;
+	#NOP -- deathReport[damage_dealt]. So the line prints on "You have N total xp." which also gives the xp:;
+	#NOP -- gxp[xp0] is the total xp before this kill.;
+	#var gxp[xp0] $my[xp];
+	#line oneshot #action {^You have %* total xp.$} {
+		_psi_fight_line %%1;
+	};
 } {1};
+
+#NOP -- One mob, one line: FIGHT (rnds): <gxp> gxp (<rate>/rnd) | <xp> xp (<rate>/rnd) | <dmg> dmg (<rate>/rnd).;
+#alias {_psi_fight_line} {
+	#var lf_r $deathReport[mob_rounds_to_kill];
+	#if {"$lf_r" == ""} {#var lf_r $last_fight_rounds};
+	#if {!$lf_r} {#var lf_r 1};
+	#var lf_tot 0;
+	#format lf_tot {%d} {%1};
+	#var lf_xp 0;
+	#if {$lf_tot > $gxp[xp0]} {#math lf_xp {$lf_tot - $gxp[xp0]}};
+	#var lf_dmg $deathReport[damage_dealt];
+	#if {"$lf_dmg" == ""} {#var lf_dmg 0};
+	#math lf_gxpr {$gxp[last-fight] / $lf_r};
+	#math lf_xpr {$lf_xp / $lf_r};
+	#math lf_dmgr {$lf_dmg / $lf_r};
+	#format lf_gxpr {%g} {$lf_gxpr};
+	#format lf_xpr {%g} {$lf_xpr};
+	#format lf_dmgr {%g} {$lf_dmgr};
+	#format lf_dmg {%g} {$lf_dmg};
+	#echo {<eef>FIGHT ($lf_r rnds): <eaa>$gxp[last-fight] gxp<088> (<ffa>$lf_gxpr<088>/rnd) | <eaa>$lf_xp xp<088> (<ffa>$lf_xpr<088>/rnd) | <eaa>$lf_dmg dmg<088> (<ffa>$lf_dmgr<088>/rnd)};
+};
 
 #NOP --- See power stats;
 #substitute {Psychometabolism} {Psychometabolism [Str]};
