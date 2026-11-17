@@ -382,6 +382,14 @@
                                 #if {"$botmob_rv" == "$botmob[vnum]"} {#var botmob_ok 1};
                             };
                         };
+                        #NOP -- Optional {skip} field: name patterns separated by | (tintin patterns, not regex: no alternation in one), a matching mob is no target;
+                        #if {$botmob_ok && &{botmob[skip]}} {
+                            #var botmob_skip {$botmob[skip]};
+                            #replace botmob_skip {|} {;};
+                            #foreach {$botmob_skip} botmob_sk {
+                                #if {"$botmob_sk" != ""} {#regexp {$mob[long]} {%i$botmob_sk} {#var botmob_ok 0}};
+                            };
+                        };
                         #if {$botmob_ok} {
                         #regexp {$mob[long]} {%i$botmob[long]} {
                             #if $debug[bot] {#echo {<cfa>DEBUG BOT: MOB FOUND $mob[long] MATCHED $botmob[long]}};
