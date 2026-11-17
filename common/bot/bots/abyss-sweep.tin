@@ -68,10 +68,9 @@
     #NOP -- no fixed path, the steps come from the room exits;
     #var {bot[path]} {};
 
-    #NOP -- same mobs as common/bot/bots/abyss.tin;
+    #NOP -- everything but the mobs that cannot block a move (fire mite, incubus, succubus, marilith): those get walked past (pump: revisit if one ever blocks d);
     #list botmobs clear;
-    #list botmobs add {{{long} {A small fire mite} {target} {mite}}};
-    #list botmobs add {{{long} {%p} {target} {demon}}};
+    #list botmobs add {{{long} {%p} {skip} {fire mite|incubus|succubus|marilith} {target} {demon}}};
 
     #class {bot} {close};
     #read common/bot/generic.tin;
