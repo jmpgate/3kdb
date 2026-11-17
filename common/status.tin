@@ -1,6 +1,13 @@
 #class player_status kill
 #class player_status open
 
+#NOP -- .split_restore <switch> <saved value>: called from _variable_import below. Lives here, not;
+#NOP -- in common/draw.tin, because defaults_on runs _variable_import before it reads draw.tin.;
+#NOP -- Anything but a plain 0 or 1 (missing key, an old vars.tin) leaves the current value alone.;
+#alias {.split_restore} {
+    #if {"%2" == "0" || "%2" == "1"} {#var splitOn[%1] %2};
+};
+
 #alias _status_boot {
     #line oneshot #action {^ |  Current Reboot : #%d} {#var session[boot] %%1};
     #line oneshot #action {^ |  Current Uptime : %* (%*)} {
@@ -184,6 +191,8 @@
 
     #NOP -- These variables are at a minimum used to draw somewhere;
     #var xsplit $split;
+    #NOP -- The split switches (split hp|hbar|powers|rate|gxp|prof, common/draw.tin) as one table;
+    #if {&{splitOn}} {#var xsplitOn $splitOn};
     #var xhpbar $hpbar;
     #var xcaption $caption;
     #var xcaption_data $caption_data;
@@ -236,7 +245,7 @@
     #var dReportList $xdReportList;
     #var toggles $xtoggles;
     #NOP -- ktrack is newer than some saved vars.tin files. The default fill in common/toggles.tin only;
-    #NOP -- fires once at startup, which can be before this import, and this replaces toggles wholesale,
+    #NOP -- fires once at startup, which can be before this import, and this replaces toggles wholesale.;
     #NOP -- so put the one default back here. Same default as toggleDefaults[ktrack];
     #if {&{toggles[ktrack]} == 0} {#var toggles[ktrack] 1};
     #NOP -- A setting missing from vars.tin comes through as its own name, e.g. the text $xdeadman_armed, and;
@@ -264,6 +273,16 @@
     #if {&xblacklist[] > 0} {#loop 1 &xblacklist[] _blidx {#list blacklist add {$xblacklist[$_blidx]}}};
 
     #var split $xsplit;
+    #NOP -- The split switches (common/draw.tin). Only a saved 0 or 1 wins, so a vars.tin that;
+    #NOP -- has no splitOn leaves the defaults the files set (cable starts GXP and Net/round off);
+    .split_restore {hp} {$xsplitOn[hp]};
+    .split_restore {hbar} {$xsplitOn[hbar]};
+    .split_restore {powers} {$xsplitOn[powers]};
+    .split_restore {rate} {$xsplitOn[rate]};
+    .split_restore {gxp} {$xsplitOn[gxp]};
+    .split_restore {prof} {$xsplitOn[prof]};
+    #NOP -- draw.tin read draw[hpbar][active] before the saved value arrived, so sync it here;
+    #if {"$splitOn[hp]" == "0"} {#var draw[hpbar][active] off};
     #var hpbar $xhpbar;
     #var caption $xcaption;
     #var caption_data $xcaption_data;

@@ -2,14 +2,16 @@
 #NOP profbar: one status row under the hpbar listing the profession boosts, private to cable.;
 #NOP Row: PROF  ASS BGH DM MAG TAC MAR  (n). Lit = active, dark gray = inactive. (n) counts the same five as scx (marshal is shown, not counted).;
 #NOP Below the row a thin separator line, then the input row. The row and the line add 2 to the layout (draw_extra_bottom in common/draw.tin).;
-#NOP Commands: profbar on|off|toggle|status. State flag draw[profbar][active] (on/off), ON after every login.;
+#NOP Commands: split prof toggles it, profbar on|off|toggle|status is the direct form.;
+#NOP -- State is splitOn[prof] (common/draw.tin), so it is saved with the other split switches.;
 #NOP Flags come from cmbt[affects][...], set by modules/dmgtracker while it is loaded (common/config.tin reads it on the first numbers damage line).;
 #NOP Redraw: only when the set of active profs changes (checked once per beat from heartbeat.tin) and on init_screen. No events, no RECEIVED LINE.;
 #NOP To remove: delete this file, its #read line in config.tin and the profbar line in heartbeat.tin. draw_extra_bottom stays 0 for everyone else.;
 #NOP ======================================================================;
 
-#NOP -- Settings and state (outside the class so a reload keeps them). profbar_on survives draw.tin being read again, draw[profbar][active] does not;
-#if {&{profbar_on} == 0} {#var profbar_on 1};
+#NOP -- Settings and state (outside the class so a reload keeps them). splitOn[prof] is the switch,;
+#NOP -- and draw[profbar][active] is derived from it in _profbar_layout on every pass;
+#var split_avail[prof] 1;
 #if {&{profbar_sig} == 0} {#var profbar_sig {}};
 
 #class {profbar_mod} {kill};
@@ -59,9 +61,7 @@
 #NOP -- init_screen only runs once the screen is initiated, before that the next init_screen picks the value up.;
 #alias {_profbar_layout} {
     #if {&{draw_extra_bottom} == 0} {#var draw_extra_bottom 0};
-    #if {&draw[profbar][active] == 0} {
-        #if {$profbar_on} {#var draw[profbar][active] on} {#var draw[profbar][active] off};
-    };
+    #if {"$splitOn[prof]" == "0"} {#var draw[profbar][active] off} {#var draw[profbar][active] on};
     #if {"$draw[profbar][active]" == "on" && "$draw[hpbar][active]" == "on"} {#var profbar_want 2} {#var profbar_want 0};
     #if {$profbar_want != $draw_extra_bottom} {
         #var draw_extra_bottom $profbar_want;
@@ -82,15 +82,15 @@
 
 #alias {profbar} {
     #switch {"%1"} {
-        #case {"on"} {#var profbar_on 1; #var draw[profbar][active] on; _profbar_layout; #showme {<178>profbar: on}};
-        #case {"off"} {#var profbar_on 0; #var draw[profbar][active] off; _profbar_layout; #showme {<178>profbar: off}};
+        #case {"on"} {#var splitOn[prof] 1; _profbar_layout; #showme {<178>profbar: on}};
+        #case {"off"} {#var splitOn[prof] 0; _profbar_layout; #showme {<178>profbar: off}};
         #case {"toggle"} {
-            #if {"$draw[profbar][active]" == "on"} {profbar off} {profbar on};
+            #if {"$splitOn[prof]" == "0"} {profbar on} {profbar off};
         };
         #default {
             _profbar_build;
             #showme {<178>profbar: $draw[profbar][active], extra rows $draw_extra_bottom, active profs counted $profbar_n};
-            #showme {<178>usage: profbar on|off|toggle};
+            #showme {<178>usage: profbar on|off|toggle, or split prof};
         };
     };
 };

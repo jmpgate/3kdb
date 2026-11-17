@@ -1,9 +1,14 @@
-#NOP -- Per-line switches for the hpbar (hpline alias below), 1 = shown. Kept outside the class so a re-read of this file keeps the choice;
-#if {&{hpline_graph} == 0} {#var hpline_graph 1};
-#if {&{hpline_powers} == 0} {#var hpline_powers 1};
-#if {&{hpline_gxp} == 0} {#var hpline_gxp 1};
-#NOP -- hpline_rate: own row under Powers with the measured PE and Stam per round (gp_round_maintenance). Starts on, 0 hides it;
-#if {&{hpline_rate} == 0 && &{hpline_rate_init} == 0} {#var hpline_rate_init 1; #var hpline_rate 1};
+#NOP ============================== Common file for the hpbar ==============================;
+#NOP -- This file gets loaded from common/draw.tin;
+#NOP -- It has all the specific features of the class, and is only loaded if a class exists;
+#NOP -- The hpbar line switches live in splitOn (common/draw.tin): hbar, powers, rate and gxp.;
+#NOP -- split toggles one, hpline at the bottom of this file sets one directly. The four keys are;
+#NOP -- claimed here because this file is what draws those rows, so other guilds do not offer them.;
+#NOP -- rate is the row under Powers with the measured PE and Stam per round (gp_round_maintenance).;
+#var split_avail[hbar] 1;
+#var split_avail[powers] 1;
+#var split_avail[rate] 1;
+#var split_avail[gxp] 1;
 
 #class guild_miphp kill
 #class guild_miphp open
@@ -18,27 +23,28 @@
 	#var hpbar_ec {};
 	#if {&my[gp1][ec]} {#var hpbar_ec /$my[gp1][ec]};
 	#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Psi:$gp1/$gp1_max$hpbar_ec  Stam:$gp2/$gp2_max  E:$ehealth};
-	#if {$hpline_graph} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Psi:$my[gp1][graph] Stam:$my[gp2][graph] E:$enemy[graph]}};
-	#if {$hpline_powers} {#list temp_hpbar add {<def>Powers: $powers_string}};
-	#if {$hpline_rate} {#list temp_hpbar add {<def>Net/round: $gp_round_maintenance_string}};
-	#if {$hpline_gxp} {#list temp_hpbar add {<feb>Total GXP: $hpbar_gxp ($gxp[avg-gxp-per-round]/rnd | Tour Max: $gxp[round-max]/rnd)  Last Fight: $gxp[last-fight-mob] ($gxp[last-fight-per-round]/rnd)}};
+	#if {"$splitOn[hbar]" != "0"} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Psi:$my[gp1][graph] Stam:$my[gp2][graph] E:$enemy[graph]}};
+	#if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {<def>Powers: $powers_string}};
+	#if {"$splitOn[rate]" != "0"} {#list temp_hpbar add {<def>Net/round: $gp_round_maintenance_string}};
+	#if {"$splitOn[gxp]" != "0"} {#list temp_hpbar add {<feb>Total GXP: $hpbar_gxp ($gxp[avg-gxp-per-round]/rnd | Tour Max: $gxp[round-max]/rnd)  Last Fight: $gxp[last-fight-mob] ($gxp[last-fight-per-round]/rnd)}};
 
 	#var hpbar[prompt] $temp_hpbar;
 	_hpline_fit;
 };
 
-#NOP -- hpline: show or hide the graph, powers, rate and gxp lines of the hpbar. The HP numbers line is always shown.;
-#NOP -- hpline                      status of the three lines;
-#NOP -- hpline <graph|powers|rate|gxp> <on|off|toggle>;
-#NOP -- rate = the Net/round row (measured PE and Stam change per round, avg of 5, maint = upkeep sum of the powers shown). Quick toggle: hpline rate toggle;
+#NOP -- hpline: set one row of the hpbar on or off. Bare hpline shows the state of all four.;
+#NOP -- hpline <hbar|powers|rate|gxp> <on|off|toggle>;
+#NOP -- hbar = the percent bar line (hpline graph is the old name for it);
+#NOP -- rate = the Net/round row (measured PE and Stam change per round, avg of 5, maint = upkeep sum of the powers shown);
+#NOP -- The rows live in splitOn, so split hbar / split powers / split rate / split gxp do the same thing as a toggle.;
 #NOP -- The list is rebuilt at once. init_screen runs only when the line count differs from the drawn layout, it resizes and clears the old rows.;
 #alias {_hpline_word} {
-    #if {$hpline_%1} {#var hpline_word on} {#var hpline_word off};
+    #if {"$splitOn[%1]" == "0"} {#var hpline_word off} {#var hpline_word on};
 };
 
 #alias {hpline_status} {
-    _hpline_word graph;
-    #var hpline_s {graph $hpline_word};
+    _hpline_word hbar;
+    #var hpline_s {hbar $hpline_word};
     _hpline_word powers;
     #cat hpline_s { / powers $hpline_word};
     _hpline_word rate;
@@ -46,7 +52,7 @@
     _hpline_word gxp;
     #cat hpline_s { / gxp $hpline_word};
     #showme {<178>hpline: $hpline_s (hpbar lines: $hpbar[height])};
-    #showme {<178>usage: hpline <graph|powers|rate|gxp> <on|off|toggle>};
+    #showme {<178>usage: hpline <hbar|powers|rate|gxp> <on|off|toggle>, or split <name> to toggle one};
 };
 
 #NOP -- Relayout when the bar has another line count than the drawn layout (also covers the bar restored from the saved vars at login);
@@ -60,29 +66,35 @@
 };
 
 #alias {_hpline_set} {
-    #NOP -- %1 = graph, powers, rate or gxp, %2 = on, off or toggle;
+    #NOP -- %1 = hbar, powers, rate or gxp, %2 = on, off or toggle;
     #var hpline_val {};
     #switch {"%2"} {
         #case {"on"} {#var hpline_val 1};
         #case {"off"} {#var hpline_val 0};
-        #case {"toggle"} {#if {$hpline_%1} {#var hpline_val 0} {#var hpline_val 1}};
+        #case {"toggle"} {#if {"$splitOn[%1]" == "0"} {#var hpline_val 1} {#var hpline_val 0}};
     };
     #if {"$hpline_val" == ""} {
         hpline_status;
     } {
-        #var hpline_%1 $hpline_val;
+        #var splitOn[%1] $hpline_val;
         _guild_miphp;
         hpline_status;
     };
 };
 
 #alias {hpline} {
+    #var hpline_key {};
     #switch {"%1"} {
-        #case {"graph"} {_hpline_set graph %2};
-        #case {"powers"} {_hpline_set powers %2};
-        #case {"rate"} {_hpline_set rate %2};
-        #case {"gxp"} {_hpline_set gxp %2};
-        #default {hpline_status};
+        #case {"hbar"} {#var hpline_key hbar};
+        #case {"graph"} {#var hpline_key hbar};
+        #case {"powers"} {#var hpline_key powers};
+        #case {"rate"} {#var hpline_key rate};
+        #case {"gxp"} {#var hpline_key gxp};
+    };
+    #if {"$hpline_key" == ""} {
+        hpline_status;
+    } {
+        _hpline_set $hpline_key %2;
     };
 };
 

@@ -1,0 +1,6 @@
+#NOP -- Cable only defaults for the split switches (common/draw.tin): the Total GXP row and the;
+#NOP -- Net/round row start off. split gxp and split rate bring them back.;
+#NOP -- config.tin is read before _variable_import runs, so this only fills the gap on a character;
+#NOP -- that has never saved: once vars.tin holds splitOn, whatever the player last chose wins.;
+#NOP -- Read from config.tin, which loads before the first hpbar build and before the init_screen that sizes the bar.;
+#if {&{cable_split_init} == 0} {#var cable_split_init 1;#var splitOn[gxp] 0;#var splitOn[rate] 0};

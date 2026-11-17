@@ -1,6 +1,14 @@
-#NOP -- hpbar visibility lives outside the class so a re-read of this file keeps it;
-#NOP -- (draw[hpbar][active] below is reset to on every read);
-#if {&{hpbar_on} == 0} {#var hpbar_on 1};
+#NOP -- split switches: one table (splitOn) with every status row switch, see the split alias;
+#NOP -- further down. Keys are set one by one outside the class so a re-read of this file keeps;
+#NOP -- what the player chose, and a key a module has not claimed is simply not offered.;
+#NOP -- common/status.tin saves splitOn through _variable_export;
+#if {&{splitOn[hp]} == 0} {#var splitOn[hp] 1};
+#if {&{splitOn[hbar]} == 0} {#var splitOn[hbar] 1};
+#if {&{splitOn[powers]} == 0} {#var splitOn[powers] 1};
+#if {&{splitOn[rate]} == 0} {#var splitOn[rate] 1};
+#if {&{splitOn[gxp]} == 0} {#var splitOn[gxp] 1};
+#if {&{splitOn[prof]} == 0} {#var splitOn[prof] 1};
+#var split_avail[hp] 1;
 #CLASS draw {kill};
 #CLASS draw {open};
 
@@ -18,7 +26,7 @@
 #var draw[map][position] top;
 #var draw[map][size] .3;
 #var draw[hpbar][active] on;
-#if {!$hpbar_on} {#var draw[hpbar][active] off};
+#if {"$splitOn[hp]" == "0"} {#var draw[hpbar][active] off};
 #var draw[room][active] on;
 #var draw[ticker][active] on;
 #var draw[caption][active] on;
@@ -409,21 +417,77 @@
     };
 };
 
-#NOP -- hpbar on|off|toggle: show or hide the whole HP gauge block at the bottom of the screen.;
-#NOP -- The rows it gives up go to the game text. For single rows use hpline instead;
-#NOP -- (psicorps: hpline <graph|powers|rate|gxp> <on|off|toggle>);
-#alias {hpbar} {
+#NOP ---------------------------- split: the status rows -------------------------------;
+#NOP -- split              every row switch with its state;
+#NOP -- split <switch>     toggles that one;
+#NOP -- hp      the whole HP gauge block at the bottom (its rows go back to the game text);
+#NOP -- hbar    the percent bar line of the hpbar;
+#NOP -- powers  the Powers line of the hpbar;
+#NOP -- rate    the Net/round line of the hpbar;
+#NOP -- gxp     the Total GXP line of the hpbar;
+#NOP -- prof    the professions row under the hpbar;
+#NOP -- One key of splitOn per switch is the whole state, and the module that draws a row claims;
+#NOP -- its key in split_avail (common/guilds/psicorps/miphp.tin for hbar powers rate gxp,;
+#NOP -- chars/cable/profbar.tin for prof). hpline and profbar still work, they write the same;
+#NOP -- keys. common/status.tin saves splitOn, so a switch you set is back next login.;
+#var splitDesc {
+    {hp} {HP gauge block at the bottom of the screen}
+    {hbar} {Percent bar line of the hpbar}
+    {powers} {Powers line of the hpbar}
+    {rate} {Net/round line of the hpbar}
+    {gxp} {Total GXP line of the hpbar}
+    {prof} {Professions row under the hpbar}
+};
+
+#alias {split} {
+    #if {"%1" == ""} {split_status;#return};
+    #var split_word {%1};
+    #if {"$split_word" == "graph"} {#var split_word hbar};
+    #if {"$splitDesc[$split_word]" == ""} {
+        #showme {<179>split: $split_word is not a switch};
+        split_status;
+        #return;
+    };
+    #if {&{split_avail[$split_word]} == 0} {
+        #showme {<179>split $split_word: nothing draws that row for this guild or character};
+        #return;
+    };
+    #if {"$splitOn[$split_word]" == "0"} {#var splitOn[$split_word] 1} {#var splitOn[$split_word] 0};
+    .split_apply {$split_word};
+    split_status;
+};
+
+#NOP -- .split_apply <switch>: hand the new flag to the module that owns that row.;
+#alias {.split_apply} {
     #switch {"%1"} {
-        #case {"on"} {#var hpbar_on 1; #var draw[hpbar][active] on; _hpbar_relayout};
-        #case {"off"} {#var hpbar_on 0; #var draw[hpbar][active] off; _hpbar_relayout};
-        #case {"toggle"} {
-            #if {"$draw[hpbar][active]" == "on"} {hpbar off} {hpbar on};
+        #case {"hp"} {
+            #if {"$splitOn[hp]" == "0"} {#var draw[hpbar][active] off} {#var draw[hpbar][active] on};
+            _hpbar_relayout;
+        };
+        #case {"prof"} {
+            #if {&{profbar_loaded}} {_profbar_layout};
         };
         #default {
-            #showme {<178>hpbar: $draw[hpbar][active] (rows: $hpbar[height])};
-            #showme {<178>usage: hpbar on|off|toggle};
+            #if {&{guild_miphp}} {_guild_miphp};
         };
     };
+};
+
+#NOP -- split_status: one line with every switch, n/a = no module draws that row right now.;
+#NOP -- A table walk hands out one empty key first, so skip it.;
+#alias {split_status} {
+    #var split_line {split:};
+    #foreach *splitDesc[] split_key {
+        #if {"$split_key" != ""} {
+            #var split_flag {n/a};
+            #if {&{split_avail[$split_key]}} {
+                #if {"$splitOn[$split_key]" == "0"} {#var split_flag off} {#var split_flag on};
+            };
+            #cat split_line {  $split_key $split_flag};
+        };
+    };
+    #showme {<178>$split_line};
+    #showme {<178>usage: split <hp|hbar|powers|rate|gxp|prof> toggles that row};
 };
 
 #NOP -- Relayout after the hpbar flag changes. Private extra rows (profbar) follow it first,;

@@ -59,11 +59,11 @@
 #NOP -- Time regression test scheduler with a cooldown gate and an action dose (trtest start|stop|dry), only runs when started;
 #read chars/cable/trtest.tin;
 
-#NOP -- Professions status row under the hpbar (profbar on|off|toggle), on by default;
+#NOP -- Professions status row under the hpbar (split prof, or profbar on|off|toggle);
 #read chars/cable/profbar.tin;
 
-#NOP -- hpbar line defaults for cable (Total GXP line off), see hpline in the psicorps miphp.tin;
-#read chars/cable/hpline.tin;
+#NOP -- split defaults for cable: Total GXP row and Net/round row start off (see common/draw.tin);
+#read chars/cable/split.tin;
 
 #NOP -- ecto: make and send ectoplasmic armor to whitelisted players who tell you ecto <type> (tp.ecto, ecto help);
 #read chars/cable/ecto.tin;
