@@ -294,7 +294,7 @@
 #NOP   A refused fold, a short of coins or a wrong room only echoes, clears the run and folds back when reality_folded is set. pump_manual 1 marks an rpump run.;
 #NOP   AFTER KILL (strategy pumpfill on): psi_after_kill (called from the BOT REGISTERED KILL action in common/bot/generic.tin, before the bot walks on);
 #NOP   re-checks for about 12 s until incombat clears, then the bot is paused, the run below goes, then the bot continues.;
-#NOP   AUTO (on while strategy pumpfill is on; only pumpauto off forces it off): a named #delay chain pump_auto starts the run once you have been out of;
+#NOP   AUTO (on while strategy pumpfill is on, only pumpauto off forces it off): a named #delay chain pump_auto starts the run once you have been out of;
 #NOP   combat for about 3 s (incombat 0 and no new MIP round), with or without a kill.;
 #NOP   pump_stage above 0 (any path) blocks every other start.;
 #NOP The strategy run:;
@@ -304,7 +304,7 @@
 #NOP and the bot goes on. Turn it on again by hand (strategy pumpfill) once you stand in a good room. Failures at the refill or walk stage do the same.;
 #NOP "You can't focus on folding while fighting" and "Reality is too strong to fold in this area" (the whole area blocks folding) are not strategy;
 #NOP failures: the auto refill sleeps (pump_wait_kill, strategy off) until the next bot kill or any successful refill (the Jim trigger) wakes it back up.;
-#NOP Commands: rpump, rpumpstop, pumpauto on|off (unset default is ON with the strategy, only 0 forces it off; saved in toggles[pumpauto] with the other 3kdb toggles), pump_refill, pump_status.;
+#NOP Commands: rpump, rpumpstop, pumpauto on|off (unset default is ON with the strategy, only 0 forces it off, saved in toggles[pumpauto] with the other 3kdb toggles), pump_refill, pump_status.;
 #NOP Needs about 50000 coins in the bank (the route withdraws 50000 for the refill).;
 #NOP The bank comes first on every run. If Jim still says you are short of coins the bank is below the price: the strategy run fails at once (strategy off, fold back, bot goes on).;
 #NOP ======================================================================;
@@ -409,7 +409,7 @@
 };
 
 #NOP -- pumpauto on|off: the automatic start (default OFF, only toggles[pumpauto] 1 is on). Off leaves the after kill path as before. Kept in toggles[pumpauto], which 3kdb saves with the other toggles.;
-#NOP -- pumpauto on|off: the out of combat automatic start. The default (unset) is ON while strategy pumpfill is on; only toggles[pumpauto] 0 forces it off.;
+#NOP -- pumpauto on|off: the out of combat automatic start. The default (unset) is ON while strategy pumpfill is on, only toggles[pumpauto] 0 forces it off.;
 #NOP -- Off leaves the after kill path as before. Kept in toggles[pumpauto], which 3kdb saves with the other toggles.;
 #alias {pumpauto} {
 	#var pump_on 0;
