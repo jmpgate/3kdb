@@ -1,3 +1,6 @@
+#NOP -- hpbar visibility lives outside the class so a re-read of this file keeps it;
+#NOP -- (draw[hpbar][active] below is reset to on every read);
+#if {&{hpbar_on} == 0} {#var hpbar_on 1};
 #CLASS draw {kill};
 #CLASS draw {open};
 
@@ -15,6 +18,7 @@
 #var draw[map][position] top;
 #var draw[map][size] .3;
 #var draw[hpbar][active] on;
+#if {!$hpbar_on} {#var draw[hpbar][active] off};
 #var draw[room][active] on;
 #var draw[ticker][active] on;
 #var draw[caption][active] on;
@@ -402,6 +406,32 @@
     #if {"$draw[mobile][mode]" != "portrait"} {
         #if {"$draw[caption][active]" == "on"} { _update_caption_data;draw_caption};
         #if {"$draw[room][active]" == "on"} { draw_room };
+    };
+};
+
+#NOP -- hpbar on|off|toggle: show or hide the whole HP gauge block at the bottom of the screen.;
+#NOP -- The rows it gives up go to the game text. For single rows use hpline instead;
+#NOP -- (psicorps: hpline <graph|powers|rate|gxp> <on|off|toggle>);
+#alias {hpbar} {
+    #switch {"%1"} {
+        #case {"on"} {#var hpbar_on 1; #var draw[hpbar][active] on; _hpbar_relayout};
+        #case {"off"} {#var hpbar_on 0; #var draw[hpbar][active] off; _hpbar_relayout};
+        #case {"toggle"} {
+            #if {"$draw[hpbar][active]" == "on"} {hpbar off} {hpbar on};
+        };
+        #default {
+            #showme {<178>hpbar: $draw[hpbar][active] (rows: $hpbar[height])};
+            #showme {<178>usage: hpbar on|off|toggle};
+        };
+    };
+};
+
+#NOP -- Relayout after the hpbar flag changes. Private extra rows (profbar) follow it first,;
+#NOP -- so the space they reserve goes with the bar instead of waiting for the next heartbeat;
+#alias {_hpbar_relayout} {
+    #if {&{profbar_loaded}} {_profbar_layout};
+    #if {&draw[initiated]} {
+        #if {$draw[initiated]} {init_screen};
     };
 };
 
