@@ -1,7 +1,9 @@
 #NOP ======================================================================;
 #NOP profbar: one status row under the hpbar listing the profession boosts, private to cable.;
 #NOP Row: PROF  ASS BGH DM MAG TAC MAR  (n). Lit = active, dark gray = inactive. (n) counts the same five as scx (marshal is shown, not counted).;
-#NOP Below the row a thin separator line, then the input row. The row and the line add 2 to the layout (draw_extra_bottom in common/draw.tin).;
+#NOP Below the row a thin separator line, then the input row. Row + line reserve 2 rows of the bottom;
+#NOP -- layout (draw_extra_bottom in common/draw.tin). With prof off the row goes but the line stays,;
+#NOP -- so the reserve only drops to one row. split hp takes the whole block (and the line) away.;
 #NOP Commands: split prof toggles it, profbar on|off|toggle|status is the direct form.;
 #NOP -- State is splitOn[prof] (common/draw.tin), so it is saved with the other split switches.;
 #NOP Flags come from cmbt[affects][...], set by modules/dmgtracker while it is loaded (common/config.tin reads it on the first numbers damage line).;
@@ -50,29 +52,36 @@
     #draw {<eeb>} {tile} $profbar_row 1 $profbar_row -1 ${profbar_str};
 };
 
-#NOP -- Called from init_hpbar (common/draw.tin) when draw_extra_bottom > 0: the row and the thin separator under it;
+#NOP -- Called from init_hpbar (common/draw.tin) when draw_extra_bottom > 0: the row (if prof on);
+#NOP -- and always the thin separator under it, so the input row keeps its line even with prof off;
 #alias {draw_extra} {
-    draw_profbar;
+    #if {"$draw[profbar][active]" == "on"} {draw_profbar};
     #math profbar_line {$screen[height] - 1};
     #draw {line} $profbar_line 1 $profbar_line -1;
 };
 
-#NOP -- Make draw_extra_bottom match the flag (2 rows on, 0 off or hpbar off), then redraw the layout if it changed.;
+#NOP -- Make draw_extra_bottom match the flags: 2 = row + separator, 1 = separator only (prof off),;
+#NOP -- 0 = no bottom block at all (hpbar off). Redraw the layout if the reserve changed.;
 #NOP -- init_screen only runs once the screen is initiated, before that the next init_screen picks the value up.;
 #alias {_profbar_layout} {
     #if {&{draw_extra_bottom} == 0} {#var draw_extra_bottom 0};
     #if {"$splitOn[prof]" == "0"} {#var draw[profbar][active] off} {#var draw[profbar][active] on};
-    #if {"$draw[profbar][active]" == "on" && "$draw[hpbar][active]" == "on"} {#var profbar_want 2} {#var profbar_want 0};
+    #if {"$draw[hpbar][active]" == "on"} {
+        #if {"$draw[profbar][active]" == "on"} {#var profbar_want 2} {#var profbar_want 1};
+    } {
+        #var profbar_want 0;
+    };
     #if {$profbar_want != $draw_extra_bottom} {
         #var draw_extra_bottom $profbar_want;
         #if {&draw[initiated]} {#if {$draw[initiated]} {init_screen}};
     };
 };
 
-#NOP -- Called every beat from _player_heartbeat. Redraws only when the active set changed.;
+#NOP -- Called every beat from _player_heartbeat. Redraws only when the active set changed, and never;
+#NOP -- the row when prof is off (then draw_extra_bottom 1 only holds the separator line).;
 #alias {_profbar_beat} {
     _profbar_layout;
-    #if {$draw_extra_bottom > 0 && &draw[initiated]} {
+    #if {"$draw[profbar][active]" == "on" && $draw_extra_bottom > 0 && &draw[initiated]} {
         #if {$draw[initiated]} {
             _profbar_build;
             #if {"$profbar_new" != "$profbar_sig"} {draw_profbar};
