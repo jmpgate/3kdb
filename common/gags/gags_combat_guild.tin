@@ -452,11 +452,13 @@
         #gag {^You bite %* with your powerful jaws};
         #gag {^You bite %* with your gnashing teeth};
 
-        #nop astral construct;
-        #gag {^Your Astral Construct focuses};
-        #gag {^Your Astral Construct throws};
-        #gag {^Your Astral Construct engulfs};
-        #gag {^Your Astral Construct encases};
+        #nop astral construct; skipped when astral_dmg_show is 1 (cable manages these lines with its own actions so the 0 damage exception can work);
+        #if {"$astral_dmg_show" != "1"} {
+            #gag {^Your Astral Construct focuses};
+            #gag {^Your Astral Construct throws};
+            #gag {^Your Astral Construct engulfs};
+            #gag {^Your Astral Construct encases};
+        };
 
         #nop cleanup of multi-line gags;
         #gag {^effective{.|!}$};
