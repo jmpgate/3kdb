@@ -5,6 +5,8 @@
 
 #NOP -- cable: the sweep logic needs chars/cable/abyss_sweep.tin (normally read by chars/cable/config.tin);
 #if {!&{abyss_sw_loaded}} {#read chars/cable/abyss_sweep.tin};
+#NOP -- cable: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;
+ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 #NOP -- cable: the start room is the Abyssmal Portal 5159 (where .abyss ends). From there this takes the portal, waits for the Abyss plane room, then reads this file again to start the sweep. In an Abyss plane it starts at once as before.;
 #alias {_abyss_sw_portal_wait} {
     _abyss_sw_parse;

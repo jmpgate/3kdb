@@ -5,6 +5,8 @@
 
 #NOP -- the logic is read here when it is not loaded yet, nothing in config.tin is needed;
 #if {!&{abyss_mn_loaded}} {#read chars/cable/abyss_mini.tin};
+#NOP -- cable: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;
+ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 
 #NOP -- From the portal: take it, wait for the Abyss plane room, then read this file again to start the sweep.;
 #alias {_abyss_mn_portal_wait} {

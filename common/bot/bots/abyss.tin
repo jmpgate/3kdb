@@ -1,6 +1,11 @@
 #class {bot} {kill};
 #class {bot} {open};
 
+#NOP -- cable only: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;
+#if {"$user" == "cable"} {
+    ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
+};
+
 #NOP -- this stepper works by grabbing room exits and picking 1 random exit at a time and stepping, ignoring up and down exits;
 #NOP -- until a step limit based on your current abyss level has been reached then it looks for the down exit and goes 1 floor down;
 #NOP -- for now it can take awhile to find the down exit as the stepper moves in random directions, but you find more mobs this way aswell;

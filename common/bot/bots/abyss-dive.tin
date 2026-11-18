@@ -7,6 +7,8 @@
 #NOP -- _abyss_df_end, places abyss_pos and starts +abyss-sweep. Started only by abyssdive, target abyss_df[exp].;
 
 #if {!&{abyss_sw_loaded}} {#read chars/cable/abyss_sweep.tin};
+#NOP -- cable: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;
+ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 
 #class {bot} {kill};
 #class {bot} {open};
