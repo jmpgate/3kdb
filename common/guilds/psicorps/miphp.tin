@@ -1,7 +1,7 @@
 #NOP ============================== Common file for the hpbar ==============================;
 #NOP -- This file gets loaded from common/draw.tin;
 #NOP -- It has all the specific features of the class, and is only loaded if a class exists;
-#NOP -- The hpbar line switches live in splitOn (common/draw.tin): hbar, powers, rate and gxp.;
+#NOP -- The hpbar line switches live in splitOn (common/draw.tin): hp, hbar, powers, rate and gxp.;
 #NOP -- split toggles one, hpline at the bottom of this file sets one directly. The four keys are;
 #NOP -- claimed here because this file is what draws those rows, so other guilds do not offer them.;
 #NOP -- rate is the row under Powers with the measured PE and Stam per round (gp_round_maintenance).;
@@ -22,7 +22,8 @@
 	#NOP -- Third psi number is the energy charge from the game bar (my[gp1][ec], set in hpbar.tin), shown like the game does;
 	#var hpbar_ec {};
 	#if {&my[gp1][ec]} {#var hpbar_ec /$my[gp1][ec]};
-	#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Psi:$gp1/$gp1_max$hpbar_ec  Stam:$gp2/$gp2_max  E:$ehealth};
+	#NOP -- The HP: numbers line follows splitOn[hp], so split hp hides just this line.;
+	#if {"$splitOn[hp]" != "0"} {#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Psi:$gp1/$gp1_max$hpbar_ec  Stam:$gp2/$gp2_max  E:$ehealth}};
 	#if {"$splitOn[hbar]" != "0"} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Psi:$my[gp1][graph] Stam:$my[gp2][graph] E:$enemy[graph]}};
 	#if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {<def>Powers: $powers_string}};
 	#if {"$splitOn[rate]" != "0"} {#list temp_hpbar add {<def>Net/round: $gp_round_maintenance_string}};

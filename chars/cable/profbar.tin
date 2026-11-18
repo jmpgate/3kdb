@@ -3,7 +3,7 @@
 #NOP Row: PROF  ASS BGH DM MAG TAC MAR  (n). Lit = active, dark gray = inactive. (n) counts the same five as scx (marshal is shown, not counted).;
 #NOP Below the row a thin separator line, then the input row. Row + line reserve 2 rows of the bottom;
 #NOP -- layout (draw_extra_bottom in common/draw.tin). With prof off the row goes but the line stays,;
-#NOP -- so the reserve only drops to one row. split hp takes the whole block (and the line) away.;
+#NOP -- so the reserve only drops to one row. The hpbar line switches never touch this reserve.;
 #NOP Commands: split prof toggles it, profbar on|off|toggle|status is the direct form.;
 #NOP -- State is splitOn[prof] (common/draw.tin), so it is saved with the other split switches.;
 #NOP Flags come from cmbt[affects][...], set by modules/dmgtracker while it is loaded (common/config.tin reads it on the first numbers damage line).;

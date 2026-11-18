@@ -26,7 +26,6 @@
 #var draw[map][position] top;
 #var draw[map][size] .3;
 #var draw[hpbar][active] on;
-#if {"$splitOn[hp]" == "0"} {#var draw[hpbar][active] off};
 #var draw[room][active] on;
 #var draw[ticker][active] on;
 #var draw[caption][active] on;
@@ -420,7 +419,7 @@
 #NOP ---------------------------- split: the status rows -------------------------------;
 #NOP -- split              every row switch with its state;
 #NOP -- split <switch>     toggles that one;
-#NOP -- hp      the whole HP gauge block at the bottom (its rows go back to the game text);
+#NOP -- hp      the HP: numbers line at the top of the hpbar (the other rows keep their own switches);
 #NOP -- hbar    the percent bar line of the hpbar;
 #NOP -- powers  the Powers line of the hpbar;
 #NOP -- rate    the Net/round line of the hpbar;
@@ -431,7 +430,7 @@
 #NOP -- chars/cable/profbar.tin for prof). hpline and profbar still work, they write the same;
 #NOP -- keys. common/status.tin saves splitOn, so a switch you set is back next login.;
 #var splitDesc {
-    {hp} {HP gauge block at the bottom of the screen}
+    {hp} {HP: numbers line at the top of the hpbar}
     {hbar} {Percent bar line of the hpbar}
     {powers} {Powers line of the hpbar}
     {rate} {Net/round line of the hpbar}
@@ -460,10 +459,6 @@
 #NOP -- .split_apply <switch>: hand the new flag to the module that owns that row.;
 #alias {.split_apply} {
     #switch {"%1"} {
-        #case {"hp"} {
-            #if {"$splitOn[hp]" == "0"} {#var draw[hpbar][active] off} {#var draw[hpbar][active] on};
-            _hpbar_relayout;
-        };
         #case {"prof"} {
             #if {&{profbar_loaded}} {_profbar_layout};
         };
