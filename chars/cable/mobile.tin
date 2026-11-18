@@ -1,8 +1,8 @@
 #NOP ======================================================================;
 #NOP mobile: phone layout mode, private to cable. toggle mobile turns it on.;
-#NOP -- mobile on forces the portrait layout (common/draw.tin): the chat window takes the share of the screen the game scroll has on;
-#NOP -- desktop (the two ratios reversed), and the map and caption boxes go (portrait draws no right column, the desktop pane;
-#NOP -- settings stay untouched). The split rows have one memory per mode: entering mobile loads the mobile split table, leaving;
+#NOP -- mobile on forces the portrait layout (common/draw.tin): the chat window takes 60% of the screen (draw[chat][mobilesize]),;
+#NOP -- the game scroll, split rows and status get the rest, and the map and caption boxes go (portrait draws no right column);
+#NOP -- (desktop pane settings stay untouched). The split rows have one memory per mode: mobile loads its own split table, and;
 #NOP -- it loads the desktop one. First use of a mode starts from the rows you have on screen, mobile minus hp and prof. Every;
 #NOP -- heartbeat the live table is copied back into the mode's table, so a change in one mode never touches the other, and the;
 #NOP -- tables ride inside toggles so a ld and a restart keep them (chars/cable/maintain.tin). A window small enough for auto;

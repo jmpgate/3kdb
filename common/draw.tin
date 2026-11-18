@@ -17,6 +17,8 @@
 #var draw[index][caption] 1;
 #var draw[chat][active] on;
 #var draw[chat][size] .2;
+#NOP -- Portrait (mobile) chat share of the screen, the game scroll and status rows get the rest;
+#var draw[chat][mobilesize] .6;
 #var draw[map][active] on;
 #NOP -- hidemap is saved with the other toggles, and this file reloads at every login;
 #if {"$toggles[hidemap]" == "1"}
@@ -138,8 +140,8 @@
     #NOP -- Reserve five chat rows in portrait. The enabled-chat block below;
     #NOP -- recalculates height as rows + 1. Keep ticker and configured HP bars.;
     #if {"$draw[mobile][mode]" == "portrait"} {
-    #NOP -- Reversed ratios: the chat takes the share the game scroll has on desktop, the scroll gets the thin strip.;
-    #format chat[rows] {%d} {$screen[height] * (1 - $draw[chat][size])};
+    #NOP -- Reversed ratios: the chat takes the big share (draw[chat][mobilesize]), the scroll, split rows and status get the rest.;
+    #format chat[rows] {%d} {$screen[height] * $draw[chat][mobilesize]};
     #math chat[height] {$chat[rows] + 2};
 } {
     #format chat[rows] {%d} {$screen[height] * $draw[chat][size]};
