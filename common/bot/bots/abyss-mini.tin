@@ -59,6 +59,7 @@ ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 #if {$abyss_mn_ok} {
     #class {bot} {kill};
     #class {bot} {open};
+    #alias {kill} {#send {kill %1};[sc};
 
     #var {area} {The Abyss};
     #NOP -- every step goes through .botStep below, so no check_room;

@@ -12,6 +12,7 @@ ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 
 #class {bot} {kill};
 #class {bot} {open};
+#alias {kill} {#send {kill %1};[sc};
 
 #var {area} {The Abyss};
 #NOP -- no path: on every prompt the engine calls .check_room below and that sends the next d;

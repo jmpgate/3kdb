@@ -32,5 +32,10 @@
 #list botmobs add {{{long} {A man in a hurry to find his seat} {target} {human}}};
 
 
+#NOP -- cable only: kill is now kill target, then [sc. The alias lives in the bot class so it goes when the bot stops.;
+#if {"$user" == "cable"} {
+    #alias {kill} {#send {kill %1};[sc};
+};
+
 #class {bot} {close}
 #read common/bot/generic.tin;
