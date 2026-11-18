@@ -1,11 +1,21 @@
 #class {player_gags} {kill}
 #class {player_gags} {open}
 
-#NOP -- Melee combat spam is controlled on the mud side, not with client gags. cg toggles the game's own brief mode:;
-#NOP -- cbrief on full when it is on, cbrief off when it is off (the cbrief command still lets you turn melee hits back on by hand). combat.tin sends the on;
-#NOP -- pair once per login, so it is on by default. The old cable_psi gag group is gone.;
-#NOP -- cg also switches the 3kdb groups combat_generic, combat_guild and combat_items (dodges, blocks, guild and item defenses): on gags them, off shows them.;
+#NOP -- Melee and psiwield attacks are briefed game side with cbrief, not with client gags. cg is the master quiet mode:;
+#NOP -- on sends the game brief command, hides the game hp bar with forcehp (a toggle that answers nothing, sync is ignored),;
+#NOP -- switches the 3kdb groups combat_generic, combat_guild and combat_items on, and gags the soul crush proc line.;
+#NOP -- cg and cg.all are the same command. combat.tin sends the on pair once per login, so it is on by default.;
 #var cable_cg 1;
+#NOP -- cg.dam cycles the psi damage lines, the soul crush damage emotes and the astral construct damage lines.;
+#NOP -- 1 shows only 0 damage lines, 0 shows every damage line. A 0 damage line always shows, 0 means the hit landed on;
+#NOP -- nothing or on a mind immune mob, which is worth seeing. The damage gag only applies while cg is on, cg drives this;
+#NOP -- value, on sets it to 1, off sets it to 0. cg.dam toggles it by hand and can cut the damage lines out mid cg.;
+#var cable_cg_dam 1;
+#NOP -- A plain #gag cannot make the 0 damage exception, so the shared group must leave the astral lines to the actions;
+#NOP -- below. astral_dmg_show 1 makes gags_combat_guild.tin skip its astral construct gags (1 by default here, unset;
+#NOP -- 0 elsewhere so other characters keep the group gags). gags_profession_show stays for the shared profession split.;
+#if {&astral_dmg_show == 0} {#var astral_dmg_show 1};
+#if {&gag_profession_show == 0} {#var gag_profession_show 0};
 #NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
 #NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
 #var cable_cg_on {cbrief on full};
@@ -19,55 +29,38 @@
     #showme {<179>cg sends<088> on: $cable_cg_on   off: $cable_cg_off};
 };
 #alias {cg} {
-    #if {"%1" == "prof"} {
-        _cable_cg_prof %2
+    #if {$cable_cg == 1} {
+        #var cable_cg 0;
+        #var cable_cg_dam 0;
+        $cable_cg_off;
+        forcehp;
+        _cable_cg_gags;
+        _cable_cg_groups;
+        #showme {<179>cg <119>off<088> (brief mode off, bar shown, groups off, soul crush and astral lines all shown)};
     } {
-        #if {$cable_cg == 1} {
-            #var cable_cg 0;
-            $cable_cg_off;
-            _cable_cg_gags;
-            _cable_cg_groups;
-            #showme {<179>cg <119>off<088> (game brief mode off, full combat lines)};
-        } {
-            #var cable_cg 1;
-            $cable_cg_on;
-            _cable_cg_gags;
-            _cable_cg_groups;
-            #showme {<179>cg <129>on<088> (game brief mode on)};
-        };
+        #var cable_cg 1;
+        #var cable_cg_dam 1;
+        $cable_cg_on;
+        forcehp;
+        _cable_cg_gags;
+        _cable_cg_groups;
+        #showme {<179>cg <129>on<088> (brief mode on, bar hidden, groups on, soul crush and astral damage show at 0 only)};
+    };
+};
+#alias {cg.all} {cg};
+#alias {cg.dam} {
+    #if {$cable_cg_dam == 0} {#var cable_cg_dam 1} {#var cable_cg_dam 0};
+    #local cd_note {};
+    #if {$cable_cg == 0} {#cat cd_note {  (takes effect when cg is on)}};
+    #if {$cable_cg_dam == 1} {
+        #showme {<179>cg.dam <129>0 only<088> (soul crush and astral damage lines show only when the damage is 0)$cd_note};
+    } {
+        #showme {<179>cg.dam <129>all<088> (all soul crush and astral damage lines shown)$cd_note};
     };
 };
 
-#NOP -- cg prof toggles the profession proc messages (BGH, Drunken Master, Assassin, Tactician, Lumberjack) and the critical hit and penetrate lines that the combat_generic gags hide. cg prof status only reports.;
-#NOP -- Off (hidden) by default. gag_profession_show is a plain variable, not saved, so each login starts hidden. The shared gags_combat.tin and dmgtracker.tin read it,;
-#NOP -- so cg, gag+, gag- and .update_gags respect it when they rebuild the class. Only the profession gags change, dodges, blocks and the rest stay gagged.;
-#if {&gag_profession_show == 0} {#var gag_profession_show 0};
-#alias {_cable_cg_prof} {
-    #if {"%1" != "status"} {
-        #if {"$gag_profession_show" == "1"} {#var gag_profession_show 0} {#var gag_profession_show 1};
-        #NOP -- Kill first, _gag_combat_generic only adds gags and would keep the old profession ones. Nothing to rebuild while the group is off.;
-        #if {"$gags[combat_generic]" == "1"} {
-            #class gags_combat_generic kill;
-            _gag_combat_generic;
-        };
-    };
-    #local cp_line {};
-    #foreach {combat_generic;combat_guild;combat_items} {cp_g} {
-        #if {"$gags[$cp_g]" == "1"} {#cat cp_line { $cp_g=on}} {#cat cp_line { $cp_g=off}};
-    };
-    #local cp_fl {};
-    #foreach {BGH;DM;assassin;magician;tactician;marshal} {cp_f} {
-        #if {"$cmbt[affects][$cp_f]" == "1"} {#cat cp_fl { $cp_f=1}} {#cat cp_fl { $cp_f=0}};
-    };
-    #if {"$gag_profession_show" == "1"} {
-        #showme {<179>cg prof <129>SHOWN<088> (profession messages are displayed)};
-    } {
-        #showme {<179>cg prof <119>HIDDEN<088> (profession messages hidden with the combat gags)};
-    };
-    #showme {<179>groups:<088>$cp_line  cg brief mode: $cable_cg};
-    #if {&dmgtracker && "$dmgtracker" == "1"} {#local cp_dt loaded} {#local cp_dt {not loaded}};
-    #showme {<179>flags:<088>$cp_fl  (damage tracker $cp_dt)};
-};
+#NOP -- gag_profession_show is what the shared gags_combat.tin and dmgtracker.tin check when the profession proc lines;
+#NOP -- are rebuilt, hidden by default, not saved, so each login starts hidden again. Your own split toggles set it.;
 
 #NOP -- Set one 3kdb gag group quietly (the same steps as gag+ and gag- without the echo). %1 is the group name, %2 is 1 or 0.;
 #alias {_cable_cg_group} {
@@ -87,18 +80,47 @@
     _cable_cg_group combat_items $cable_cg
 };
 
-#NOP -- Lines the game brief mode does not hide (shield of prudence flash, soul crush every kill). They follow cg, on with it and gone with cg off.;
+#NOP -- Lines the game brief mode does not hide and that have no damage number to check, they follow cg alone,;
+#NOP -- on with it and gone with cg off. Plain gags so the defense tracker action on the shield line still fires.;
 #alias {_cable_cg_gags} {
     #class {gags_cable_cg} {kill};
     #if {$cable_cg == 1} {
         #class {gags_cable_cg} {open};
         #gag {^Your shield flashes brightly, absorbing the assault.$};
-        #NOP -- Soul crush hit line, any mob name (tt++ raw regex). The fixed tail keeps the grasp power line (You grasp hold of your enemy...) out of it.;
+        #NOP -- Soul crush proc line, any mob name (tt++ raw regex). The fixed tail keeps the grasp power line (You grasp hold of your enemy...) out of it.;
         #gag {^You grasp %!{.+?} mental energies; and crush them like matchsticks.$};
         #class {gags_cable_cg} {close};
     };
 };
 _cable_cg_gags;
+
+#NOP -- The psi damage lines, standing actions that check the flags when the line arrives, so no toggle rebuilds anything.;
+#NOP -- All soul crush damage emotes end in (N), so one pattern covers every variant and (0) means mind immune. The;
+#NOP -- astral patterns are the wrapped two line form and the single line form the game sends at your width, a wrapped;
+#NOP -- match gags both lines as one unit. Priority 0 on purpose, they replace the dmgtracker_psicorps astral action;
+#NOP -- (tt++ fires one trigger per line) and feed psiDmgTrack themselves so the tracker stays right in every state.;
+#class {gags_cable_dmg} {kill};
+#class {gags_cable_dmg} {open};
+#NOP -- Soul crush damage emotes (erased / completely absorbed / did no damage and the rest), %2 is the number.;
+#action {^Your attack%*\(%d\)} {
+    #format cable_sc_n {%d} {%2};
+    #if {$cable_cg && $cable_cg_dam && $cable_sc_n != 0} {#line gag};
+} {1};
+#action {^Your Astral Construct %*\n%*\(%*\)!} {
+    #format cable_ac_n {%d} {%3};
+    #if {&dmgtracker && "$dmgtracker" == "1"} {
+        #if {$cable_ac_n == 0} {psiDmgTrack AC 0 0} {psiDmgTrack AC $cable_ac_n 1};
+    };
+    #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
+} {1};
+#action {^Your Astral Construct %*\(%*\)!} {
+    #format cable_ac_n {%d} {%2};
+    #if {&dmgtracker && "$dmgtracker" == "1"} {
+        #if {$cable_ac_n == 0} {psiDmgTrack AC 0 0} {psiDmgTrack AC $cable_ac_n 1};
+    };
+    #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
+} {1};
+#class {gags_cable_dmg} {close};
 
 #NOP -- Blank lines: 3kdb's blanks group does it. A trigger of mine on blank lines would never run, 3kdb's own ^$ trigger comes first.;
 #NOP -- combat.tin sets gags[blanks] once per login so it is on by default, gag- blanks turns it off.;

@@ -275,9 +275,10 @@
     #if {!$cable_blanks_done} {
         #var cable_blanks_done 1;
         #var gags[blanks] 1;
-        #NOP -- Mud side brief mode, once per login, only if cg is on;
+        #NOP -- Mud side brief mode, once per login, only if cg is on. cg on hides the game bar, so the login pair sends forcehp too;
         #if {$cable_cg == 1} {
             $cable_cg_on;
+            forcehp;
         };
         _cable_cg_groups;
         #NOP -- blood plate heal mode comes back from its strategy, saved with the other strategies;
