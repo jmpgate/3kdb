@@ -115,8 +115,9 @@ _cable_cg_gags;
 #NOP -- The psi damage lines, standing actions that check the flags when the line arrives, so no toggle rebuilds anything.;
 #NOP -- All soul crush damage emotes end in (N), so one pattern covers every variant and (0) means mind immune. The;
 #NOP -- astral patterns are the wrapped two line form and the single line form the game sends at your width, a wrapped;
-#NOP -- match gags both lines as one unit. Priority 0 on purpose, they replace the dmgtracker_psicorps astral action;
-#NOP -- (tt++ fires one trigger per line) and feed psiDmgTrack themselves so the tracker stays right in every state.;
+#NOP -- match gags both lines as one unit. Priority 1 so these win the line (tt++ fires one trigger per line).;
+#NOP -- No dmgtracker feeding here, psiDmgTrack lives in dmgtracker_psicorps.tin which nothing loads, and calling an;
+#NOP -- undefined name makes tt++ send the raw text to the game (one "no reason to 'psiDmgTrack' here" per round).;
 #class {gags_cable_dmg} {kill};
 #class {gags_cable_dmg} {open};
 #NOP -- Soul crush damage emotes (erased / completely absorbed / did no damage and the rest), %2 is the number.;
@@ -126,16 +127,10 @@ _cable_cg_gags;
 } {1};
 #action {^Your Astral Construct %*\n%*\(%*\)!} {
     #format cable_ac_n {%d} {%3};
-    #if {&dmgtracker && "$dmgtracker" == "1"} {
-        #if {$cable_ac_n == 0} {psiDmgTrack AC 0 0} {psiDmgTrack AC $cable_ac_n 1};
-    };
     #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
 } {1};
 #action {^Your Astral Construct %*\(%*\)!} {
     #format cable_ac_n {%d} {%2};
-    #if {&dmgtracker && "$dmgtracker" == "1"} {
-        #if {$cable_ac_n == 0} {psiDmgTrack AC 0 0} {psiDmgTrack AC $cable_ac_n 1};
-    };
     #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
 } {1};
 #class {gags_cable_dmg} {close};

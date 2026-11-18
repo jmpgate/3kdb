@@ -452,7 +452,7 @@
         #gag {^You bite %* with your powerful jaws};
         #gag {^You bite %* with your gnashing teeth};
 
-        #nop astral construct; skipped when astral_dmg_show is 1 (cable manages these lines with its own actions so the 0 damage exception can work);
+        #nop astral construct. skipped when astral_dmg_show is 1 (cable manages these lines with its own actions so the 0 damage exception can work);
         #if {"$astral_dmg_show" != "1"} {
             #gag {^Your Astral Construct focuses};
             #gag {^Your Astral Construct throws};
@@ -480,7 +480,7 @@
         #gag {^struck a powerful blow{.|!}$};
 
         #NOP ---- Psiwield;
-        #gag {^You strike};
+        #NOP -- Do not gag ^You strike: with the game-side despam off these are the psiwield hit lines, they are how you tell a psiwield proc from a normal melee swing.;
 
 
 
