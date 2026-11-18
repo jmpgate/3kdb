@@ -4,7 +4,7 @@
 #NOP -- Melee and psiwield attacks are briefed game side with cbrief, not with client gags. cg is the master quiet mode:;
 #NOP -- on sends the game brief command, hides the game hp bar with forcehp (a toggle that answers nothing, sync is ignored),;
 #NOP -- switches the 3kdb groups combat_generic, combat_guild and combat_items on, and gags the soul crush proc line.;
-#NOP -- cg and cg.all are the same command. combat.tin sends the on pair once per login, so it is on by default.;
+#NOP -- cg alone shows the status, cg.all is the master toggle. combat.tin sends the on pair once per login, so it is on by default.;
 #var cable_cg 1;
 #NOP -- cg.dam cycles the psi damage lines, the soul crush damage emotes and the astral construct damage lines.;
 #NOP -- 1 shows only 0 damage lines, 0 shows every damage line. A 0 damage line always shows, 0 means the hit landed on;
@@ -29,6 +29,25 @@
     #showme {<179>cg sends<088> on: $cable_cg_on   off: $cable_cg_off};
 };
 #alias {cg} {
+    #local cg_g {};
+    #local cg_line {};
+    #foreach {combat_generic;combat_guild;combat_items} {cg_g} {
+        #if {"$gags[$cg_g]" == "1"} {#cat cg_line { $cg_g=on}} {#cat cg_line { $cg_g=off}};
+    };
+    #local cg_dt {};
+    #if {&dmgtracker && "$dmgtracker" == "1"} {#cat cg_dt loaded} {#cat cg_dt {not loaded}};
+    #local cg_dm {};
+    #if {$cable_cg_dam == 1} {#cat cg_dm {0 damage only}} {#cat cg_dm all};
+    #if {$cable_cg == 1} {
+        #showme {<179>cg<088> master <129>on<088>  damage lines: <129>$cg_dm};
+    } {
+        #showme {<179>cg<088> master <119>off<088>  damage lines: <129>$cg_dm<088> (only matters while cg is on)};
+    };
+    #showme {<179>groups:<088>$cg_line};
+    #showme {<179>sends<088> on: $cable_cg_on   off: $cable_cg_off};
+    #showme {<179>vars:<088> astral_dmg_show=$astral_dmg_show  gag_profession_show=$gag_profession_show  dmgtracker=$cg_dt};
+};
+#alias {cg.all} {
     #if {$cable_cg == 1} {
         #var cable_cg 0;
         #var cable_cg_dam 0;
@@ -47,7 +66,6 @@
         #showme {<179>cg <129>on<088> (brief mode on, bar hidden, groups on, soul crush and astral damage show at 0 only)};
     };
 };
-#alias {cg.all} {cg};
 #alias {cg.dam} {
     #if {$cable_cg_dam == 0} {#var cable_cg_dam 1} {#var cable_cg_dam 0};
     #local cd_note {};
