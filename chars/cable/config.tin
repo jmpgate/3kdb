@@ -65,6 +65,9 @@
 #NOP -- split defaults for cable: Total GXP row and Net/round row start off (see common/draw.tin);
 #read chars/cable/split.tin;
 
+#NOP -- toggle mobile: phone layout, chat takes the big share, map and caption out, split rows remembered per mode;
+#read chars/cable/mobile.tin;
+
 #NOP -- ecto: make and send ectoplasmic armor to whitelisted players who tell you ecto <type> (tp.ecto, ecto help);
 #read chars/cable/ecto.tin;
 #NOP -- TEMPORARY fight logger (fightlog on|off|status|clear, fightmark). Remove this line and chars/cable/fightlog.tin to uninstall;

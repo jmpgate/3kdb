@@ -281,6 +281,8 @@
             forcehp;
         };
         _cable_cg_groups;
+        #NOP -- Mobile mode comes back from its toggle (chars/cable/mobile.tin), after the split switches were restored;
+        _cable_mobile_apply;
         #NOP -- blood plate heal mode comes back from its strategy, saved with the other strategies;
         _cable_bp_sync;
     };

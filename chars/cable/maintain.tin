@@ -105,6 +105,8 @@
     #foreach *cable_maintain[] skey {
         #var my[implants][$skey][active] $cable_maintain[$skey];
     };
+    #NOP -- Mobile split memory: keep the mode's table in step with the live switches, so a change made in one mode is what the next ld and the next visit to that mode get (chars/cable/mobile.tin);
+    #if {"$cable_mobile_key" != ""} {#var toggles[cable_split][$cable_mobile_key] $splitOn};
 };
 
 #NOP -- keepp makes the powers that are on right now (your powers board) the maintained list.;

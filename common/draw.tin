@@ -128,11 +128,18 @@
     };
 };
 
+#NOP -- The mobile toggle forces the phone layout even on a big screen, so you can set up and test it on the desktop. Detection above still runs, so a small window gets portrait with or without the toggle, and turning it off on a small window keeps portrait until the window grows.;
+#if {"$toggles[mobile]" == "1"} {
+    #var draw[mobile][active] 1;
+    #var draw[mobile][mode] portrait;
+};
+
 
     #NOP -- Reserve five chat rows in portrait. The enabled-chat block below;
     #NOP -- recalculates height as rows + 1. Keep ticker and configured HP bars.;
     #if {"$draw[mobile][mode]" == "portrait"} {
-    #var chat[rows] 5;
+    #NOP -- Reversed ratios: the chat takes the share the game scroll has on desktop, the scroll gets the thin strip.;
+    #format chat[rows] {%d} {$screen[height] * (1 - $draw[chat][size])};
     #math chat[height] {$chat[rows] + 2};
 } {
     #format chat[rows] {%d} {$screen[height] * $draw[chat][size]};

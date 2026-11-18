@@ -1,0 +1,54 @@
+#NOP ======================================================================;
+#NOP mobile: phone layout mode, private to cable. toggle mobile turns it on.;
+#NOP -- mobile on forces the portrait layout (common/draw.tin): the chat window takes the share of the screen the game scroll has on;
+#NOP -- desktop (the two ratios reversed), and the map and caption boxes go (portrait draws no right column, the desktop pane;
+#NOP -- settings stay untouched). The split rows have one memory per mode: entering mobile loads the mobile split table, leaving;
+#NOP -- it loads the desktop one. First use of a mode starts from the rows you have on screen, mobile minus hp and prof. Every;
+#NOP -- heartbeat the live table is copied back into the mode's table, so a change in one mode never touches the other, and the;
+#NOP -- tables ride inside toggles so a ld and a restart keep them (chars/cable/maintain.tin). A window small enough for auto;
+#NOP -- portrait (width under 76 cells) uses the same tables, with or without the toggle.;
+#var cable_mobile_loaded 1;
+#NOP -- Which mode table splitOn currently holds: desktop, mobile, or empty before the first apply.;
+#if {&{cable_mobile_key} == 0} {#var cable_mobile_key {}};
+
+#NOP -- _cable_mobile_apply: relayout, work out the mode, and swap the split table when the mode changed. Called by toggle mobile (.toggleChanged), once per login (chars/cable/combat.tin).;
+#alias {_cable_mobile_apply} {
+    #local mob_pre {};
+    #var mob_pre $draw[mobile][mode];
+    init_screen;
+    #local mob_old {};
+    #var mob_old $cable_mobile_key;
+    #if {"$mob_old" == ""} {
+        #var mob_old {desktop};
+        #if {"$mob_pre" != "" && "$mob_pre" != "desktop"} {#var mob_old {mobile}};
+    };
+    #local mob_new {};
+    #var mob_new {desktop};
+    #if {"$draw[mobile][mode]" != "desktop"} {#var mob_new {mobile}};
+    #if {"$mob_new" == "$mob_old"} {
+        #var cable_mobile_key $mob_old;
+        #var toggles[cable_split][$mob_old] $splitOn;
+        #return;
+    };
+    #var toggles[cable_split][$mob_old] $splitOn;
+    #if {"$toggles[cable_split][$mob_new][hp]" == ""} {
+        #var toggles[cable_split][$mob_new] $splitOn;
+        #if {"$mob_new" == "mobile"} {
+            #var toggles[cable_split][mobile][hp] 0;
+            #var toggles[cable_split][mobile][prof] 0;
+        };
+    };
+    #var splitOn $toggles[cable_split][$mob_new];
+    #var cable_mobile_key $mob_new;
+    #if {&{guild_miphp}} {_guild_miphp};
+    init_screen;
+    #local mob_rows {};
+    #foreach {hp;hbar;powers;rate;gxp;prof} {mob_k} {
+        #cat mob_rows {  $mob_k=$splitOn[$mob_k]};
+    };
+    #if {"$mob_new" == "mobile"} {
+        #showme {<179>mobile <129>on<088> chat takes the big share, map and caption boxes out, split rows:$mob_rows};
+    } {
+        #showme {<179>mobile <119>off<088> desktop layout and desktop split rows:$mob_rows};
+    };
+};

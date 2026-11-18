@@ -31,6 +31,7 @@
     {map_follow} {1}
     {map_vnum} {0}
     {mission} {0}
+    {mobile} {0}
     {portal_ctell} {0}
     {portal_notify} {0}
     {rounds} {0}
@@ -96,6 +97,7 @@
     {map_vnum} {Shows the room number in the bottom right corner of the map}
     {map_follow} {While you follow someone, moves your map with you each time they lead you to another room}
     {mission} {Asks for a mission when you find a mission giver}
+    {mobile} {Phone layout on any screen: chat takes the big share of the scroll, map and caption boxes go, and the split rows have their own memory in mobile}
     {portal_ctell} {Zodiacs: portal_notify, and ctells your clan too}
     {portal_notify} {Zodiacs: NOTE in your chat window (and Discord) when timecheck shows a portal (tome) hour}
     {recover_parser_off} {Necros: recover also sends parser off}
@@ -154,6 +156,7 @@
     #if {"%1" == "artifacts"} {.artifacts_watch};
     #if {"%1" == "circle_tracker" && "$guild" == "necromancer"} {.circle_tracker_toggled};
     #if {"%1" == "rounds"} {.roundlog_toggle};
+    #if {"%1" == "mobile" && &{cable_mobile_loaded}} {_cable_mobile_apply};
 };
 
 #NOP -- toggle-reset lists what would change and asks first. toggle-reset confirm does it, within 30 seconds;
