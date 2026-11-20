@@ -50,13 +50,21 @@
                 #list strategyActive filter {} {%i%0};
             } {
                 #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
-                #showme <caa>----  <fff> %0 is now an <bfd>active<088> <fff>strategy  <caa>  ----<088>;
-                #if {"%0" == "tickler"} {#showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};};
+                #showme <caa>----  <fff> %0 is now a <bfd>active<088> <fff>strategy  <caa>  ----<088>;
+                #if {"%0" == "tickler"} {
+                    #showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
+                    #if {&{bot[loop]}} {#var bot[loop] 0};
+                    #if {"$bot[alias]" != ""} {#showme {<ccc>        Bot loop stays <eab>off<088><ccc> while tickler is on<088>};};
+                };
             };
         } {
             #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
             #showme <caa>----  <fff> %0 is now an <bfd>active<088> <fff>strategy  <caa>  ----<088>;
-            #if {"%0" == "tickler"} {#showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};};
+            #if {"%0" == "tickler"} {
+                #showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
+                #if {&{bot[loop]}} {#var bot[loop] 0};
+                #if {"$bot[alias]" != ""} {#showme {<ccc>        Bot loop stays <eab>off<088><ccc> while tickler is on<088>};};
+            };
         };
     } {
         #showme <caa>----  <fff> %0 not found in Strategy List.  <caa>  ----<088>;
@@ -90,6 +98,17 @@
     #showme <bab>strategy-list<088> to see available strategies;
 };
 
+
+#NOP -- _tickler_armed: _tickler_armed_result is 1 when the tickler strategy is active, for other aliases (loop, bots);
+#var _tickler_armed_result 0;
+#alias {_tickler_armed} {
+    #var _tickler_armed_result 0;
+    #if {&{strategyActive[]} > 0} {
+        #foreach $strategyActive[%*] _tickler_item {
+            #if {"$_tickler_item[name]" == "tickler"} {#var _tickler_armed_result 1};
+        };
+    };
+};
 
 #NOP -- tickler [percent]: show or set the HP percent the tickler strategy moves on at (see _strategy_heartbeat below);
 #alias tickler {

@@ -515,6 +515,7 @@ If you're not in the right room, you get three choices for 5 seconds:
 
 - `playercheck` turns the check for other players on or off.
 - `autocollect` turns picking up all items on or off.
+- `loop` turns the bot restarting its area when it finishes on or off. `loop off` saves, so it survives `ld`. The tickler strategy forces it off.
 - `whitelist` shows your VIP list, the players `playercheck` ignores. `whitelist+ <name>` adds one, `whitelist- <name>` removes one, and `whitelist-party` adds your party.
 
 ### Run several areas in a row
@@ -1403,6 +1404,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `whitelist-room`: add the players in this room to your VIP list.
 - `bot_report`: displays the progress and spoils of the current bot.
 - `playercheck`: toggles the playercheck.
+- `loop`: show or set whether a bot restarts its area when it finishes. Usage: `loop` | `loop on|off` [`<bot alias>`]. Off is saved across `ld`, and the tickler strategy forces it off.
 - `autocollect`: toggles picking up all items.
 - `botlist`: displays all available bots to run.
 - `.stop`: stop and kill the bot.

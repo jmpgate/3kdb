@@ -58,9 +58,13 @@
 	
 	#delay {16} {.portalSync +$currentarea};
 
-	#NOP -- If the area is not 'looped' then remove it from the botlist;
-	#if $botlist_loop[$tmpIndex] {#NOP} {
+	#NOP -- If the area is not 'looped' then remove it from the botlist. A saved loop off (common/bot/bots.tin) counts as not looped;
+	#if {"$botloop_off[$currentarea]" == "1"} {
 		#list botcycle {delete} {1};
+	} {
+		#if $botlist_loop[$tmpIndex] {#NOP} {
+			#list botcycle {delete} {1};
+		};
 	};
 	_caption_data_bot_cycle;
 };

@@ -127,6 +127,7 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
     #loop 1 &botlist_alias[] index {
         #if {"%1" == "$botlist_alias[$index]"} {
             #var bot[loop] $botlist_loop[$index];
+            _bot_loop_apply;
             #var bot[playercheck] $botlist_playercheck[$index];
             #var bot[start_vnum] $botlist_start_vnum[$index];
             #var bot[file] $botlist_file[$index]

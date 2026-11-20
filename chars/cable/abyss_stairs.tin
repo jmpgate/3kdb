@@ -526,6 +526,7 @@
     #loop 1 &botlist_alias[] abyss_df_i {
         #if {"$botlist_alias[$abyss_df_i]" == "abyss-dive"} {
             #var bot[loop] $botlist_loop[$abyss_df_i];
+            _bot_loop_apply;
             #var bot[playercheck] $botlist_playercheck[$abyss_df_i];
             #var bot[start_vnum] $botlist_start_vnum[$abyss_df_i];
             #var bot[file] $botlist_file[$abyss_df_i];
@@ -591,6 +592,7 @@
     #loop 1 &botlist_alias[] abyss_dive_i {
         #if {"$botlist_alias[$abyss_dive_i]" == "abyss-sweep"} {
             #var bot[loop] $botlist_loop[$abyss_dive_i];
+            _bot_loop_apply;
             #var bot[playercheck] $botlist_playercheck[$abyss_dive_i];
             #var bot[start_vnum] $botlist_start_vnum[$abyss_dive_i];
             #var bot[file] $botlist_file[$abyss_dive_i];
@@ -772,7 +774,7 @@
     {6} {{sub}{resume}{run}{_abyss_resume}{args}{}{desc}{after gather: walk back to the saved point and carry on}}
     {7} {{sub}{next}{run}{_abyss_next}{args}{}{desc}{to the center of this level, d, sweep the next level}}
     {8} {{sub}{pos}{run}{abyssmappos}{args}{}{desc}{last tracked position and the stairs of that level}}
-    {9} {{sub}{stat}{run}{abyssmapstat}{args}{}{desc}{sweep state, stored levels, runs, position}}
+    {9} {{sub}{stats}{run}{abyssmapstat}{args}{}{desc}{sweep state, stored levels, runs, position}}
     {10} {{sub}{runs}{run}{abyssruns}{args}{[max <n>]}{desc}{stored runs, max sets how many are kept}}
     {11} {{sub}{diff}{run}{abyssdiff}{args}{[level|all] [runA] [runB]}{desc}{layout differences between two runs}}
     {12} {{sub}{cap}{run}{abyssmap}{args}{[n]}{desc}{level cap, counted from the level the sweep starts on}}

@@ -28,6 +28,7 @@
     #loop 1 &botlist_alias[] index {
         #if {"${bot[alias]}" == "$botlist_alias[$index]"} {
             #var bot[loop] $botlist_loop[$index];
+            _bot_loop_apply;
             #var bot[playercheck] $botlist_playercheck[$index];
             #var bot[start_vnum] $botlist_start_vnum[$index];
             #var bot[file] $botlist_file[$index];
@@ -89,6 +90,7 @@
     #loop 1 &botlist_alias[] index {
         #if {"${bot[alias]}" == "$botlist_alias[$index]"} {
             #var bot[loop] $botlist_loop[$index];
+            _bot_loop_apply;
             #var bot[playercheck] $botlist_playercheck[$index];
             #var bot[start_vnum] $botlist_start_vnum[$index];
             #var bot[file] $botlist_file[$index];
@@ -126,6 +128,78 @@
         #unmacro {2};
         #unmacro {3};
     };};
+};
+
+#NOP -- Bot loop: the 5th field of .add_bot is the file default. botloop_off[<alias>] is the live override,
+#NOP -- saved across ld as xbotloop_off in chars/<user>/vars.tin (common/status.tin) and re-read at login.
+#NOP -- The tickler strategy forces the loop off for the bot it runs with (common/strategy.tin, .botComplete in common/bot/generic.tin).
+#alias {_bot_loop_apply} {
+    #NOP -- Resolve bot[loop] right after it was copied from botlist_loop: the saved override and the tickler strategy win;
+    #if {"$botloop_off[$bot[alias]]" == "1"} {#var bot[loop] 0};
+    _tickler_armed;
+    #if {$_tickler_armed_result} {#var bot[loop] 0};
+};
+
+#alias {_bot_loop_off} {
+    #local loop_alias {%1};
+    #if {"$loop_alias" == ""} {#var loop_alias $bot[alias]};
+    #if {"$loop_alias" == ""} {
+        #showme {<cfa>loop: no bot is loaded and no bot alias was given<088>};
+    } {
+        #var botloop_off[$loop_alias] 1;
+        #if {"$bot[alias]" == "$loop_alias"} {#var bot[loop] 0};
+        #showme {<cfa>loop: <eab>off<088><cfa> for <bcc>$loop_alias<088>};
+    };
+};
+
+#alias {_bot_loop_on} {
+    #local loop_alias {%1};
+    #if {"$loop_alias" == ""} {#var loop_alias $bot[alias]};
+    _tickler_armed;
+    #if {$_tickler_armed_result} {
+        #showme {<caa>loop: stays <eab>off<088><caa> while the tickler strategy is on<088>};
+    } {
+        #if {"$loop_alias" == ""} {
+            #showme {<cfa>loop: no bot is loaded and no bot alias was given<088>};
+        } {
+            #if {&{botloop_off[$loop_alias]}} {#unvar botloop_off[$loop_alias]};
+            #if {"$bot[alias]" == "$loop_alias"} {#var bot[loop] 1};
+            #showme {<cfa>loop: <dfc>on<088><cfa> for <bcc>$loop_alias<088>};
+        };
+    };
+};
+
+#NOP -- loop: show the loaded bot's loop, with or without an alias, and turn it on or off;
+#alias {loop} {
+    #local loop_arg {%1};
+    #if {"$loop_arg" == ""} {
+        _tickler_armed;
+        #var loop_state <eab>off<088>;
+        #if {"$bot[loop]" == "1"} {#var loop_state <dfc>on<088>};
+        #if {"$bot[alias]" == ""} {
+            #showme {<bab>Bot loop<088> is $loop_state.  No bot is loaded.};
+        } {
+            #showme {<bab>Bot loop<088> is $loop_state for <bcc>$bot[alias]<088>.};
+        };
+        #if {&{botloop_off[]} > 0} {
+            #showme {<bab>Saved loop off<088> for:};
+            #foreach {*botloop_off[]} loop_key {
+                #showme {      <bcc>$loop_key<088>};
+            };
+        };
+        #if {$_tickler_armed_result} {#showme {<ccc>  The tickler strategy is on, so no bot loops.<088>};};
+        #showme {<bab>loop on<088> / <bab>loop off<088> [bot alias]  (off is saved across ld)};
+    } {
+        #if {"$loop_arg" == "on" || "$loop_arg" == "1"} {
+            _bot_loop_on {%2};
+        } {
+            #if {"$loop_arg" == "off" || "$loop_arg" == "0"} {
+                _bot_loop_off {%2};
+            } {
+                #showme {<caa>----  <fff> loop takes on or off  <caa>  ----<088>};
+            };
+        };
+    };
 };
 
 #alias format_botlist {

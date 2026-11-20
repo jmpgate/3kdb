@@ -350,11 +350,8 @@
 #action {^----- CORPSETRIG FAILED -----$} {
     #if {"$bot[corpsetrigfailed]" == "1"} {
         corpse_trig;
-        #NOP -- Same switch as the kill path in common/corpsetrig.tin (toggle ktrack);
-        #if {$toggles[ktrack]} {
-            update_xp;
-            update_coins;
-        };
+        update_xp;
+        update_coins;
         #NOP -- Clean up other tracking from modules/dmgtracker.tin and common/status.tin;
         #if $dmgtracker {.dmg_round_reset;#var cmbt[affects][convoke] 0};
 
@@ -400,6 +397,15 @@
 
     #list botlist_alias find {$bot[alias]} {tmpIndex};
     #format tmpName {%n} {${botlist_desc[$tmpIndex]}};
+
+    #NOP -- The tickler strategy steps out of fights early, so do not loop an area it only half cleared (common/strategy.tin);
+    #if {"$bot[loop]" == "1"} {
+        _tickler_armed;
+        #if {$_tickler_armed_result} {
+            #var bot[loop] 0;
+            #echo {<dfa>Bot loop is off while the tickler strategy is on.<088>};
+        };
+    };
 
     #if !$bot[paused] {
         #if {!$bot[loop]} {

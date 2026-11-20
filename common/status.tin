@@ -178,6 +178,8 @@
     #var xdeadman_armed $deadman_armed;
     #NOP -- Only once strategy.tin has loaded, so an export before it never saves the literal $tickler_hp;
     #if {&{tickler_hp}} {#var xtickler_hp $tickler_hp};
+    #NOP -- Per-bot loop off override (common/bot/bots.tin). The botlist itself is rebuilt from bots.tin at login, so this is what survives;
+    #if {&{botloop_off[]} > 0} {#var xbotloop_off $botloop_off} {#unvar xbotloop_off};
     #var xmajor_prof $major_prof;
     #NOP -- Section Z continue codes are only printed by the game once, so keep them across restarts;
     #var xsectionz $sectionz;
@@ -266,6 +268,11 @@
         #var tickler_hp 3;
     } {
         #var tickler_hp $_tickler_import;
+    };
+    #NOP -- Per-bot loop off override (common/bot/bots.tin). A vars.tin without it keeps every bot at its file default;
+    #unvar botloop_off;
+    #if {&{xbotloop_off}} {
+        #if {"$xbotloop_off" != "xbotloop_off" && &{xbotloop_off[]} > 0} {#var botloop_off $xbotloop_off};
     };
 
     #NOP -- Restore chat blacklist from saved xblacklist so it persists across ld;
