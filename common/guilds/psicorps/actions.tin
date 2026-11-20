@@ -35,6 +35,7 @@
 			psi_rpump_abort {the fold was refused while fighting};
 		} {
 			#undelay {pump_guard};
+			#undelay {pump_settle};
 			#if {$pump_fight_retry} {
 				psi_pump_sleep_kill {still fighting, so the fold was refused twice};
 			} {
@@ -317,6 +318,7 @@
 #var pump_wait_kill 0;
 #var pump_fight_retry 0;
 #var pump_kill_tries 0;
+#var pump_kill_round {};
 #NOP -- pumpat: the game command "apump <number>" sent after every refill. The refill leaves the pump off without it. Change it with #var pumpat <number>.;
 #if {&{pumpat} == 0} {#var pumpat 3333};
 
@@ -401,7 +403,7 @@
 	#var pump_fight_retry 0;
 	#var pump_paused 0;
 	#if {"$bot[active]" == "1" && "$bot[paused]" != "1"} {
-		.pause;
+		psi_pump_pause;
 		#var pump_paused 1;
 	};
 	#showme {<178>pump: out of combat, starting the automatic refill<088>};
@@ -509,11 +511,16 @@
 #alias {psi_pump_kill} {
 	#var pump_kill_tries 0;
 	#var pump_fight_retry 0;
+	#NOP -- The MIP round at the kill. incombat lags (4 s check), but a new fight always moves the round (about 2 s), so a round that moved since the kill;
+	#NOP -- means the bot already found the next mob even while incombat still reads 0. Same quiet rule as the auto path.;
+	#var pump_kill_round {$mip[round]};
 	psi_after_kill_late;
 };
 #alias {psi_after_kill_late} {
-	#if {!$incombat && $pump_stage == 0 && $pump_empty && "$bot[active]" == "1" && !$bot[paused]} {
-		.pause;
+	#var pump_kill_quiet 1;
+	#if {"$mip[round]" != "" && "$mip[round]" != "0" && "$mip[round]" != "$pump_kill_round"} {#var pump_kill_quiet 0};
+	#if {!$incombat && $pump_kill_quiet && $pump_stage == 0 && $pump_empty && "$bot[active]" == "1" && !$bot[paused]} {
+		psi_pump_pause;
 		#var pump_paused 1;
 		#var pump_tries 0;
 		psi_pump_start;
@@ -530,14 +537,53 @@
 	};
 };
 
+#NOP -- psi_pump_pause: the sewerstone pause pattern (_sewstone_pause in chars/cable/sewerstone.tin): a plain .pause leaves the bot's own;;
+#NOP -- restart/kick/slip-hold delays pending and a stale pump_resume could unpause mid run, which is how a fold used to get sent while the;
+#NOP -- bot was still alive underneath. Cancel them all before the run.;
+#alias {psi_pump_pause} {
+	.pause;
+	#undelay {bot_restart};
+	#undelay {bot_kick};
+	#undelay {sew_hold};
+	#var sew_holding 0;
+	#undelay {pump_resume};
+};
+
 #alias {psi_pump_start} {
 	#math pump_tries {$pump_tries + 1};
 	#if {$pump_tries > 3} {
 		psi_pump_sleep_kill {the fold was refused three times};
 	} {
 		#var pump_stage 1;
-		#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
 		#undelay {pump_guard};
+		#undelay {pump_settle};
+		#if {$pump_paused} {
+			#NOP -- The pause came from the bot path: incombat lags 4 s and the bot has its own .bot kick 2 s after a kill, so the fight can;
+			#NOP -- pick back up right after the pause. Give it a second, and only fold once the room is truly quiet; if it did not settle,;
+			#NOP -- sleep the run (it wakes on the next kill) instead of folding mid combat and burning the strategy.;
+			#showme {<178>pump: bot paused, making sure the fight is really over before folding<088>};
+			#delay {pump_settle} {psi_pump_settle} {1};
+		} {
+			psi_pump_fold;
+		};
+	};
+};
+
+#alias {psi_pump_settle} {
+	#if {$pump_stage != 1} {#NOP} {
+		#if {$incombat || "$bot[walk]" == "1"} {
+			psi_pump_sleep_kill {combat picked back up right after the pause};
+		} {
+			psi_pump_fold;
+		};
+	};
+};
+
+#alias {psi_pump_fold} {
+	#if {$pump_stage != 1} {#NOP} {
+		#undelay {pump_settle};
+		#undelay {pump_guard};
+		#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
 		#delay {pump_guard} {psi_pump_fail {fold reality gave no result in 10 seconds, this room probably does not allow it}} {10};
 		fold reality;
 	};
@@ -545,6 +591,7 @@
 
 #alias {psi_pump_arrived} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#var pump_stage 2;
 	#if {!$pump_manual} {#delay {pump_guard} {psi_pump_fail {the walk and refill took more than 45 seconds}} {45}};
 	d;n;e;e;e;ne;e;withdraw 50000;w;sw;w;w;w;w;w;w;refill;
@@ -567,6 +614,7 @@
 	};
 	#if {$pump_stage == 2} {
 		#undelay {pump_guard};
+		#undelay {pump_settle};
 		#var pump_stage 3;
 		#if {!$pump_manual} {#delay {pump_guard} {psi_pump_fail {fold reality back gave no result in 10 seconds}} {12}};
 		e;fold reality;
@@ -584,6 +632,7 @@
 
 #alias {psi_pump_done} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#var pump_stage 0;
 	#if {$pump_manual} {
 		#var pump_manual 0;
@@ -599,6 +648,7 @@
 #NOP -- refill (the Jim trigger). The bot goes on now.;
 #alias {psi_pump_sleep_kill} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#undelay {pump_retry};
 	psi_pump_auto_stop;
 	#var pump_stage 0;
@@ -616,6 +666,7 @@
 #NOP -- pump_foldback fold retry answers first.;
 #alias {psi_pump_return_failed} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#undelay {pump_retry};
 	#var pump_stage 0;
 	#var pump_wait_kill 1;
@@ -635,6 +686,7 @@
 };
 #alias {psi_pump_fail_strategy} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#showme {<faa>pump refill FAILED: %0. Auto refill is OFF now, strategy pumpfill turns it on again. The pump stays empty (pump_refill or refill_apump).<088>};
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
@@ -660,6 +712,7 @@
 			} {
 				psi_pump_auto_stop;
 				#undelay {pump_guard};
+				#undelay {pump_settle};
 				#undelay {pump_retry};
 				#var pump_manual 1;
 				#var pump_paused 0;
@@ -673,6 +726,7 @@
 #NOP -- rpumpstop: forget the run (any path), cancel its delays. Sends nothing, the character stays where it is.;
 #alias {rpumpstop} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#undelay {pump_retry};
 	#undelay {pump_check};
 	#undelay {pump_foldback};
@@ -688,6 +742,7 @@
 #NOP -- psi_rpump_abort <reason>: an rpump run went wrong. Echo, clear the run, fold back when in the guild fold state. The strategy stays as it is.;
 #alias {psi_rpump_abort} {
 	#undelay {pump_guard};
+	#undelay {pump_settle};
 	#showme {<faa>rpump: stopped, %1 (room: $room[name]). The strategy is unchanged.<088>};
 	#var pump_stage 0;
 	#var pump_manual 0;
