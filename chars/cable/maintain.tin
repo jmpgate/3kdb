@@ -624,8 +624,8 @@
 #NOP ======================================================================;
 #NOP -- Data panel (right side of the screen, General tab): a Powers item below the bot cycler, one power per line.;
 #NOP --   Powers: your maintained list (tp.<name> switches entries between 1 and 0, remp drops one) plus anything else on the game bar, each with its name, then;
-#NOP --   UP (green, on the bar), WAIT (red, switched on with tp, off the bar, waiting to cast) or OFF (red, switched off with tp, kept until remp drops it);
-#NOP --   Once per fight: dm, bb and fs when their strategy is on, DONE (green) or WAIT (red);
+#NOP --   UP (green, on the bar), WAIT (yellow, switched on with tp, off the bar, waiting to cast) or OFF (red, switched off with tp, kept until remp drops it);
+#NOP --   Once per fight: dm, bb and fs when their strategy is on, DONE (green) or WAIT (yellow);
 #NOP --   Repeats and healing: the repeating and healing powers you have switched on, in blue;
 #NOP -- It is a normal caption item, so caption lists it, caption- powers hides it and caption+ powers brings it back.;
 #NOP -- Registered here, on the first beat after login, because draw.tin builds caption_toggle later than the character files.;
@@ -676,7 +676,7 @@
 };
 
 #NOP -- _cable_row <label> <name> <state> <word if up> <word if waiting> appends one coloured line to the panel text.;
-#NOP -- state 1 = green, 0 = red, 2 = blue.;
+#NOP -- state 1 = green, 0 = red, 2 = blue, 3 = yellow.;
 #alias {_cable_row} {
     #var cable_rn {%2};
     #format cable_rn {%.20s} {$cable_rn};
@@ -685,6 +685,7 @@
     #switch {"%3"} {
         #case {"1"} {#cat cable_pw_new {\n <afa>${cable_r1}${cable_r2}%4<088>}};
         #case {"2"} {#cat cable_pw_new {\n <bef>${cable_r1}${cable_r2}%4<088>}};
+        #case {"3"} {#cat cable_pw_new {\n <ffa>${cable_r1}${cable_r2}%5<088>}};
         #default {#cat cable_pw_new {\n <faa>${cable_r1}${cable_r2}%5<088>}};
     };
 };
@@ -699,8 +700,78 @@
         _cable_row {%1} {%2} 1 {DONE} {WAIT};
         #cat cable_pw_sig {%1=1 };
     } {
-        _cable_row {%1} {%2} 0 {DONE} {WAIT};
+        _cable_row {%1} {%2} 3 {DONE} {WAIT};
         #cat cable_pw_sig {%1=0 };
+    };
+};
+
+#NOP -- Master powers order: the fixed order the game uses on its powers bar (mined from the g-lines in the;
+#NOP -- ~/3k/logs, fully consistent across 2.8M samples). Unknown codes go last: bar order first, then the;
+#NOP -- maintain list.;
+#var cable_pw_order {D E Ap GV Gv AA Vg Bs PR SP Fl MM Ac6 IB ml Sp Sj Cg CP I L Ib Eb Di ab BC TD};
+#var cable_pw_order_bl $cable_pw_order;
+#list cable_pw_order_bl explode { };
+#unvar cable_pw_pos;
+#loop 1 &cable_pw_order_bl[] cable_pw_posi {
+    #var cable_pw_pos[$cable_pw_order_bl[$cable_pw_posi]] $cable_pw_posi;
+};
+
+#NOP -- _cable_pw_state: one state map for both the caption Powers section and the split all row.;
+#NOP -- cable_pw_st<key> = up (on the game bar), wait (maintain on, off the bar) or off (maintain switched;
+#NOP -- off with tp). Only codes with a real maintain entry get wait/off, remp drops one. The cable_pa_*;
+#NOP -- names are shared with _caption_pw_row and _powers_string_all below, both run single threaded.;
+#alias _cable_pw_state {
+    #unvar cable_pw_st;
+    #unvar cable_pa_barlist;
+    #unvar cable_pa_pclist;
+    #var cable_pa_bn 0;
+    #var cable_pa_pn 0;
+    #var cable_pa_prev {};
+    #var cable_pa_bl {$mip[gline][1]};
+    #list cable_pa_bl explode { };
+    #if {"$cable_pa_bl" == ""} {#var cable_pa_bl { }};
+    #foreach $cable_pa_bl[%*] cable_pa_t {
+        #replace cable_pa_t {:} {};
+        #if {"$cable_pa_t" != "" && "$cable_pa_st[$cable_pa_t]" != "up"} {
+            #var cable_pa_num 0;
+            #format cable_pa_chk {%d} {$cable_pa_t};
+            #if {"$cable_pa_chk" != "0"} {#var cable_pa_num 1};
+            #if {"$cable_pa_prev" == "ab"} {#var cable_pa_num 1};
+            #var cable_pa_prev $cable_pa_t;
+            #if {$cable_pa_num == 0} {
+                #var cable_pw_st[$cable_pa_t] up;
+                #math cable_pa_bn {$cable_pa_bn + 1};
+                #var cable_pa_barlist[$cable_pa_bn] $cable_pa_t;
+            };
+        };
+    };
+    #foreach $cable_pcat[%*] pc {
+        #var cable_pa_k $pc[key];
+        #if {"$cable_pa_k" != "" && "$cable_maintain[$cable_pa_k]" != "" && "$cable_keycat[$cable_pa_k]" == "M" && "$cable_pw_st[$cable_pa_k]" != "up"} {
+            #if {"$cable_maintain[$cable_pa_k]" == "1"} {#var cable_pw_st[$cable_pa_k] wait} {#var cable_pw_st[$cable_pa_k] off};
+            #math cable_pa_pn {$cable_pa_pn + 1};
+            #var cable_pa_pclist[$cable_pa_pn] $cable_pa_k;
+        };
+    };
+};
+
+#NOP -- _caption_pw_row <key>: one caption Powers row straight from cable_pw_st. green up, yellow wait, red off.;
+#alias {_caption_pw_row} {
+    #var cable_shown[%1] 1;
+    #math cable_pw_n {$cable_pw_n + 1};
+    _cable_key_name {%1};
+    #if {"$cable_pw_st[%1]" == "up"} {
+        #if {"$cable_kn" == ""} {#var cable_kn {(not in table)}};
+        _cable_row {%1} {$cable_kn} 1 {UP} {WAIT};
+        #cat cable_pw_sig {%1=1 };
+    };
+    #if {"$cable_pw_st[%1]" == "wait"} {
+        _cable_row {%1} {$cable_kn} 3 {UP} {WAIT};
+        #cat cable_pw_sig {%1=0 };
+    };
+    #if {"$cable_pw_st[%1]" == "off"} {
+        _cable_row {%1} {$cable_kn} 0 {UP} {OFF};
+        #cat cable_pw_sig {%1=x };
     };
 };
 
@@ -709,50 +780,25 @@
         #var caption_toggle[powers][active] 1;
         #var caption_toggle[powers][order] 7;
     };
-    #var cable_pw_new {<bef>Powers<088> <ddd>green up, red wait or off<088>};
+    #var cable_pw_new {<bef>Powers<088> <ddd>green up, yellow wait, red off<088>};
     #var cable_pw_sig {};
     #var cable_pw_n 0;
     #unvar cable_shown;
-    #NOP -- Mirror the game bar first, in the bar order, then the loaded powers that are not on it in red.;
-    #var cable_bl {$mip[gline][1]};
-    #list cable_bl explode { };
-    #foreach $cable_bl[%*] cable_bt {
-        #replace cable_bt {:} {};
-        #if {"$cable_bt" != "" && "$cable_bt" != "ab" && "$cable_shown[$cable_bt]" != "1"} {
-            #var cable_isnum 0;
-            #regexp {$cable_bt} {^[0-9]} {#var cable_isnum 1};
-            #if {$cable_isnum == 0} {
-                #var cable_shown[$cable_bt] 1;
-                #math cable_pw_n {$cable_pw_n + 1};
-                _cable_key_name {$cable_bt};
-                #if {"$cable_kn" == ""} {#var cable_kn {(not in table)}};
-                _cable_row {$cable_bt} {$cable_kn} 1 {UP} {WAIT};
-                #cat cable_pw_sig {$cable_bt=1 };
-            };
-        };
+    _cable_pw_state;
+    #NOP -- One section in the game powers bar order (cable_pw_order), every state at its bar position:;
+    #NOP -- on the bar in green, loaded powers wait yellow or off red, ab in its bar position like any power.;
+    #NOP -- Unknown codes come last: bar order first, then the maintain list.;
+    #loop 1 &cable_pw_order_bl[] cable_pw_o {
+        #var cable_pw_k $cable_pw_order_bl[$cable_pw_o];
+        #if {&{cable_pw_st[$cable_pw_k]}} {_caption_pw_row {$cable_pw_k}};
     };
-    #NOP -- Only powers with a real maintain entry get a line: tp.<name> on (1, WAIT when off the bar) or off (0, OFF line), remp drops the entry and the line. Powers tp can toggle but you never switched are not listed.;
-    #foreach $cable_pcat[%*] pc {
-        #var pk $pc[key];
-        #if {"$pk" != "" && "$cable_maintain[$pk]" != "" && "$cable_keycat[$pk]" == "M" && "$cable_shown[$pk]" != "1"} {
-            #var cable_shown[$pk] 1;
-            #math cable_pw_n {$cable_pw_n + 1};
-            _cable_key_name {$pk};
-            _cable_up {$pk};
-            #if {$cable_up == 1} {
-                _cable_row {$pk} {$cable_kn} 1 {UP} {WAIT};
-                #cat cable_pw_sig {$pk=1 };
-            } {
-                #NOP -- Off the bar: maintain 1 means switched on with tp and waiting to cast (WAIT). A key that tp switched off shows OFF instead.;
-                #if {"$cable_maintain[$pk]" == "1"} {
-                    _cable_row {$pk} {$cable_kn} 0 {UP} {WAIT};
-                    #cat cable_pw_sig {$pk=0 };
-                } {
-                    _cable_row {$pk} {$cable_kn} 0 {UP} {OFF};
-                    #cat cable_pw_sig {$pk=x };
-                };
-            };
-        };
+    #loop 1 &cable_pa_barlist[] cable_pw_o {
+        #var cable_pw_k $cable_pa_barlist[$cable_pw_o];
+        #if {&{cable_pw_pos[$cable_pw_k]} == 0} {_caption_pw_row {$cable_pw_k}};
+    };
+    #loop 1 &cable_pa_pclist[] cable_pw_o {
+        #var cable_pw_k $cable_pa_pclist[$cable_pw_o];
+        #if {&{cable_pw_pos[$cable_pw_k]} == 0} {_caption_pw_row {$cable_pw_k}};
     };
     #if {$cable_pw_n == 0} {#cat cable_pw_new {\n <ddd>none loaded, use keepp or tp.<name><088>}};
     #NOP -- Adapt body: what is on you now and the last melee damage type seen. none until a damage line arrives after login.;
@@ -796,6 +842,38 @@
         #var caption_toggle[powers][string] {$cable_pw_new};
         #if {"$draw[caption][active]" == "on"} {draw_caption};
     };
+};
+
+#NOP -- Drop the saved signature on load so a #read of this file repaints the panel even when no power state changed.;
+#unvar cable_pw_prev_sig;
+
+#NOP ======================================================================;
+#NOP -- powers_string_all, the Powers row of split mode all (split powers twice): every power in two-letter;
+#NOP -- form on one line, in the game powers bar order, ab included like any power. Colours follow the caption:;
+#NOP -- green up, yellow loaded and waiting, red loaded and off. Replaces the plain default in;
+#NOP -- common/guilds/psicorps/miphp.tin.;
+#NOP ======================================================================;
+#alias {_powers_string_all} {
+    _cable_pw_state;
+    #var powers_string_all {};
+    #loop 1 &cable_pw_order_bl[] cable_pa_i {
+        #var cable_pa_k $cable_pw_order_bl[$cable_pa_i];
+        #if {&{cable_pw_st[$cable_pa_k]}} {_cable_pa_word {$cable_pa_k}};
+    };
+    #loop 1 &cable_pa_barlist[] cable_pa_i {
+        #var cable_pa_k $cable_pa_barlist[$cable_pa_i];
+        #if {&{cable_pw_pos[$cable_pa_k]} == 0} {_cable_pa_word {$cable_pa_k}};
+    };
+    #loop 1 &cable_pa_pclist[] cable_pa_i {
+        #var cable_pa_k $cable_pa_pclist[$cable_pa_i];
+        #if {&{cable_pw_pos[$cable_pa_k]} == 0} {_cable_pa_word {$cable_pa_k}};
+    };
+};
+
+#alias _cable_pa_word {
+    #if {"$cable_pw_st[%1]" == "up"} {#cat powers_string_all {<afa>%1<088> }};
+    #if {"$cable_pw_st[%1]" == "wait"} {#cat powers_string_all {<ffa>%1<088> }};
+    #if {"$cable_pw_st[%1]" == "off"} {#cat powers_string_all {<faa>%1<088> }};
 };
 
 #NOP -- boostup casts the maintained powers that are not on yet, one every 2.5 seconds (a round is 2 seconds, one power a round, a fixed stagger that batch mode does not change),;
