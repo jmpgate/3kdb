@@ -9,6 +9,12 @@
 #var split_avail[powers] 1;
 #var split_avail[rate] 1;
 #var split_avail[gxp] 1;
+#NOP -- powers is a three-state cycle (split powers: bar -> all -> off).;
+#NOP -- 1 bar = the game line as sent (timers stripped); 2 all = every power in two-letter form,;
+#NOP -- green on the bar, yellow loaded and waiting, red loaded and off (chars/cable/maintain.tin builds the list);
+#var split_modes[powers] 3;
+#var split_label[powers][1] bar;
+#var split_label[powers][2] all;
 
 #class guild_miphp kill
 #class guild_miphp open
@@ -25,12 +31,37 @@
 	#NOP -- The HP: numbers line follows splitOn[hp], so split hp hides just this line.;
 	#if {"$splitOn[hp]" != "0"} {#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Psi:$gp1/$gp1_max$hpbar_ec  Stam:$gp2/$gp2_max  E:$ehealth}};
 	#if {"$splitOn[hbar]" != "0"} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Psi:$my[gp1][graph] Stam:$my[gp2][graph] E:$enemy[graph]}};
-	#if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {<def>Powers: $powers_string}};
+	#switch {"$splitOn[powers]"} {
+		#case {"1"} {#list temp_hpbar add {<def>Powers: $powers_string}};
+		#case {"2"} {
+			_powers_string_all;
+			#list temp_hpbar add {<def>Powers: $powers_string_all};
+		};
+	};
 	#if {"$splitOn[rate]" != "0"} {#list temp_hpbar add {<def>Net/round: $gp_round_maintenance_string}};
 	#if {"$splitOn[gxp]" != "0"} {#list temp_hpbar add {<feb>Total GXP: $hpbar_gxp ($gxp[avg-gxp-per-round]/rnd | Tour Max: $gxp[round-max]/rnd)  Last Fight: $gxp[last-fight-mob] ($gxp[last-fight-per-round]/rnd)}};
 
 	#var hpbar[prompt] $temp_hpbar;
 	_hpline_fit;
+};
+
+#NOP -- _powers_string_all builds powers_string_all, the powers row of mode 2 (split powers twice).;
+#NOP -- Default: the codes on the game bar, one green group. The character file may redefine this;
+#NOP -- alias to add loaded-but-off powers in colour (chars/cable/maintain.tin does).;
+#alias {_powers_string_all} {
+    #var powers_string_all {};
+    #var psw_prev {};
+    #var psw_bl {$mip[gline][1]};
+    #list psw_bl explode { };
+    #foreach $psw_bl[%*] psw_t {
+        #replace psw_t {:} {};
+        #var psw_num 0;
+        #format psw_chk {%d} {$psw_t};
+        #if {"$psw_chk" != "0"} {#var psw_num 1};
+        #if {"$psw_prev" == "ab"} {#var psw_num 1};
+        #var psw_prev $psw_t;
+        #if {"$psw_t" != "" && "$psw_t" != "ab" && $psw_num == 0} {#cat powers_string_all {<afa>$psw_t<088> }};
+    };
 };
 
 #NOP -- hpline: set one row of the hpbar on or off. Bare hpline shows the state of all four.;
@@ -40,7 +71,10 @@
 #NOP -- The rows live in splitOn, so split hbar / split powers / split rate / split gxp do the same thing as a toggle.;
 #NOP -- The list is rebuilt at once. init_screen runs only when the line count differs from the drawn layout, it resizes and clears the old rows.;
 #alias {_hpline_word} {
-    #if {"$splitOn[%1]" == "0"} {#var hpline_word off} {#var hpline_word on};
+    #if {"$splitOn[%1]" == "0"} {#var hpline_word off} {
+        #var hpline_word on;
+        #if {&{split_label[%1][$splitOn[%1]]}} {#var hpline_word $split_label[%1][$splitOn[%1]]};
+    };
 };
 
 #alias {hpline_status} {
@@ -53,7 +87,7 @@
     _hpline_word gxp;
     #cat hpline_s { / gxp $hpline_word};
     #showme {<178>hpline: $hpline_s (hpbar lines: $hpbar[height])};
-    #showme {<178>usage: hpline <hbar|powers|rate|gxp> <on|off|toggle>, or split <name> to toggle one};
+    #showme {<178>usage: hpline <hbar|powers|rate|gxp> <on|off|toggle>, powers also bar or all, or split <name> to toggle or cycle one};
 };
 
 #NOP -- Relayout when the bar has another line count than the drawn layout (also covers the bar restored from the saved vars at login);
@@ -67,12 +101,19 @@
 };
 
 #alias {_hpline_set} {
-    #NOP -- %1 = hbar, powers, rate or gxp, %2 = on, off or toggle;
+    #NOP -- %1 = hbar, powers, rate or gxp, %2 = on, off, toggle, and powers also takes bar or all;
     #var hpline_val {};
     #switch {"%2"} {
         #case {"on"} {#var hpline_val 1};
         #case {"off"} {#var hpline_val 0};
-        #case {"toggle"} {#if {"$splitOn[%1]" == "0"} {#var hpline_val 1} {#var hpline_val 0}};
+        #case {"bar"} {#var hpline_val 1};
+        #case {"all"} {#if {&{split_modes[%1]}} {#var hpline_val 2} {#var hpline_val 1}};
+        #case {"toggle"} {
+            #var hpline_max 2;
+            #if {&{split_modes[%1]}} {#var hpline_max $split_modes[%1]};
+            #math hpline_next {($splitOn[%1] + 1) % $hpline_max};
+            #var hpline_val $hpline_next;
+        };
     };
     #if {"$hpline_val" == ""} {
         hpline_status;

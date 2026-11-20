@@ -430,7 +430,7 @@
 #NOP -- split <switch>     toggles that one;
 #NOP -- hp      the HP: numbers line at the top of the hpbar (the other rows keep their own switches);
 #NOP -- hbar    the percent bar line of the hpbar;
-#NOP -- powers  the Powers line of the hpbar;
+#NOP -- powers  the Powers line of the hpbar (cycles bar, all, off);
 #NOP -- rate    the Net/round line of the hpbar;
 #NOP -- gxp     the Total GXP line of the hpbar;
 #NOP -- prof    the professions row under the hpbar;
@@ -438,6 +438,9 @@
 #NOP -- its key in split_avail (common/guilds/psicorps/miphp.tin for hbar powers rate gxp,;
 #NOP -- chars/cable/profbar.tin for prof). hpline and profbar still work, they write the same;
 #NOP -- keys. common/status.tin saves splitOn, so a switch you set is back next login.;
+#NOP -- A row with more than an on/off: the module also sets split_modes[key] to the number of;
+#NOP -- states and split_label[key][n] to the word for state n (not saved, the owning file re-sets;
+#NOP -- them every login). split then cycles 0..states-1 and split_status shows the word.;
 #var splitDesc {
     {hp} {HP: numbers line at the top of the hpbar}
     {hbar} {Percent bar line of the hpbar}
@@ -460,7 +463,10 @@
         #showme {<179>split $split_word: nothing draws that row for this guild or character};
         #return;
     };
-    #if {"$splitOn[$split_word]" == "0"} {#var splitOn[$split_word] 1} {#var splitOn[$split_word] 0};
+    #var split_max 2;
+    #if {&{split_modes[$split_word]}} {#var split_max $split_modes[$split_word]};
+    #math split_next {($splitOn[$split_word] + 1) % $split_max};
+    #var splitOn[$split_word] $split_next;
     .split_apply {$split_word};
     split_status;
 };
@@ -485,13 +491,16 @@
         #if {"$split_key" != ""} {
             #var split_flag {n/a};
             #if {&{split_avail[$split_key]}} {
-                #if {"$splitOn[$split_key]" == "0"} {#var split_flag off} {#var split_flag on};
+                #if {"$splitOn[$split_key]" == "0"} {#var split_flag off} {
+                    #var split_flag on;
+                    #if {&{split_label[$split_key][$splitOn[$split_key]]}} {#var split_flag $split_label[$split_key][$splitOn[$split_key]]};
+                };
             };
             #cat split_line {  $split_key $split_flag};
         };
     };
     #showme {<178>$split_line};
-    #showme {<178>usage: split <hp|hbar|powers|rate|gxp|prof> toggles that row};
+    #showme {<178>usage: split <hp|hbar|powers|rate|gxp|prof> toggles or cycles that row};
 };
 
 #NOP -- Relayout after the hpbar flag changes. Private extra rows (profbar) follow it first,;

@@ -668,7 +668,7 @@
 .add_library {gxp_reset} {guild} {reset psicorps gxp tracker} {'gxp_reset'} {common/guilds/psicorps/actions.tin};
 .add_library {reset_pw_tracking} {guild} {reset power word tracking} {'reset_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
 .add_library {start_pw_tracking} {guild} {start power word tracking} {'start_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
-.add_library {hpline} {guild} {set one hpbar row directly, the same switches split toggles} {hpline <hbar|powers|rate|gxp> <on|off|toggle>} {common/guilds/psicorps/miphp.tin};
+.add_library {hpline} {guild} {set one hpbar row directly, the same switches split toggles} {hpline <hbar|powers|rate|gxp> <on|off|toggle>, powers also bar|all} {common/guilds/psicorps/miphp.tin};
 .add_library {stop_pw_tracking} {guild} {stop power word tracking} {'stop_pw_tracking'} {common/guilds/psicorps/pw_tracker.tin};
 .add_library {gs_powers} {guild} {after gs add tracker entries for powers you already have} {'gs_powers'} {common/guilds/psicorps/actions.tin};
 .add_library {aa_swap} {guild} {swap animal affinity implant to named affinity} {aa_swap affinity name} {common/guilds/psicorps/heartbeat.tin};
@@ -736,7 +736,7 @@
 .add_library {setsplit} {misc} {reapply split layout after resize} {'setsplit'} {common/draw.tin};
 .add_library {init_screen} {misc} {full screen redraw and layout} {'init_screen'} {common/draw.tin};
 .add_library {draw_all} {misc} {redraw hpbar chat caption and room strips that are toggled on} {'draw_all'} {common/draw.tin};
-.add_library {split} {misc} {toggle a status row: hp gauge block, hbar percent line, powers, rate, gxp, prof. Bare split lists them} {split [hp|hbar|powers|rate|gxp|prof]} {common/draw.tin};
+.add_library {split} {misc} {toggle a status row: hp gauge block, hbar percent line, powers (cycles bar/all/off), rate, gxp, prof. Bare split lists them} {split [hp|hbar|powers|rate|gxp|prof]} {common/draw.tin};
 .add_library {caption-help} {misc} {caption panel commands help} {'caption-help'} {common/draw.tin};
 .add_library {caption} {misc} {show data caption panel} {'caption'} {common/draw.tin};
 .add_library {caption+} {misc} {caption panel next tab} {'caption+'} {common/draw.tin};
