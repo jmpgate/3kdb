@@ -418,10 +418,14 @@
 
         #NOP -- Psicorps;
         #gag {You convert %d spell points into %d psionic energy.};
+        #NOP -- The emote always sets hbp (the heal spent the round) but gags only unless heal_emote_show;
+        #NOP -- is 1, unset elsewhere so other characters keep the gag. cable toggles it with cg.heal.;
         #action {A bright blue light engulfs your body as you use psionic energy to repair} {
-            #line gag;
-            #line oneshot #action {damage to your cells.} {#line gag};
             #var hbp 1;
+            #if {"$heal_emote_show" != "1"} {
+                #line gag;
+                #line oneshot #action {damage to your cells.} {#line gag};
+            };
         } {2};
         #gag {^You are a blur of motion and attack again!$};
         #gag {^You become a blur of motion allowing you to attack more often.$};

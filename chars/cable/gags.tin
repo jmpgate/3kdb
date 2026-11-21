@@ -11,6 +11,9 @@
 #NOP -- nothing or on a mind immune mob, which is worth seeing. The damage gag only applies while cg is on, cg drives this;
 #NOP -- value, on sets it to 1, off sets it to 0. cg.dam toggles it by hand and can cut the damage lines out mid cg.;
 #var cable_cg_dam 1;
+#NOP -- cg.heal cycles the blue light heal emote. 0 gags it while cg is on (the old behavior, the default), 1 shows it.;
+#NOP -- The emote always sets hbp either way, so a heal still spends the round in the heartbeat bookkeeping.;
+#var heal_emote_show 0;
 #NOP -- A plain #gag cannot make the 0 damage exception, so the shared group must leave the astral lines to the actions;
 #NOP -- below. astral_dmg_show 1 makes gags_combat_guild.tin skip its astral construct gags (1 by default here, unset;
 #NOP -- 0 elsewhere so other characters keep the group gags). gags_profession_show stays for the shared profession split.;
@@ -38,10 +41,12 @@
     #if {&dmgtracker && "$dmgtracker" == "1"} {#cat cg_dt loaded} {#cat cg_dt {not loaded}};
     #local cg_dm {};
     #if {$cable_cg_dam == 1} {#cat cg_dm {0 damage only}} {#cat cg_dm all};
+    #local cg_he {};
+    #if {"$heal_emote_show" == "1"} {#cat cg_he shown} {#cat cg_he gagged};
     #if {$cable_cg == 1} {
-        #showme {<179>cg<088> master <129>on<088>  damage lines: <129>$cg_dm};
+        #showme {<179>cg<088> master <129>on<088>  damage lines: <129>$cg_dm<088>  heal emote: <129>$cg_he};
     } {
-        #showme {<179>cg<088> master <119>off<088>  damage lines: <129>$cg_dm<088> (only matters while cg is on)};
+        #showme {<179>cg<088> master <119>off<088>  damage lines: <129>$cg_dm<088>  heal emote: <129>$cg_he<088> (both only matter while cg is on)};
     };
     #showme {<179>groups:<088>$cg_line};
     #showme {<179>sends<088> on: $cable_cg_on   off: $cable_cg_off};
@@ -74,6 +79,16 @@
         #showme {<179>cg.dam <129>0 only<088> (soul crush and astral damage lines show only when the damage is 0)$cd_note};
     } {
         #showme {<179>cg.dam <129>all<088> (all soul crush and astral damage lines shown)$cd_note};
+    };
+};
+#alias {cg.heal} {
+    #if {"$heal_emote_show" == "1"} {#var heal_emote_show 0} {#var heal_emote_show 1};
+    #local ch_note {};
+    #if {$cable_cg == 0} {#cat ch_note {  (takes effect when cg is on)}};
+    #if {"$heal_emote_show" == "1"} {
+        #showme {<179>cg.heal <129>shown<088> (the blue light heal emote prints, hbp still set)$ch_note};
+    } {
+        #showme {<179>cg.heal <129>gagged<088> (the blue light heal emote is hidden, hbp still set)$ch_note};
     };
 };
 
