@@ -12,6 +12,15 @@
     } {
         #if {$bot[active] && !$bot[paused]} {#echo {Bot Paused!};.pause};
         #map get roomvnum go_back;
+        #NOP -- Section Z game: the walk out starts with pause game, which fails in a fight, and the rest of the walk would go from the wrong room. So in a fight there, go waits until it is over (the arcade 24785 and title screen 24786 are outside the game). Same check as the shared go in modules/map/maphelper.tin, .go_szwait there retries once a second up to 3 minutes;
+        #map get roomarea go_area;
+        #if {"$go_area" == "Section Z" && "$go_back" != "24785" && "$go_back" != "24786" && "$incombat" == "1"} {
+            #echo {<cfb>In a fight inside Section Z, go %0 runs once it is over.<088>};
+            #var go_wait {%0};
+            #var go_wait_ticks 0;
+            #delay {go_szwait} {.go_szwait} {1};
+            #return;
+        };
         #var roomfound 0;
         #loop 1 &speedruns_name[] tmpItem {
             #if {"%1" == "$speedruns_name[$tmpItem]"} {
