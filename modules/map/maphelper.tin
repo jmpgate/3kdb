@@ -121,7 +121,16 @@
                 #map run $speedruns_vnum[$tmpItem];
 			};
 		};
-        #if !$roomfound {#echo {Unable to find %1}};
+        #if {!$roomfound} {
+            #NOP -- Not a speedrun name: fall back to the map room notes, prefix match like the old mapper.tin go;
+            #map list {roomnote} {%0%*} {variable} {go_notes};
+            #if {&go_notes[] > 0} {
+                #var roomfound 1;
+                #if {"$toggles[go_echo]" != "0"} {#echo {Found room note %0 - here we go!}};
+                #map run {{roomnote} {%0%*}};
+            };
+        };
+        #if {!$roomfound} {#echo {Unable to find %1 (no speedrun, no room note)}};
     };
 };
 
