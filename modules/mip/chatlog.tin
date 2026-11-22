@@ -567,7 +567,7 @@
 	_testSayPattern;
 	#var tmpText @sanitizePayload{$tmpText};		
 	#if $logSay {update_chat <178>$saySpeaker says<088>: $tmpText};
-	#unaction {         %*};
+	#unaction {^{ {9}\S.*}$};
 	#var saySpeaker {};
 };
 
@@ -581,7 +581,7 @@
 	#if $captureSays {
 		#if $toggles[chatlog_says] {
 			#format tmpText1 {%p} {%1};
-			#action {         %*} {
+			#action {^{ {9}\S.*}$} {
 				#format tmpTextHolder {%p} {%%1};
 				#cat tmpText2 { $tmpTextHolder};
 			} {1};
@@ -606,7 +606,7 @@
 			#list players find {%i$tmpPlayer} tmpItem;
 			#if {$tmpItem} {
 				#format tmpText1 {%p} {%2};
-				#action {         %*} {
+				#action {^{ {9}\S.*}$} {
 					#format tmpTextHolder {%p} {%%1};
 					#cat tmpText2 { $tmpTextHolder};
 				} {1};
@@ -851,7 +851,8 @@
 	};
 };
 
-#var chat[max] 30;
+#NOP -- bigchat can show more than 30 rows on a tall screen;
+#var chat[max] 100;
 #var chat[offset] 0;
 #var chat[page] 1;
 #var chat[scroll] page;
@@ -919,7 +920,7 @@
 	updateChatCategory;
 	#if {"$draw[chat][active]" == "on"} {
 		#line sub var #line sub esc #draw $theme[chatbox] left right side 2 1 $chat[height]-1 $chat[right] $chat[general][-$chat[start]..-$chat[end]];
-		#draw $theme[chatbox] calign jeweled line 1 1 1 $map[left]  {    $tellString    $partyString    $clanString    $guildString    $hmString    };
+		#draw $theme[chatbox] calign jeweled line 1 1 1 $chat[right]  {    $tellString    $partyString    $clanString    $guildString    $hmString    };
 	};
 };
 

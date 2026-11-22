@@ -477,17 +477,6 @@ dreset;
     #echo {<efb>[TOTAL]:<088> You hit $tmpMobs monsters $tmpTotalTimes times for $tmpTotalDmg damage.};
 };
 
-#NOP -- The word you target a mob by;
-#alias .dmgMobKeyword {
-    #unvar dmgMobKw;
-    #unvar dmgMobKwWords;
-    #var dmgMobKwName {%1};
-    #replace dmgMobKwName { \[%*\]%*} {};
-    #replace dmgMobKwName { \(%*\)%*} {};
-    #var dmgMobKw {$dmgMobKwName};
-    #regexp {$dmgMobKwName} {{(\S+)\s*$}} {#format dmgMobKw {%l} {&1}};
-};
-
 #alias .dmg_round_reset {
     #delay {dmg_round_reset} {
         .dmg_round_flush;
@@ -592,8 +581,8 @@ dreset;
                 .dmgRoundAdd total;
                 #math cmbt[round][dmg] {$cmbt[round][dmg] + $dmgAmount};
                 #math cmbt[round][mobs] {$cmbt[round][mobs] + 1};
-                .dmgMobKeyword {%2};
-                #math cmbt[round][kw][$dmgMobKw] {$cmbt[round][kw][$dmgMobKw] + 1};
+                .mobKeyword {%2};
+                #math cmbt[round][kw][$mobKw] {$cmbt[round][kw][$mobKw] + 1};
                 #if {"$guild" == "necromancer" && $my[necromancer][glamors][furious]} {
                     .dmgRoundAdd fury;
                 };
@@ -685,7 +674,7 @@ dreset;
                 #NOP -- Kept for .dmgLateLines;
                 #format dmgLineName {%l} {%2};
                 #format dmgLineTime {%U};
-                #list cmbt[round][lines] add {{{name}{$dmgLineName}{kw}{$dmgMobKw}{seq}{$cmbt[lineseq]}{time}{$dmgLineTime}{dmg}{$dmgAmount}{times}{$dmgTimes}{cats}{$dmgLineCats}}};
+                #list cmbt[round][lines] add {{{name}{$dmgLineName}{kw}{$mobKw}{seq}{$cmbt[lineseq]}{time}{$dmgLineTime}{dmg}{$dmgAmount}{times}{$dmgTimes}{cats}{$dmgLineCats}}};
             };
         };
         .dmg_round_reset;

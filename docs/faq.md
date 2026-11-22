@@ -4,7 +4,7 @@ Short answers to common questions and problems. For the full explanation of how 
 
 Anything in a grey box is something to type or paste. `byron` is an example, so use your own character's name.
 
-**Other guides:** [manual.md](manual.md), [setup.md](setup.md), [github.md](github.md)
+**Other guides:** [manual.md](manual.md), [setup.md](setup.md), [github.md](github.md), [tmux.md](tmux.md)
 
 ## Contents
 
@@ -44,6 +44,7 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [I can't select text in the menu](#i-cant-select-text-in-the-menu)
 - [Playing](#playing)
   - [How do I find a command?](#how-do-i-find-a-command)
+  - [How do I see what's changed in 3kdb?](#how-do-i-see-whats-changed-in-3kdb)
   - [How do I walk somewhere?](#how-do-i-walk-somewhere)
   - [The map is showing the wrong place](#the-map-is-showing-the-wrong-place)
   - [How do I log out?](#how-do-i-log-out)
@@ -55,6 +56,7 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [How do I use the mouse?](#how-do-i-use-the-mouse)
   - [How do I change colours?](#how-do-i-change-colours)
   - [How do I hide the map?](#how-do-i-hide-the-map)
+  - [How do I make the chat window bigger?](#how-do-i-make-the-chat-window-bigger)
   - [How do I hide combat spam?](#how-do-i-hide-combat-spam)
   - [How do I turn a feature on or off?](#how-do-i-turn-a-feature-on-or-off)
   - [How do I change guild?](#how-do-i-change-guild)
@@ -70,7 +72,11 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [My bot stopped and I don't know why](#my-bot-stopped-and-i-dont-know-why)
   - [The bot wants me to press 1, 2 or 3](#the-bot-wants-me-to-press-1-2-or-3)
   - [The bot walked the wrong way](#the-bot-walked-the-wrong-way)
+  - [How do I choose what happens after a kill?](#how-do-i-choose-what-happens-after-a-kill)
+  - [The bot walks past mobs without fighting them](#the-bot-walks-past-mobs-without-fighting-them)
   - [Can I run several bots in a row?](#can-i-run-several-bots-in-a-row)
+  - [How do I bot the Chaos Sewers?](#how-do-i-bot-the-chaos-sewers)
+  - [The Section Z bot says I'm out of continues](#the-section-z-bot-says-im-out-of-continues)
   - [What's the deadman timer?](#whats-the-deadman-timer)
   - [My bot paused and it says DEADMAN TIMEOUT](#my-bot-paused-and-it-says-deadman-timeout)
   - [Can I make a timer that stops me going idle?](#can-i-make-a-timer-that-stops-me-going-idle)
@@ -87,6 +93,14 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [Should I edit common/ or modules/?](#should-i-edit-common-or-modules)
   - [Which files shouldn't I edit?](#which-files-shouldnt-i-edit)
   - [What does #NOP do?](#what-does-nop-do)
+- [Playing on a server (tmux)](#playing-on-a-server-tmux)
+  - [What is tmux, and do I need it?](#what-is-tmux-and-do-i-need-it)
+  - [How do I start 3kdb in tmux?](#how-do-i-start-3kdb-in-tmux)
+  - [How do I leave it running and come back?](#how-do-i-leave-it-running-and-come-back)
+  - [How do I switch from my PC to my phone?](#how-do-i-switch-from-my-pc-to-my-phone)
+  - [My PC screen went small after I used my phone](#my-pc-screen-went-small-after-i-used-my-phone)
+  - [My other device says detached, or joining seems to hang](#my-other-device-says-detached-or-joining-seems-to-hang)
+  - [Can I scroll back in tmux?](#can-i-scroll-back-in-tmux)
 - [Updating and git](#updating-and-git)
   - [How do I get updates?](#how-do-i-get-updates)
   - [Clone or fork?](#clone-or-fork)
@@ -104,6 +118,8 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [fatal: destination path '3kdb' already exists](#fatal-destination-path-3kdb-already-exists)
   - [More git problems](#more-git-problems)
 - [Errors and problems](#errors-and-problems)
+  - [Something's broken that works for everyone else](#somethings-broken-that-works-for-everyone-else)
+  - [How do I update TinTin++?](#how-do-i-update-tintin)
   - [tt++: command not found](#tt-command-not-found)
   - [#NO SESSION ACTIVE](#no-session-active)
   - [#ERROR: #LINE LOG {logs/...}: COULDN'T OPEN FILE](#error-line-log-logs-couldnt-open-file)
@@ -111,6 +127,13 @@ Anything in a grey box is something to type or paste. `byron` is an example, so 
   - [The screen looks broken or squashed](#the-screen-looks-broken-or-squashed)
   - [I see $eternal_string on the screen](#i-see-eternal_string-on-the-screen)
   - [Permission denied when saving files](#permission-denied-when-saving-files)
+- [dblog problems](#dblog-problems)
+  - [dblog couldn't get the list of changes](#dblog-couldnt-get-the-list-of-changes)
+  - [dblog says the list is saved, from github.com's feed, or from git history](#dblog-says-the-list-is-saved-from-githubcoms-feed-or-from-git-history)
+  - [dblog can't save its files](#dblog-cant-save-its-files)
+  - [GitHub didn't answer in time](#github-didnt-answer-in-time)
+  - [dblog new says to download 3kdb again](#dblog-new-says-to-download-3kdb-again)
+  - [Does dblog need Python or git?](#does-dblog-need-python-or-git)
   - [Where do I get more help?](#where-do-i-get-more-help)
 
 ---
@@ -142,7 +165,7 @@ tt++ startmenu.tin
 
 ### Can I install TinTin++ with apt-get?
 
-No. That version is very far behind. Use https://tintin.mudhalla.net/install.php instead.
+No. That version is very far behind. Use https://tintin.mudhalla.net/install.php instead. If you already did, see [How do I update TinTin++?](#how-do-i-update-tintin)
 
 ### Does it work on Windows?
 
@@ -150,7 +173,7 @@ Yes, through Ubuntu, a Linux terminal that runs inside Windows. [setup.md Step 1
 
 ### Can I play on a phone?
 
-3kdb has a phone layout, which switches on when your terminal is 75 columns wide or less. You still need a terminal on your phone that's connected to a machine with 3kdb installed.
+Yes. 3kdb has a phone layout (a small chat window and no side panels), which switches on when your terminal is 75 columns wide or less, like a phone held upright. `toggle phone_layout` turns it off, and then an upright phone gets the PC layout, just smaller. A phone held sideways gets the PC layout too, unless you turn on `toggle phone`, which hides the map and data panel on any phone. Back on your PC, the layout goes back to how you had it. See [Phones](manual.md#phones). You still need a terminal on your phone that's connected to a machine with 3kdb installed. To carry on a game you started on your PC, use tmux. See [How do I switch from my PC to my phone?](#how-do-i-switch-from-my-pc-to-my-phone)
 
 ### How do I start the game each time?
 
@@ -308,6 +331,18 @@ dblib bard
 dbinfo go
 ```
 
+### How do I see what's changed in 3kdb?
+
+Type `dblog`. It shows the 10 newest changes, with a `*` on ones you haven't seen yet, and 3kdb tells you at login when new ones have come in. `dblog more` shows the next 10 and `dblog all` shows them all.
+
+```text
+dblog hell bot
+dblog file westersea
+dblog show 558f098
+```
+
+Add words to search, or use `file`, `by <name>` or `since 2w`. `show` gives the full write-up of one change. `dblog new` checks GitHub for changes you haven't pulled yet, and `dblog help` lists everything. See [Finding commands](manual.md#finding-commands).
+
 ### How do I walk somewhere?
 
 `speedruns` lists the places, and `go` walks you there:
@@ -378,6 +413,12 @@ theme bright
 
 Type `hidemap`, and the data panel moves up into its space. `go`, `findhere` and bots still work. Type `showmap` to bring it back. It's saved for each character, and the map shows by default.
 
+`hidecaption` hides the data panel the same way and the map grows into its space, and `showcaption` brings it back. With both hidden, chat and game text use the full width.
+
+### How do I make the chat window bigger?
+
+Type `toggle halfchat` and the chat window takes the top half of the screen, with game text in the bottom half. For even more, `toggle bigchat` stretches it down to just above the HP bars and hides game text. That's still logged and kept in your scrollback, so type it again to go back and see what came in. See [Bigger chat window](manual.md#bigger-chat-window). See [Bigger chat window](manual.md#bigger-chat-window).
+
 ### How do I hide combat spam?
 
 `gags` lists what you can hide. To hide a group:
@@ -389,6 +430,10 @@ gag+ combat_generic
 ### How do I turn a feature on or off?
 
 `toggle-list` shows them all, and `toggle <name>` flips one. `toggle-list <word>` finds one, and `toggle-reset` puts them all back to how they started, after asking first.
+
+### How do I stop xp and coins showing after every kill?
+
+Type `toggle kill_stats`. 3kdb stops checking `xp`, `coins` and `(cstats` after kills. Kills still count, but xp and coins earned show 0 in the XP tracker, bot stats and `3kReport`. Mages still check `coins` for their familiar. Type it again to turn them back on.
 
 ### How do I change guild?
 
@@ -464,9 +509,25 @@ You aren't in its start room. Press **1** to run there, **2** if you're in the r
 
 The map probably doesn't match where you are. Pause the bot, then run `findhere`.
 
+### How do I choose what happens after a kill?
+
+Corpse actions run after each kill, such as wrapping the corpse, picking up loot or bagging it. `corpsetrig-all` shows your list and every action you can add, and `corpsetrig+ <name>` adds one. See [Corpse actions](manual.md#corpse-actions).
+
+### The bot walks past mobs without fighting them
+
+There are a few reasons. The mob may not be on that bot's target list, or your map may not match where you are (run `findhere`). On a laggy connection the bot can also move on before the game has caught up after a kill. If lag is the cause, add a delay to your corpse actions, such as `corpsetrig+ delay` (2 seconds), `delay5` or `delay10`. See [Corpse actions](manual.md#corpse-actions).
+
 ### Can I run several bots in a row?
 
 Yes, with the bot cycler. See [Run several areas in a row](manual.md#run-several-areas-in-a-row).
+
+### How do I bot the Chaos Sewers?
+
+The map can't walk into the sewers, so `+sewers` takes you in through the bowl first, works out where you landed, walks to the start room and starts. It works from anywhere, and in the bot cycler. Already inside the sewers it skips the bowl: if you ran `findhere` it walks straight to the start room, and if you didn't it runs `findhere-auto` first. `sewers-in` does the same without starting the bot.
+
+### The Section Z bot says I'm out of continues
+
+`+sectionz-20` and `+sectionz-40` start with a continue code when you have no paused game, and each of those runs uses one continue. `tagcheck` shows how many you have left. With none left the bot stops, or the cycler moves on to the next area. `+sectionz`, `+sectionz-fast` and `+sectionz-arcade` don't need continues. If a run stops partway, start the same bot again: it carries on from the room you're in, or unpauses back to where you last paused, without using a continue. Your paused game stays until you pause again, even after a disconnect, a winch, dying or other bots, so this works with no continues left too. If that room isn't on the bot's path, the bot stops and tells you what to do rather than use a continue.
 
 ### What's the deadman timer?
 
@@ -563,6 +624,66 @@ Nothing. It marks a line as a comment, so you can leave notes for yourself. End 
 
 ---
 
+## Playing on a server (tmux)
+
+### What is tmux, and do I need it?
+
+tmux holds your terminal for you. 3kdb runs inside it, so it keeps running and stays connected to the game when you close the window or your connection drops. You can then pick it up again from the same device or another one.
+
+It's optional. It's worth it if 3kdb runs on a server you SSH into, or if you want to switch between your PC and your phone. If you only play in a terminal on your own PC, you don't need it. [tmux.md](tmux.md) has the full guide.
+
+### How do I start 3kdb in tmux?
+
+Install it once on the machine that runs 3kdb, then start or rejoin the session named `3k`:
+
+```bash
+sudo apt install -y tmux
+```
+
+```bash
+tmux new -A -s 3k
+```
+
+The first time, start 3kdb inside it with `cd ~/3kdb` and `tt++ startmenu.tin`. The same `tmux new -A -s 3k` starts the session if it isn't running, or joins it if it is. See [Settings for 3kdb](tmux.md#settings-for-3kdb) for the one setting worth adding.
+
+### How do I leave it running and come back?
+
+Press `Ctrl+b`, let go, then press `d`. Closing the window, or losing your connection, does the same. 3kdb keeps running and your character stays logged in, not linkdead. To come back, SSH in and run `tmux new -A -s 3k` again.
+
+To stop for good, use `ld` or `quit` in the game, close 3kdb, then type `exit`. See [Stop playing for good](tmux.md#stop-playing-for-good).
+
+### How do I switch from my PC to my phone?
+
+SSH into the same machine from your phone, with an app such as Termius, and run `tmux new -A -s 3k`. You're in the same game. 3kdb redraws for the phone's size about 3 seconds later.
+
+Back on the PC, run the same command, or click in the PC window if it's still open. Then type a letter and delete it with Backspace. The screen grows back to PC size. Don't press Enter on an empty line, as that repeats your last command. See [Switch from your PC to your phone and back](tmux.md#switch-from-your-pc-to-your-phone-and-back).
+
+### My PC screen went small after I used my phone
+
+When two devices are attached, tmux sizes the game to the one you typed on last. Type a letter and Backspace on the PC to put it back in charge.
+
+If it stays small, your tmux is older than 3.1, which always uses the smallest device, or your phone is still attached while asleep. Take the phone off by joining with this:
+
+```bash
+tmux new -A -D -s 3k
+```
+
+Or press `Ctrl+b` then `D` (Shift+d), pick the phone and press Enter. Adding `set -g window-size latest` to `~/.tmux.conf` stops it happening again. See [Why the screen changes size](tmux.md#why-the-screen-changes-size).
+
+### My other device says detached, or joining seems to hang
+
+`-D`, and `tmux attach -d`, take every other device off. The other device shows `[detached (from session 3k)]` and goes back to its prompt, or its SSH app closes. That's expected, and the game keeps running. Leave out `-D` to share the game between both devices instead.
+
+If a device looks frozen, its own connection has died, for example a phone that went to sleep. Its screen stays stuck until its SSH app notices, but tmux and the game aren't waiting on it. Close that old screen or reconnect it. See [Take another device off](tmux.md#take-another-device-off).
+
+### Can I scroll back in tmux?
+
+Yes. Use 3kdb's **Page Up** and **Page Down** as normal. tmux's own scroll mode (`Ctrl+b` then `[`) doesn't hold 3kdb's scrollback properly. If you end up in it, press `q`.
+
+[Back to top](#3kdb-faq)
+
+---
+
 ## Updating and git
 
 ### How do I get updates?
@@ -582,6 +703,8 @@ git-sync
 ```
 
 Then run `.reload`, or log back in. If only one file changed, you can `#read` that file instead.
+
+`dblog new` shows what an update would bring in before you pull, and `dblog` shows what's changed lately.
 
 ### Clone or fork?
 
@@ -664,6 +787,38 @@ See [Part 11 of github.md](github.md#part-11-problems-and-fixes).
 
 ## Errors and problems
 
+### Something's broken that works for everyone else
+
+The most common cause is an old TinTin++. Check your version:
+
+```bash
+tt++ -V
+```
+
+3kdb is tested on **2.02.61**. Anything older, especially the 2.02.20 that `apt-get` installs, can show errors, draw the screen wrong, or quietly skip some 3kdb code. [Update TinTin++](#how-do-i-update-tintin) and try again before anything else.
+
+### How do I update TinTin++?
+
+Log out of the game and close tt++ first. Then install the latest version from the website, the same way as a first install:
+
+https://tintin.mudhalla.net/install.php
+
+Check it worked:
+
+```bash
+tt++ -V
+```
+
+If it still shows the old number, you have the old `apt-get` copy too, and it's being used instead. Remove it, then check again:
+
+```bash
+sudo apt remove -y tintin++
+hash -r
+tt++ -V
+```
+
+Your 3kdb folder and characters aren't touched by updating TinTin++.
+
 ### `tt++: command not found`
 
 TinTin++ isn't installed, or it didn't finish installing. See [setup.md Step 1](setup.md#step-1-install-tintin-and-git).
@@ -712,5 +867,51 @@ You don't need `sudo` for files inside `3kdb`, including with `nano`.
 - Run `help` in the game for game questions.
 - Use the 3kdb Discord channel, or ask Byron in the game.
 - Run `dbinfo <command>` to see which file a command is in.
+
+[Back to top](#3kdb-faq)
+
+---
+
+## dblog problems
+
+### dblog couldn't get the list of changes
+
+dblog asks GitHub for the list, and the rest of the message says why it couldn't. Most of them are about the internet connection, not 3kdb:
+
+| The message says | What to do |
+|---|---|
+| curl isn't installed | `sudo apt install curl` |
+| can't look up, or has no route to the internet | Your internet connection is down, or DNS isn't working. Check you can open a website. |
+| was refused, or didn't answer within 10 seconds | A firewall is probably blocking GitHub. On a work or school network, ask whoever runs it. |
+| was too slow, or was cut off before it answered | The connection is struggling. Try again in a few minutes. |
+| The proxy in your https_proxy setting isn't working | Fix or remove the `https_proxy` setting in your terminal. |
+| This computer's clock says | Set your computer's clock to the right date and time. |
+| The secure connection failed | Something on your network, such as antivirus or a work firewall, is getting in the way. Try another network. |
+| Something on the network answered instead | Usually a Wi-Fi login page. Open a website in your browser and log in to the Wi-Fi. |
+| GitHub's API allows 60 requests an hour | Everyone on your internet address shares that limit. Wait until the time it gives. |
+| GitHub is having problems right now | Try again later. |
+| the repository doesn't exist or isn't public | The project has moved. Ask in the 3kdb Discord channel. |
+
+dblog only asks GitHub every 10 minutes at most, so it won't use the hourly limit up by itself.
+
+### dblog says the list is saved, from github.com's feed, or from git history
+
+GitHub couldn't be reached, so dblog showed the best list it had instead, and says why on the same line. The saved list is from the last time it worked. github.com's feed only has the newest 20 changes. Your git history is missing anything since your last `git pull`. When GitHub can be reached again, the next `dblog` gets the full list.
+
+### dblog can't save its files
+
+The message names the file or folder, and the command that fixes it. Quit tt++ and run that command. It usually happens when tt++ or git was run with `sudo`, which made those files belong to the admin account. See [Permission denied when saving files](#permission-denied-when-saving-files).
+
+### GitHub didn't answer in time
+
+GitHub was slow. Type `dblog` again in a minute. You can keep playing while it fetches.
+
+### dblog new says to download 3kdb again
+
+Your 3kdb folder was downloaded or copied, not made with `git clone`, so `git pull` can't update it. dblog compared your files with GitHub's instead and lists the ones that are new or changed. To update, download 3kdb again and copy it over your folder. Your `chars` and `vars` folders aren't in the download, so they stay as they are. To make updating easier next time, see [How do I get updates?](#how-do-i-get-updates)
+
+### Does dblog need Python or git?
+
+No. It uses `curl`, which comes with Ubuntu. Without git, it still works, and `dblog new` compares your files with GitHub's instead.
 
 [Back to top](#3kdb-faq)

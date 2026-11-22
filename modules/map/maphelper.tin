@@ -85,6 +85,9 @@
 };
 
 #NOP -- cable branch: renamed from go. This file is read last at login and on every reload, so its go replaced chars/cable/routes.tin go (hmfollow, house links, short quest names). The cable go in routes.tin is the one in use.;
+#NOP -- Inside the Section Z game the walk out starts with pause game, which doesn't work in a fight, and the;
+#NOP -- rest of the walk would go from the wrong room. So in a fight there, go waits until it is over (the;
+#NOP -- arcade 24785 and title screen 24786 are outside the game);
 #alias {_maphelper_go} {
     #if {"$map_fixes_loaded" == "1"} {_map_fixes_check};
     #if {$bloodarc_active} {
@@ -92,7 +95,24 @@
         #var bloodarc_active 0;
     } {
         #if {$bot[active] && !$bot[paused]} {#echo {Bot Paused!};.pause};
-        #map get roomvnum go_back;
+        #NOP -- a heartbeat resting the bot mustn't start it again while you're off somewhere;
+        #if {"$bot[active]" == "1"} {#var bot[autopause] 0};
+        #map get roomarea go_area;
+        #map get roomvnum go_vnum;
+        #if {"$go_area" == "Section Z" && "$go_vnum" != "24785" && "$go_vnum" != "24786" && "$incombat" == "1"} {
+            #echo {<cfb>In a fight inside Section Z, go %1 runs once it is over.<088>};
+            #var go_wait {%1};
+            #var go_wait_ticks 0;
+            #delay {go_szwait} {.go_szwait} {1};
+            #return;
+        };
+        #NOP -- With a bot loaded, go_back is the room it was paused in (saved by .pause), so another go or;
+        #NOP -- walking around first still leads back to the bot. Without one it is the room go leaves;
+        #if {"$bot[active]" == "1" && "$bot[pause_room]" != ""} {
+            #var go_back {$bot[pause_room]};
+        } {
+            #map get roomvnum go_back;
+        };
         #var roomfound 0;
 		#loop 1 &speedruns_name[] tmpItem {
 			#if {"%1" == "$speedruns_name[$tmpItem]"} {
@@ -103,6 +123,20 @@
 		};
         #if !$roomfound {#echo {Unable to find %1}};
     };
+};
+
+#NOP -- go waiting out a fight inside Section Z, gives up after 3 minutes;
+#alias {.go_szwait} {
+    #if {"$incombat" != "1"} {
+        go $go_wait;
+        #return;
+    };
+    #math go_wait_ticks {$go_wait_ticks + 1};
+    #if {$go_wait_ticks > 180} {
+        #echo {<faa>Still fighting after 3 minutes, go $go_wait cancelled.<088>};
+        #return;
+    };
+    #delay {go_szwait} {.go_szwait} {1};
 };
 
 #NOP -- cable branch: every character except cable gets the shared go back. cable has its own go in chars/cable/routes.tin.;
@@ -190,7 +224,7 @@
 
 
 /* Area Specific Actions */
-#NOP Section Z
+#NOP Section Z;
 #ACTION {^Just a reminder, your continue code for Section %d is %w}
 {
     #variable {sectionz[%1]} {%2}
@@ -237,7 +271,7 @@
 };
 
 /* Transports */
-#NOP Abyss
+#NOP Abyss;
 #action {-R-_Abyssmal Portal (s,portal)} {#map goto 5159} {1};
 
 #NOP Alien Ship;
@@ -249,14 +283,14 @@
 	#map goto 34704;
 } {2};
 
-#NOP Turks Turkey Farm
+#NOP Turks Turkey Farm;
 #action {The turkey farmer stomps his feet three times.} {#map goto 27716};
 
 #NOP Amazon Research Center;
 #action {^Stretching your somewhat stiff legs you head out of the plane.} {#map goto 32571};
 #action {-R-_A Small Airfield (leave)} {#map goto 32570} {1};
 
-#NOP Android
+#NOP Android;
 #action {BING! The button light goes off and the elevator doors open.} {enter elevator}
 #action {The elevator jerks to a halt and the doors open.} {out}
 #action {The elevator is already here. How about you enter it?} {enter elevator}
@@ -264,13 +298,13 @@
 #NOP Antimammonist Vault;
 #action {^A guard blocks your way.$} {mapUndo} {2};
 
-#NOP Ao
+#NOP Ao;
 #action {-R-_** The Docks of Ao ** (se)} {#map goto 15463} {1}
 
-#NOP Ascended
+#NOP Ascended;
 #action {-R-_Arid environment (sw,n,s,e,climb)} {#map goto 16718} {1}
 
-#NOP Ashridge Acres
+#NOP Ashridge Acres;
 #action {AREA NAME: Ashridge Acres} {
 	#map get {roomvnum} {ashridge_room};
 	#map goto 22486
@@ -283,11 +317,11 @@
 #NOP Battlestar Galactica;
 #action {^The simulation screens fade to black.} {#map goto 29532};
 
-#NOP Calvin and Hobbes
+#NOP Calvin and Hobbes;
 #action {^on the snow calls to you, and you dread another day at school.} {#map goto 23824}
 #action {^and eagerly await the freedom of the afternoon.} {#map goto 23814}
 
-#NOP Chaos TV
+#NOP Chaos TV;
 #action {AREA NAME: Simpsons [Doh]} {
 	#if {"$area" != "Simpsons"} {
 		#var {area} {Simpsons};
@@ -331,43 +365,49 @@
 #NOP Witch's Hat;
 #action {^You grab the velvet hat and try it on. You disappear in a} {#map goto 44363} {1};
 
-#NOP Death
+#NOP Death;
 #action {^You die.$} {
 	#map get roomvnum bot_go_back;
 	.notify You died in $roomvnum;
 	#var my[dead] 1;
 	.pause;
+	#NOP -- go_back leads back to the bot: where you died, or where it was already paused before that;
+	#if {"$bot[active]" == "1" && "$bot[pause_room]" != ""} {
+		#var go_back {$bot[pause_room]};
+	};
+	#NOP -- a Section Z bot still getting in stops there (common/areas/sectionz.tin);
+	.sz_cancel {you died};
 	#map goto 6247;
 } {2};
 
-#NOP Death Taco
+#NOP Death Taco;
 #action {^You shoot through a graceful arc, and feel weightless for the} {#map goto {roomnote} roaches}
 
-#NOP Dragon Realms
+#NOP Dragon Realms;
 #action {^You have to retreat against the onslaught of fire!} {#map move vortex}
 
 #NOP Dragonball Z;
 #action {-R-_Capsule Corp Lobby (nw)} {#map goto 28835} {1};
 #action {^S P L A S H!} {#map goto 29792};
 
-#NOP Einstein
+#NOP Einstein;
 #action {^Standing on the bench, you relax and the stagedive through the rift} {#map goto 7039}
 #action {^Good job!! You walk back a few steps and take a deep breath of air} {#map goto 7035}
 
-#NOP Funkytown
+#NOP Funkytown;
 #action {^The intense gravity of the sun pulls the coaster to its surface where you} {#map goto 17497}
 
 #NOP Gamal;
 #action {^The ninjas prevent you from entering!$} {mapUndo};
 
 
-#NOP Global Merc Training Theatre
+#NOP Global Merc Training Theatre;
 #action {^You have exited the simulation, thank you for playing.} {#map goto 15144}
 
-#NOP Good Humor Truck
+#NOP Good Humor Truck;
 #action {^You enter the truck with one thing on your mind} {#map goto 25241}
 
-#NOP Greenhouse
+#NOP Greenhouse;
 #action {^You embrace the plant and lose yourself among the vines.} {
 	#map get {roomvnum} {greenhouse_room};
 	#map goto 22315
@@ -376,8 +416,8 @@
 	#map goto $greenhouse_room
 }
 
-#NOP Kayos Portal
-#action {^You leap into the unknown!} {
+#NOP Kayos Portal, findevent2 calls .kayosLeap from its own higher priority leap action;
+#alias {.kayosLeap} {
 	#map get {roomvnum} {num};
 	#if {$num == 10278} {
 		#map goto $plungeroom
@@ -386,19 +426,20 @@
 		#map goto 10278
 	}
 };
+#action {^You leap into the unknown!} {.kayosLeap};
 #action {^You are unable to penetrate the wall that %* has %*} {#if $bot[active] {.pause;mapUndo}} {2};
 #action {^The giant wall collapses, unblocking the escape routes.$} {#if $bot[active] {..}} {2};
 #action {^You can't go forward while enemies are present.$} {mapUndo} {2};
 #action {^You touch the beacon, and a friendly ship belonging to The Vigilant swings by.} {#map goto 10278} {2};
 
 #NOP Chaos Sewers;
-#action {You lose your footing and wind up flat on your butt!} {mapUndo} {2};
+#action {You lose your footing and wind up flat on your butt!} {.mapSlip} {2};
 
 #NOP Catacombs;
 #action {The ancient statue comes to life and bars your path.} {mapUndo} {2};
 #action {The statue moves to block your way.} {mapUndo} {2};
 
-#NOP Kyoto
+#NOP Kyoto;
 #action {^-R-_A Poorly-lit Street} {
 	#var kyoto yes
 };
@@ -412,11 +453,11 @@
 #NOP Erratio Forest;
 #action {^You squeeze your way into the Erratio forest.$} {#map goto 34133} {2};
 
-#NOP Lost City
+#NOP Lost City;
 #action {^With a final THUD, you fly out into a pile of metal!} {#map goto 24299}
 #action {^With a bit of difficulty you make your way back up the shaft} {#map goto 24297}
 
-#NOP The Lost Village of Willothorn
+#NOP The Lost Village of Willothorn;
 #action {^You swim for your life for the surface and end up back where} {#map goto 14087}
 
 #NOP Mystic Seal;
@@ -428,6 +469,13 @@
 
 
 
+#NOP Land of the Ice People, carrying too much makes a move fail on the ice;
+#action {^Carrying all that stuff, you lose your balance and slip and fall on the ice.} {
+	#if {$bot[walk]} {
+		.mapSlip;
+	};
+} {2};
+
 #action {^You begin climbing up, but soon slip on a patch of ice and plummet} {
 	#map goto 37520;
 #NOP	#if {$bot[active]};
@@ -435,10 +483,10 @@
 
 
 
-#NOP Necromancers
+#NOP Necromancers;
 #action {^You tumble down the river and find yourself on a rocky bank inside} {#map goto 7613}
 
-#NOP Night of Colour
+#NOP Night of Colour;
 #action {^The balloon softly touches down, basket bumps lightly.} {exit}
 #action {^You step out of the basket, into forest.} {
 	#map get {roomarea} {area};
@@ -459,7 +507,7 @@
 
 
 
-#NOP Overlands
+#NOP Overlands;
 #action {^After an unknown amount of time, you wake up and find yourself on} {#map goto 26024}
 #action {^-R-_At an underground lake} {
 	#var overlands_raft yes
@@ -471,7 +519,7 @@
 	}
 }
 
-#NOP PG
+#NOP PG;
 #action {^You eat the hamburger and your environment changes!} {
 	#map get {roomvnum} {pg_room};
 	#map goto 22330
@@ -480,14 +528,14 @@
 	#map goto $pg_room
 }
 
-#NOP Phantom Ship
+#NOP Phantom Ship;
 #action {^The ship finally reaches a small cove where it gradually} {#map goto 25844}
 
-#NOP The Princess Bride
+#NOP The Princess Bride;
 #action {^At last, the Cliffs of Insanity tower above you!} {#map goto 23763}
 #action {^At last, the shore of Florin!} {#map goto 23737}
 
-#NOP Puddle
+#NOP Puddle;
 #action {^You sink deep into the mud puddle!  The mud presses in on you from all} {
 	#map get {roomvnum} {puddle_room};
 	#map goto 22485
@@ -497,22 +545,22 @@
 #action {^Something shimmers into view.} {#delay {rloftGoIn} {in} {6}};
 #action {^You find yourself complete once more.$} {#map goto 4315};
 
-#NOP Ravenloft Castle
+#NOP Ravenloft Castle;
 #action {^You warily step out onto the cold, damp ground.} {#map goto 20756}
 #action {^You then step out of the coach and find yourself back} {#map goto 4631}
 
-#NOP Sausage Dimensions
+#NOP Sausage Dimensions;
 #action {^The frankfurter SMACKS you so hard you wake up somewhere else!} {#map goto 17561}
 
-#NOP Science Shuttle
+#NOP Science Shuttle;
 #action {^The captain announces: Welcome to Midway Space Station.$} {exit;#map goto 8053}
 #action {^The captain announces: Welcome to Houston Transport Center.$} {exit;#map goto 381}
 
-#NOP Serinth
+#NOP Serinth;
 #action {You jump right into the water.} {#map goto 28271}
 
 
-#NOP Starcraft:Broodwar
+#NOP Starcraft:Broodwar;
 #action {^Door number: 3, Access Code: %1$} {#var starcraft_code %1}
 
 #NOP Xaxis;
@@ -531,16 +579,66 @@
 #NOP -- .followMapMove themselves;
 #action {^Your legs run away with you %w.} {.followMapMove %1} {9};
 
-#NOP -- function to also take a step back on the mapper if we undo a map;
+#NOP -- function to also take a step back on the mapper if we undo a map. Only a walking bot sent the move,;
+#NOP -- so a paused bot (during a go or a walk by hand) keeps its step;
 #alias mapUndo {
 	#map undo;
-	#if {$bot[active]} {
+	#if {"$bot[active]" == "1" && "$bot[paused]" != "1"} {
+		#NOP -- The move came back, so .bot can glance again;
+		#var bot[await] 0;
 		#math bot[step] {$bot[step] - 1};
-		#var bot[walk] 0;
-		#line substitute variables {#if !$incombat {.bot}};
+		#NOP -- Count failures on the same step, a missing exit never clears so pause instead of looping;
+		#if {"$bot[retry][step]" == "$bot[step]"} {
+			#math bot[retry][count] {$bot[retry][count] + 1};
+		} {
+			#var bot[retry][step] $bot[step];
+			#var bot[retry][count] 1;
+		};
+		#if {$bot[retry][count] > 5} {
+			#echo {<faa>BOT BLOCKED AT STEP $bot[step] (${bot[steps][$bot[step]]}) - PAUSED<088>};
+			#NOP -- Reset the count so resuming with .. gets a fresh set of tries;
+			#var bot[retry][count] 0;
+			.pause;
+		} {
+			#var bot[walk] 0;
+			#line substitute variables {#if !$incombat {.bot}};
+		};
 	};
 };
 
+
+#NOP -- A slip stops a move by chance, so unlike a blocked exit it shouldn't count towards BOT BLOCKED after;
+#NOP -- 5 tries. Step back, wait a second and try again, and only pause after 20 slips on the same step.;
+#NOP -- With the bot paused (a walk back or walk out) it is a plain mapUndo;
+#NOP -- bot[walk] stays 1 during the wait, so bot_ticker doesn't call it stuck and send its own glance;
+#NOP -- (and corpsetrig's) on top of the retry. Two glances would send two moves at once;
+#alias {.mapSlip} {
+	#if {"$bot[active]" == "1" && "$bot[paused]" != "1"} {
+		#map undo;
+		#var bot[await] 0;
+		#undelay {bot_kick};
+		#undelay {bot_restart};
+		#math bot[step] {$bot[step] - 1};
+		#if {"$bot[slip][step]" == "$bot[step]"} {
+			#math bot[slip][count] {$bot[slip][count] + 1};
+		} {
+			#var bot[slip][step] $bot[step];
+			#var bot[slip][count] 1;
+		};
+		#if {$bot[slip][count] > 20} {
+			#echo {<faa>BOT SLIPPED 20 TIMES AT STEP $bot[step] - PAUSED<088>};
+			#var bot[slip][count] 0;
+			.pause;
+		} {
+			#delay {botSlip} {
+				#var bot[walk] 0;
+				#if {!$incombat} {.bot};
+			} {1};
+		};
+	} {
+		mapUndo;
+	};
+};
 
 /* Blocked Exits */
 #action {^You cannot go } {
@@ -577,19 +675,19 @@
 #NOP Mages;
 #action {You are anchored to the ground and cannot move.} {#if $bot[walk] {mapUndo}};
 
-#NOP ** AREAS **
-#NOP Abbey
+#NOP ** AREAS **;
+#NOP Abbey;
 #action {^A feeling of fear and dread washes over you, preventing you from going} {mapUndo}
 #action {^A feeling of dread washes over you, preventing you from going any further east.} {mapUndo}
 
-#NOP Body Mansion
+#NOP Body Mansion;
 #action {^You bump into a locked door.} {mapUndo}
 
-#NOP Calvin and Hobbes
+#NOP Calvin and Hobbes;
 #action {^Calvin defends his fort!} {mapUndo}
 #action {^Hobbes will not let you into G.R.O.S.S. headquarters!} {mapUndo}
 
-#NOP Carnegie
+#NOP Carnegie;
 #action {^Woody Allen says: You're going to have to wait for security!} {mapUndo}
 #action {^Mel Brooks blocks the exit.} {mapUndo}
 #action {^Jay-Z says: You're going to have to wait for security!} {mapUndo}
@@ -599,43 +697,43 @@
 #action {^Trixie Hilton blocks the exit.} {mapUndo}
 #action {The Usher says: Could I check your ticket, please?} {mapUndo};
 
-#NOP Chaos Cinemaplex
+#NOP Chaos Cinemaplex;
 #action {^The movie usher asks for your movie ticket. When you fail to come up with} {mapUndo}
 
-#NOP Cove of the Three (Lost Soul)
+#NOP Cove of the Three (Lost Soul);
 #action {^A magical force pushes you back, and you hear a voice} {mapUndo}
 
-#NOP Crystal Stairway
+#NOP Crystal Stairway;
 #action {^The Warrior will not let you invade her home any further.} {mapUndo}
 #action {^The warrior will not let you pass.} {mapUndo}
 
-#NOP City of Westersea
+#NOP City of Westersea;
 #action {^Immediately as your line hits the water you are caught off guard by a} {mapUndo}
 
-#NOP Detroit
+#NOP Detroit;
 #action {^Officer yells: Get him, he must be stealing something!!!!} {mapUndo}
                                           
-#NOP Dundee
+#NOP Dundee;
 #action {more effort to cut through} {mapUndo} {2};
 #nop #action {The foliage in this part of the swamp is extremely thick and will take} {mapUndo} {2};
 #action {^Hunter says: You need to prove yourself to the Dundee Poachers before you} {mapUndo}
 #action {^Officer says: Sorry but you are not eligible to proceed right now.} {mapUndo}
 
-#NOP Dragon Realms
+#NOP Dragon Realms;
 #action {^You cannot get past the dragon guards.} {mapUndo}
 
-#NOP Elven Woods
+#NOP Elven Woods;
 #action {^The elf {pushes|shoves} you back, refusing to let you pass{!|.}} {mapUndo}
 
-#NOP Fallout Shelter
+#NOP Fallout Shelter;
 #action {^Core Guard jumps in your way, blocking your path!} {mapUndo}
 
-#NOP Fremen
+#NOP Fremen;
 #action {^Jessica says: Only the those initiated into the fremen priesthood may pass.$} {mapUndo}
 #action {^Otheym says: You are not one of the Fedaykin elite, you may not pass.$} {mapUndo}
 #action {^Akkar says: You are not allowed in there.$} {mapUndo}
 
-#NOP Ice Fishing
+#NOP Ice Fishing;
 #action {^You are unable to climb the bank here.  It is very steep, and with all} {mapUndo}
 #action {^You can't go through a solid wall.  Try going around the shack, and} {mapUndo}
 
@@ -690,10 +788,10 @@
 #action {^A deathly chill blows from the south, blasting into} {mapUndo};
 #action {^Four dragons swoop down from the rafters and attack, blocking the way west!} {mapUndo};
 
-#NOP Rocky Hill
+#NOP Rocky Hill;
 #action {^Waving their rusty scimitars and growling loudly, the jackalmen} {mapUndo};
 
-#NOP Section Z
+#NOP Section Z;
 #action {^The %1 will not let you pass!} {mapUndo} {2};
 #action {^The portal %w is electrified and ZAPS you!} {mapUndo} {2};
 #action {A rush of wind tickles your nerves, and you find yourself elsewhere.} {#map goto 52275} {2};
@@ -711,37 +809,37 @@
 #action {^The skeletal warrior blocks your passage.} {mapUndo};
 #action {^The guard prevents you from going any further.} {mapUndo};
 
-#NOP Simpsons
+#NOP Simpsons;
 #action {^   The Guard stops you and says: Aww no...you can't go in there.} {mapUndo}
 
-#NOP SolChem
+#NOP SolChem;
 #action {^The gang member shoves you back.} {mapUndo};
 
-#NOP Tao Te Cheng
+#NOP Tao Te Cheng;
 #action {^Your understanding fails you and you cannot flee!!} {mapUndo};
 
 #NOP Terra;
 #action {The imposing presence of %* prevents you from going %w.} {mapUndo} {2};
 
-#NOP Theatre of Souls
+#NOP Theatre of Souls;
 #action {^A closed door blocks your way.} {mapUndo};
 
 #NOP Tomb of King Alaren;
 #action {^The skeletal royal guard steps in front of you barring your progress.} {mapUndo};
 #action {^The skeletal guard steps in front of you barring your progress.} {mapUndo};
 
-#NOP Underdark
+#NOP Underdark;
 #action {^The {drow|guard} prevents you from going that way.} {mapUndo};
 #action {^The troll will not let you pass.} {mapUndo};
 
-#NOP Whorehouse
+#NOP Whorehouse;
 #action {^Doh shoves you backwards with a scowl.} {mapUndo};
 #action {^Your feet are mired in the bird poop, you can't seem to move!!} {mapUndo};
 
-#NOP Camazots
+#NOP Camazots;
 #action {^Casually trying to enter the doorway past the guards, a guard pushes you} {mapUndo};
 
-#NOP The Rejected Game
+#NOP The Rejected Game;
 #action {^You can't get past the Yoked Resistor!} {mapUndo};
 #action {^You can't get past the Jacked Transistor!} {mapUndo};
 #action {^You can't get past the Swole Capacitor!} {mapUndo};

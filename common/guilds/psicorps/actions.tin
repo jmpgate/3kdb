@@ -182,9 +182,9 @@
 	#NOP -- deathReport[damage_dealt]. So the line prints on "You have N total xp." which also gives the xp:;
 	#NOP -- gxp[xp0] is the total xp before this kill.;
 	#var gxp[xp0] $my[xp];
-	#NOP -- ktrack off means no xp query, so nothing answers this line, and an armed action would print it;
-	#NOP -- with stale numbers on the next xp anyone types. Ktrack on and it arms as before;
-	#if {$toggles[ktrack]} {
+	#NOP -- kill_stats off means no xp query, so nothing answers this line, and an armed action would print it;
+	#NOP -- with stale numbers on the next xp anyone types. kill_stats on and it arms as before;
+	#if {$toggles[kill_stats]} {
 		#line oneshot #action {^You have %* total xp.$} {
 			_psi_fight_line %%1;
 		};

@@ -98,15 +98,14 @@
 };
 
 #class {bot} {close}
-
-#NOP -- cable only: load the black stone recovery and reset its per run state (a stone right after a recovery restart stops, see sewerstone.tin);
-#if {"$user" == "cable"} {
-    #read chars/cable/sewerstone.tin;
-    #undelay {sewstone_poll};
-    #NOP -- sewstone[done] is kept, it guards a stone right after a recovery restart;
-    #var sewstone[busy] 0;
-    #var sewstone[failed] 0;
-    #var sewstone[noted] 0;
-};
 #read common/bot/generic.tin;
 _sew_patch;
+
+#NOP -- Unless you're in the start room with the map sure of it, the bot waits while .sewers_bot_enter;
+#NOP -- (common/areas/chaos_sewers.tin) gets you there: in through the bowl from outside, findhere-auto when;
+#NOP -- you're in the sewers but the map isn't, then a walk one step at a time. It runs just after the bot;
+#NOP -- starts, so the bot never takes a step from the wrong room;
+#map get roomvnum sewers_start_here;
+#if {"$sewers_start_here" != "$bot[start_vnum]" || !@sewin_map_ok{}} {
+    #delay {0} {.sewers_bot_enter};
+};

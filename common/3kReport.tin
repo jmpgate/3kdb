@@ -181,6 +181,12 @@
 #alias update_coins {
     #NOP -- If the coins don't increase, we know we're down or there's another change making a measurement unreliable;
     #var fight_coins 0;
+    #NOP -- toggle kill_stats off: no coins check and the fight gave 0 coins. Mages still check,;
+    #NOP -- since their familiar fetches (common/guilds/mage/heartbeat.tin) need my[coins] to be right;
+    #if {"$toggles[kill_stats]" == "0" && "$guild" != "mage"}
+    {
+        #return;
+    };
     #action {^You are carrying %d coins in loose change.$} {
         #var temp_coins %%1;
         #if {$my[coins] > 0 && "$temp_coins" != "$my[coins]"} {
@@ -249,25 +255,25 @@
         #var tempReportStart 1;
         #format tmpTotalKills {%g} {$tempReportSize};
 
-        #NOP -- Filter the list either by # or mob name;            ;
+        #NOP -- Filter the list either by # or mob name;
         #NOP #if {"%1" != ""} {         ;
-        #NOP     #NOP -- If a # is provided, show the last # of kills - otherwise show the entire list;         ;
-        #NOP     #NOP -- If a word is provided, filter based on that monster;           ;
-        #NOP     #NOP -- Since tintin matches numbers as the word pattern, we'll have to rely on no digits being provided;          ;
+        #NOP     #NOP -- If a # is provided, show the last # of kills - otherwise show the entire list;
+        #NOP     #NOP -- If a word is provided, filter based on that monster;
+        #NOP     #NOP -- Since tintin matches numbers as the word pattern, we'll have to rely on no digits being provided;
         #NOP     #regex {%1} {%+1..d} {         ;
         #NOP         #math tempReportStart {$tempReportSize - %1};          ;
         #NOP         #if {%1 > $tempReportSize} {           ;
         #NOP             #format tmpTotalKills {%g} {$tempReportSize}           ;
         #NOP         } {            ;
         #NOP             #format tmpTotalKills {%g} {%1}            ;
-        #NOP         };         ;
+        #NOP         };
         #NOP     } {            ;
         #NOP         #format tmpWord {%p} {%1};         ;
         #NOP         #list tmpList filter {%i%*{$tmpWord}%*};           ;
-        #NOP         #list tmpList size tempReportSize;         ;
+        #NOP         #list tmpList size tempReportSize;
         #NOP         #format tmpTotalKills {%g} {$tempReportSize};          ;
-        #NOP     };         ;
-        #NOP };         ;
+        #NOP     };
+        #NOP };
         
         _reportHeader;
         

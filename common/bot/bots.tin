@@ -2,9 +2,15 @@
 #class {botlist} {open}
 
 #read common/bot/bot_cycle.tin;
+#read common/bot/bot_findstep.tin;
 
+#NOP -- The Section Z bots (but sectionz-arcade) resume through .sz_resume (common/areas/sectionz.tin), which;
+#NOP -- unpauses and checks the room and step the same way starting the bot does;
 #alias {.resume} {
-    #if {"$lastBot[area]" == "Section Z"} {
+    #if {"$lastBot[alias]" == "{sectionz|sectionz-fast|sectionz-20|sectionz-40}"} {
+        .sz_resume;
+    };
+    #elseif {"$lastBot[area]" == "Section Z"} {
         #map run 24786;
         unpause game;
         #echo {10 seconds until $lastBot[rating] resumes...};
@@ -20,6 +26,21 @@
 
 
 
+#NOP -- Walk to the bot's start room. The sewers bot gets there itself (common/areas/chaos_sewers.tin): the;
+#NOP -- map can't walk into the Chaos Sewers, and inside them a slip breaks a speedwalk.;
+#NOP -- The Section Z bots (but sectionz-arcade) get in themselves (common/areas/sectionz.tin): a map walk;
+#NOP -- from inside the game goes through pause game, which fails in a fight, and 20 and 40 need the code;
+#alias {.bot_run_start} {
+    #map get roomarea bot_start_area {$bot[start_vnum]};
+    #if {"$bot_start_area" == "Chaotic Sewers"} {
+        #return;
+    };
+    #if {"$bot[alias]" == "sectionz" || "$bot[alias]" == "sectionz-fast" || "$bot[alias]" == "sectionz-20" || "$bot[alias]" == "sectionz-40"} {
+        #return;
+    };
+    #map run $bot[start_vnum];
+};
+
 #alias {+%1} {
     #NOP -- This assumes your 3k location and the map location are in sync;
     
@@ -32,10 +53,18 @@
             #var bot[playercheck] $botlist_playercheck[$index];
             #var bot[start_vnum] $botlist_start_vnum[$index];
             #var bot[file] $botlist_file[$index];
-            #map run $bot[start_vnum];
+            .bot_run_start;
         };
     };
     
+    #NOP -- .stop only exists once a bot is loaded, so until then it cancels this start instead;
+    #if {"$bot[active]" != "1"} {
+        #alias {.stop} {
+            #undelay {bot_start};
+            #unalias {.stop};
+            #echo {Bot start cancelled.};
+        };
+    };
     #delay {bot_start} {
         #read common/bot/bots/$bot[file].tin;
         update_xp start;
@@ -49,7 +78,7 @@
     #var bot[alias] %1;
 
     #macro {1} {
-        #map run $bot[start_vnum];
+        .bot_run_start;
         #delay {bot_start} {
             #read common/bot/bots/$bot[file].tin;
             update_xp start;
@@ -107,7 +136,7 @@
         #unmacro {3};
     } {
         #if $cycle {
-            #map run $bot[start_vnum];
+            .bot_run_start;
             #delay {bot_start} {
                 #read common/bot/bots/$bot[file].tin;
                 update_xp start;
@@ -408,6 +437,7 @@
 .add_bot {banshees3} {banshees3} {Banshee's Lair: Level 3} {51379} {1} {0};
 .add_bot {wsea-slum} {wsea-slum} {Westersea: Slum Cleanup} {4757} {1} {1};
 .add_bot {wsea-sewer} {wsea-sewer} {Westersea: Sewer Cleanup} {4757} {1} {1};
+.add_bot {wsea-reports} {wsea-reports} {Westersea: Grab Guard Reports (walls)} {6016} {0} {0};
 .add_bot {encampment} {encampment} {Encampment: Battlefield} {4811} {1} {1};
 .add_bot {longshadow} {longshadow} {Longshadow: Orcs + Elves} {9019} {1} {1};
 .add_bot {longshadow-elf} {longshadow-elf} {Longshadow: Elves} {9019} {1} {1};

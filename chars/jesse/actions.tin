@@ -56,17 +56,81 @@
     };
 } {1};
 
-#nop -- the gp1 reflex sends drop pants when NP is low. Absorb up to 5 corpses, unless there are none;
-#nop -- qtrance is instant, so the lockout only has to last until the new NP shows;
+#nop -- the gp1 reflex sends drop pants when NP is low. .corpse_absorb fills NP in batches, unless there are no corpses;
+#nop -- corpse_lockout stays on until the batches are done, so the reflex can't start a second run;
+#nop -- corpse_lockout must exist before the first drop pants, an unset variable makes the #if false;
+#nop -- out of corpses: say so once, then stay quiet until there is a corpse again;
+#var corpse_lockout 0;
+#var corpse_warned 0;
 #action {^You have no pants.$} {
     #if {!$idle_flag && !$corpse_lockout} {
         #math corpse_total {$corpses[coffin] + $corpses[freezer] + $corpses[cooler]};
         #if {$corpse_total > 0} {
+            #var corpse_warned 0;
             #var corpse_lockout 1;
-            #delay {corpse_lockout} {#var corpse_lockout 0} {4};
+            #var corpse_np_seen 0;
             .corpse_absorb;
         };
+        #elseif {$corpse_warned == 0} {
+            #var corpse_warned 1;
+            #echo {<ccf>----<088> <fff>OUT OF CORPSES<088><faa>!!!!<088> <ccf>----<088>};
+        };
     };
+} {1};
+
+#nop -- glyph done: chain cdonate1 into cdonate2;
+#nop -- this beats the priority 2 action in common/actions.tin on the same line, so it sets mask[active] too;
+#action {^As you look through the mask, the eyes flash briefly with a dim, blue light.} {
+    #var mask[active] 1;
+    #if {"$cdonate_glyph" == "1"} {
+        #var cdonate_glyph 0;
+        cdonate2;
+    };
+} {1};
+
+#nop -- cdonate3 passes: note when preserve finds no corpse left and when get finds no preservation left;
+#action {There is no corpse in this room master.} {
+    #if {"$cdonate_storing" == "1"} {
+        #var cdonate_nocorpse 1;
+    };
+} {1};
+
+#action {^There is no preservation here.$} {
+    #if {"$cdonate_storing" == "1"} {
+        #var cdonate_nopres 1;
+    };
+} {1};
+
+#nop -- Duncan's reply to a cdonate3 store: send the next pass, or stop when nothing was stored;
+#action {^Duncan makes a small note in his ledger.$} {
+    #if {"$cdonate_storing" == "1"} {
+        .cdonate_pass_end;
+    };
+} {1};
+
+#action {^Duncan says: But you don't have any corpses!$} {
+    #if {"$cdonate_storing" == "1"} {
+        .cdonate_done {nothing left to store after $cdonate_pass passes};
+    };
+} {1};
+
+#nop -- the total from lookup after cdonate3, sent to party chat;
+#action {^Duncan says: You've donated %* more corpses than you have borrowed.} {
+    #if {"$cdonate_lookup" == "1"} {
+        #var cdonate_lookup 0;
+        ptell Donated to Duncan: %1 more corpses than borrowed;
+    };
+} {1};
+
+#nop -- black stone grafted to your hand: the heartbeat (heartbeat.tin) pauses the bot for a gypsy trip;
+#nop -- to uncurse and dispose of it. jdonate[stone] goes back to 0 once it is disposed of;
+#action {^Immediately upon placing your fingers on the large black stone,} {
+    #var jdonate[stone] 1;
+    #echo {<faa>Black stone grafted to your hand!<088>};
+} {1};
+
+#action {^You dispose of {black stone|Onyx Stone of Grafting}.$} {
+    #var jdonate[stone] 0;
 } {1};
 
 #nop -- mask drop;

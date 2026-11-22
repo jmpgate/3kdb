@@ -6,6 +6,7 @@ This is the full guide to 3kdb: what it is, how to use it, and how to add your o
 - [setup.md](setup.md): the quick install steps
 - [faq.md](faq.md): short answers to common questions and problems
 - [github.md](github.md): updates, forks and sending in changes
+- [tmux.md](tmux.md): optional, for playing on a server and switching between devices
 
 **How to read this manual:**
 - Anything in a grey box is something to type, paste or put in a file.
@@ -58,6 +59,8 @@ This is the full guide to 3kdb: what it is, how to use it, and how to add your o
   - [Colours](#colours)
   - [Data panel](#data-panel)
   - [Hide the map](#hide-the-map)
+  - [Bigger chat window](#bigger-chat-window)
+  - [Phones](#phones)
   - [Sounds](#sounds)
 - [Leaving the game](#leaving-the-game)
 - [Making your own commands](#making-your-own-commands)
@@ -146,6 +149,8 @@ tt++ startmenu.tin
 ```
 
 Don't install TinTin++ with `apt-get`, because that version is very far behind. Use the instructions at https://tintin.mudhalla.net/install.php instead.
+
+**Playing on a server you SSH into?** Run 3kdb inside **tmux**, so it keeps running when your connection drops and you can carry on from another device. It's optional. See [tmux.md](tmux.md).
 
 [Back to top](#3kdb-manual)
 
@@ -254,12 +259,14 @@ Once you're logged in, the screen has these areas. Their exact size depends on y
 **Useful commands:**
 - `mapFull` switches the map to full screen. Run it again to switch back.
 - `hidemap` hides the map and gives its space to the data panel. `showmap` brings it back. See [Hide the map](#hide-the-map).
+- `hidecaption` hides the data panel and stretches the map down into its space. `showcaption` brings it back. With both hidden, chat and game text use the full width.
+- `toggle halfchat` makes the chat window take the top half of the screen. `toggle bigchat` stretches it down to the HP bars and hides game text. See [Bigger chat window](#bigger-chat-window).
 - `caption_view general` or `caption_view bot` switches data panel tabs.
 - `caption-help` explains the data panel.
 - `init_screen` redraws the whole screen if it looks wrong.
 - `draw_all` redraws the panels.
 
-**On a small screen or phone:** 3kdb switches to a phone layout when the window is 75 columns wide or less. It redraws when you resize the window.
+**On a small screen or phone:** 3kdb redraws when you resize the window. When the window is 75 columns wide or less, it switches to a phone layout. `toggle phone_layout` turns that off, and `toggle phone` hides the side panels on any phone screen. See [Phones](#phones).
 
 The start menu fits itself to your screen too. The logo shrinks to one line, and the character list scrolls, so the buttons always stay in view.
 
@@ -349,6 +356,18 @@ dbinfo go
 
 That shows its type, how to use it, what it does, and which file it's in.
 
+**See what's changed in 3kdb lately:**
+
+```text
+dblog
+```
+
+That shows the 10 newest changes, with a `*` on ones you haven't seen yet. At login, 3kdb tells you when new ones have come in. `dblog more` shows the next 10, and `dblog all` shows them all. To find one, add words (`dblog hell bot`), or use `dblog file <part of a file name>`, `dblog by <name>` or `dblog since 2w`. `dblog show <hash>` gives the full write-up and the files it changed. `dblog new` checks GitHub for changes you haven't pulled yet. `dblog help` lists it all.
+
+dblog asks GitHub in the background with `curl`, which comes with Ubuntu, so you can keep playing while it fetches. It saves the list in `vars/dblog_data/` and asks again at most every 10 minutes. If GitHub can't be reached, it shows the saved list and says exactly why, such as a firewall, a Wi-Fi login page or GitHub's hourly limit. It works without git too. In a downloaded folder, `dblog new` lists which of your files are different from GitHub's. See [dblog problems](faq.md#dblog-problems) for fixes.
+
+Only changes that made it into the main 3kdb project show, so unfinished or dropped work never does, and a change that was undone hides along with the undo.
+
 **The game has its own help** too:
 
 ```text
@@ -437,7 +456,9 @@ Walk back to where you ran `go` from:
 go_back
 ```
 
-If a bot is running, `go` pauses it first.
+If a bot is running, `go` pauses it first. With a bot loaded, `go_back` goes to the room the bot was paused in, even after more `go` trips or walking around in between.
+
+Inside the Section Z game, `go` leaves by pausing the game, which doesn't work in a fight, so in a fight it waits until the fight is over. `go_back` takes you back in through the title screen with `unpause game`.
 
 ### Search the map
 
@@ -496,6 +517,12 @@ If you're not in the right room, you get three choices for 5 seconds:
 - **2:** you're in the right room, but the map needs moving
 - **3:** run the bot anyway
 
+The map can't walk into the Chaos Sewers. If you start `+sewers` from outside, or the cycler gets to it, it takes you in through the bowl to its start room first, then starts by itself.
+
+Bots that loop start their path again by themselves when they reach the end. They take one step per room, the same as the first time round, so they stop for the first mob after the loop, and a slip in the sewers can't send them the wrong way.
+
+The Section Z bots can start from anywhere. `+sectionz` and `+sectionz-fast` press start. `+sectionz-20` and `+sectionz-40` read your continues and code with `tagcheck` and run `set20` or `set40` for you, which uses a continue, but only when you have no paused game. With no continues left the bot stops (or the cycler moves on). If you stop a Section Z bot partway, starting it again carries on from the room you're in, as long as that room is on the bot's path. From outside the game it always tries `unpause game` first: a paused game is never used up, it stays until your next `pause game`, even after `ld`, a winch, dying, or running other bots. If that room is on the path it carries on from there, otherwise `+sectionz-20` and `+sectionz-40` stop and tell you, instead of spending a continue. Inside the game, off the path, they also stop and tell you: walk back onto the path, or `pause game` and `set20`/`set40` to start over. A stop, a death or a winch while the bot is still getting in stops it before any continue is used. After Brain the Section Z bots pick up the barrier shield (`toggle sz_shield`), visit the Developer, and finish in the arcade, so they work in a bot cycle. With `toggle sz_dev` off they skip the Developer and finish in Brain's room.
+
 ### Control a running bot
 
 - `.pause` pauses it.
@@ -514,7 +541,7 @@ If you're not in the right room, you get three choices for 5 seconds:
 ### Bot settings
 
 - `playercheck` turns the check for other players on or off.
-- `autocollect` turns picking up all items on or off.
+- `autocollect` turns picking up items on or off. It only picks up items on the grab list in `common/itemlist.tin`, and never bags or the black stone from the Chaos Sewers.
 - `loop` turns the bot restarting its area when it finishes on or off. `loop off` saves, so it survives `ld`. The tickler strategy forces it off.
 - `whitelist` shows your VIP list, the players `playercheck` ignores. `whitelist+ <name>` adds one, `whitelist- <name>` removes one, and `whitelist-party` adds your party.
 
@@ -610,6 +637,10 @@ These run after a kill, such as looting or using the corpse. They have their own
 - `corpsetrig-on` / `corpsetrig-off` turns them on or off.
 - `corpsetrig-clear` clears your list.
 
+`delay`, `delay5` and `delay10` pause the bot and run the actions after them 2, 5 or 10 seconds later, then the bot walks on. You can use more than one. If a laggy connection makes the bot walk past mobs it should fight, a delay in your list gives the game time to catch up after a kill. Lag isn't the only reason a bot skips mobs, so check the mob is one the bot targets and your map is right too.
+
+To loot without `getAll`, add `glance`, `delay` and `lootGrab` in that order. `lootGrab` only picks up items on the grab list in `common/itemlist.tin`, and never bags or the black stone from the Chaos Sewers, which grafts to your hand.
+
 [Back to top](#3kdb-manual)
 
 ---
@@ -644,10 +675,12 @@ It reloads its scripts once the game confirms, and remembers your guild for next
 
 - `3kReport` is the kill report. `3kReport 10` shows your last 10 kills, and `3kReport <mob>` filters by mob. `3kReport-clear` clears it.
 - `dstats` is the damage report, and `dreset` resets it. It needs the numbers perk.
+- 3kdb checks for the numbers perk at each login, including coming back from linkdeath, by sending `numbers` and hiding the answer. If the game doesn't answer, it finds the perk from your first `You hit ... for N damage.` line instead. `toggle numbers` turns it off: 3kdb sends `numbers off` to the game and acts like you don't have the perk, so no `dstats`, and it aims at mobs by their short name. Turning it back on sends `numbers on`. Typing `numbers on` or `numbers off` yourself flips the toggle to match, and nothing you type is hidden. `numbers-info` shows where it's at.
 - `defStats` is the defense report, and `defStats_reset` resets it.
 - `istats` is the item tracker, and `istats_reset` resets it.
 - `rounds` is the combat round tracker. Turn it on with `toggle rounds`. It shows your rounds all time, this session, and how many each guild level took. It reads your guild level from `score`, and `recover` checks `score` by itself, for any guild. `rounds note <text>` adds your own line to the log, `rounds check` reads `score` again, and `rounds-help` explains it all. 3kdb also reads `score` (hidden) at every login and return from linkdeath; typing `score` yourself always shows it. It keeps its own count, so nothing that clears `total_rounds` touches it. The count is saved every round to `logs/<your system username>/rounds/`, so a crash or linkdeath loses at most one round.
 - `reset_xp` resets the XP tracker on the data panel.
+- After each kill, 3kdb checks `xp` and `coins` (and `(cstats` for Eternals with `toggle 3kreport` on) to track what the kill gave. `toggle kill_stats` turns those checks off. Kills still count, but the XP tracker, bot stats and `3kReport` show 0 xp and coins earned while it's off. Mages still check `coins`, since their familiar fetches need it. Turning it back on starts counting from your xp at that moment.
 - `reset_gxp` resets guild experience tracking.
 - `.reps` is the reputation tracker.
 
@@ -818,6 +851,46 @@ showmap
 
 `toggle hidemap` does the same thing, and `toggle-reset` shows the map again. `mapFull` still opens the full screen map while it's hidden.
 
+The data panel can be hidden the same way with `hidecaption` (or `toggle hidecaption`), and `showcaption` brings it back. With the map showing, the map stretches down the whole right side for a bigger view. Hide both, and the right side goes away: the chat window, the status bar and the game text use the full width of the screen.
+
+### Bigger chat window
+
+There are two sizes. For a chat window that still leaves room to play:
+
+```text
+toggle halfchat
+```
+
+The chat window and the status bar under it take the top half of the space above the HP bars, and game text gets the bottom half.
+
+For the biggest chat window:
+
+```text
+toggle bigchat
+```
+
+The chat window and the status bar under it stretch down to just above the HP bars, and game text is hidden while it's on, so this is for catching up on chat. Nothing is lost: game text still goes to your session log and scrollback, and triggers and bots work as normal. Type it again to go back to the normal size, and everything that came in shows up in the game text. Both work with the map and data panel hidden too, and then the chat window is full width. Turning one on turns the other off. Type either one again to go back to the normal size.
+
+### Phones
+
+3kdb checks the screen size every time it changes. 75 columns wide or less counts as a phone held upright, and 20 rows tall or less as a phone held sideways. Anything bigger is a PC, and on a PC these two toggles do nothing.
+
+`toggle phone_layout` (on by default):
+- **On:** a phone held upright gets the phone layout: a 5 row chat window and no map or data panel.
+- **Off:** a phone held upright gets the PC layout, just smaller.
+
+`toggle phone` (off by default):
+- **On:** a phone held either way hides the map and data panel, so chat and game text get the full width.
+- **Off:** a phone shows the map and data panel like a PC does, just narrower. A phone held upright still gets the phone layout while `phone_layout` is on.
+
+| Screen | Both at their defaults | `phone` on | Both off |
+|---|---|---|---|
+| PC | normal layout | normal layout | normal layout |
+| Phone held upright | phone layout | phone layout | PC layout, smaller |
+| Phone held sideways | PC layout, smaller | no map or data panel | PC layout, smaller |
+
+Neither one changes your settings. Back on a bigger screen, everything shows the way you had it, including a map or data panel you hid yourself. Switching between your PC and your phone with tmux is covered in [tmux.md](tmux.md).
+
 ### Sounds
 
 - `beepon` / `beepoff` turns the terminal beep on or off.
@@ -845,6 +918,8 @@ quit
 ```
 
 To close the program from the menu, press `q`. In plain TinTin++, type `#end`.
+
+**In tmux**, leaving tmux with `Ctrl+b` then `d` isn't leaving the game. 3kdb keeps running and your character stays logged in. See [Leave and come back](tmux.md#leave-and-come-back).
 
 [Back to top](#3kdb-manual)
 
@@ -1015,7 +1090,7 @@ nano ~/3kdb/chars/byron/actions.tin
 ```text
 #action {^You say: hello everyone}
 {
-    #showme {<ffa>--- MY ACTION WORKED ---<088>};
+    #echo {<ffa>--- MY ACTION WORKED ---<088>};
 };
 ```
 
@@ -1029,7 +1104,7 @@ nano ~/3kdb/chars/byron/actions.tin
 - The first `{ }` is the text to look for.
 - `^` means "at the very start of the line".
 - The second `{ }` is what to do.
-- `#showme` shows text to you only. Nobody else sees it.
+- `#echo` shows text to you only. Nobody else sees it, and it never sets off your actions. Use `#showme` only when you want the line to set off actions, such as testing one.
 - `<ffa>` sets a colour, and `<088>` puts it back to normal. Run `colors` to see your options.
 
 ### Actions that catch words
@@ -1040,7 +1115,7 @@ nano ~/3kdb/chars/byron/actions.tin
 #action {^You say: pick %*$}
 {
     #var last_pick {%1};
-    #showme {<afa>You picked: $last_pick<088>};
+    #echo {<afa>You picked: $last_pick<088>};
 };
 ```
 
@@ -1059,7 +1134,7 @@ Now `say pick gold ring` shows `You picked: gold ring`.
   ```text
   #action {^You say: first}
   {
-      #showme {<ffa>I go first<088>};
+      #echo {<ffa>I go first<088>};
   } {1};
   ```
 - **Follow the [game rules](#game-rules-you-must-know).** No anti-idle triggers or timers, and don't let an action take other players' kills or loot.
@@ -1074,7 +1149,7 @@ A variable stores something so you can use it later. `#var` sets it, and `$name`
 #alias {setkill}
 {
     #var my_target {%1};
-    #showme {<ffa>Target is now: $my_target<088>};
+    #echo {<ffa>Target is now: $my_target<088>};
 };
 ```
 
@@ -1091,11 +1166,11 @@ Now `setkill goblin` remembers `goblin` until your next reload or login.
 {
     #if {$my[hp][current] < 100}
     {
-        #showme {<faa>HP is low: $my[hp][current]<088>};
+        #echo {<faa>HP is low: $my[hp][current]<088>};
     };
     #else
     {
-        #showme {<afa>HP is fine: $my[hp][current]<088>};
+        #echo {<afa>HP is fine: $my[hp][current]<088>};
     };
 };
 ```
@@ -1107,7 +1182,7 @@ To compare words, use double quotes on both sides:
 {
     #if {"$guild" == "bard"}
     {
-        #showme {<afa>You are a bard<088>};
+        #echo {<afa>You are a bard<088>};
     };
 };
 ```
@@ -1145,13 +1220,13 @@ Your `heartbeat.tin` runs over and over during play, every couple of seconds or 
     {
         #if {$my[hp][current] < 500}
         {
-            #showme {<faa>Low health!<088>};
+            #echo {<faa>Low health!<088>};
         };
     };
 };
 ```
 
-This example shows its message again and again while your health is low, which is why anything in this file needs care. You could use your own command in place of `#showme`, such as drinking a potion, but check the file's notes first for how to run something only once per round. **Replace** the file's existing `_player_heartbeat` with your version instead of adding a second one, because only the last one counts.
+This example shows its message again and again while your health is low, which is why anything in this file needs care. You could use your own command in place of `#echo`, such as drinking a potion, but check the file's notes first for how to run something only once per round. **Replace** the file's existing `_player_heartbeat` with your version instead of adding a second one, because only the last one counts.
 
 ### Bot hooks
 
@@ -1161,7 +1236,7 @@ Your `config.tin` has two aliases you can fill in:
 #alias {.pre_bot_check}
 {
     #NOP -- Runs when a bot begins;
-    #showme {<ffa>Bot starting<088>};
+    #echo {<ffa>Bot starting<088>};
 };
 
 #alias {.pre_fight_check}
@@ -1178,7 +1253,7 @@ To run your own commands when the [deadman timer](#deadman-timer) fires, add thi
 ```text
 #alias {_player_deadmanActions}
 {
-    #showme {<faa>Deadman fired!<088>};
+    #echo {<faa>Deadman fired!<088>};
 };
 ```
 
@@ -1249,8 +1324,8 @@ Run `ld` and log back in, or run `.reload`, to load the new code. If only one fi
 - **`common/map/`:** the map, and the speedrun list
 - **`modules/`:** bigger features, like the map, crafting and trackers
 - **`logs/`:** your chat and session logs
-- **`vars/`:** the saved reboot times, door combos and Rastafan Hell's exit words, shared by all your characters
-- **`scripts/`:** Python helpers, such as the one that posts to Discord
+- **`vars/`:** the saved reboot times, door combos, Rastafan Hell's exit words and dblog's list of changes, shared by all your characters
+- **`scripts/`:** helper scripts, such as the Python one that posts to Discord and `dblog.sh`, which `dblog` uses to ask GitHub
 - **`docs/`:** these guides
 
 [Back to top](#3kdb-manual)
@@ -1264,8 +1339,9 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 ### General
 
 - `findhere`: finds where you are on the mud to correct map.
-- `go`: map run to speedrun. Usage: `go <speedrun>`
+- `go`: map run to speedrun. Pauses a running bot first, and inside the Section Z game waits for a fight to end. Usage: `go <speedrun>`
 - `setup_3kdb`: Recommended mud prefs and first-run 3kdb client setup.
+- `dblog`: recent 3kdb changes from GitHub, 10 at a time. dblog more, dblog all, dblog <words>, file, by, since, show <hash>, new. dblog help explains. Usage: `dblog [more|all|<count>|<words>|file <part>|by <name>|since <when>|show <hash>|new|help]`
 - `dung_reset`: announce dungeon resets. Usage: `dung_reset <mj/sz/aegis/dungeonname>`
 - `speedruns`: displays all available speedruns.
 - `ld`: go linkdead saving certain variable values.
@@ -1392,7 +1468,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `mapfind`: list rooms matching pattern in desc name and note. Usage: `mapfind pattern text`
 - `mappath`: map find path to pattern then path show. Usage: `mappath pattern text`
 - `mapicons`: echo unicode icon palette for map symbols.
-- `go_back`: map run back to vnum saved by go alias.
+- `go_back`: map run back to vnum saved by go alias (with a bot loaded, the room the bot was paused in).
 
 ### Bot commands
 
@@ -1405,7 +1481,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `bot_report`: displays the progress and spoils of the current bot.
 - `playercheck`: toggles the playercheck.
 - `loop`: show or set whether a bot restarts its area when it finishes. Usage: `loop` | `loop on|off` [`<bot alias>`]. Off is saved across `ld`, and the tickler strategy forces it off.
-- `autocollect`: toggles picking up all items.
+- `autocollect`: toggles picking up items on the grab list (`common/itemlist.tin`).
 - `botlist`: displays all available bots to run.
 - `.stop`: stop and kill the bot.
 - `.pause`: pauses the bot.
@@ -1476,6 +1552,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `reset_xp`: xp tracker reset - kills and xp shown in the caption when no bot is running.
 - `dstats`: damage tracking report - requires numbers vaf perk.
 - `dreset`: reset damage tracker.
+- `numbers-info`: shows toggle numbers, if 3kdb found the numbers vaf perk and if dstats is loaded.
 - `truckDmg-clear`: reset truck damage tracking.
 - `mountDmg-clear`: reset mount damage tracking.
 - `supportDmg-clear`: reset support mech damage tracking.
@@ -1587,6 +1664,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `makering-white`: make a white ring - requires axe/2 white seeds/terras hammer.
 - `makering-green`: make a green ring - requires axe/2 green seeds/terras hammer.
 - `charmbracelet`: view charm bracelet options.
+- `sewers-in`: Chaos Sewers: go in through the bowl, find where you landed and walk to the sewers bot start room. Usage: `sewers-in / sewers-in stop`
 
 ### Fantasy areas
 
@@ -1615,6 +1693,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `startfishing`: start fishing.
 - `stopfishing`: stop fishing.
 - `fishlog`: show your fishing journal, after startfishing.
+- `wsea`: Westersea mission helper: mission book, hand-ins, rep grind, guard work and the main line. wsea alone lists the commands. Usage: `wsea [command]`
 - `sopem1`: enter sopem part 1.
 - `sopem2`: enter sopem part 2.
 - `run_uk`: undead knight book and hunt loop.
@@ -1829,7 +1908,7 @@ These are the commands listed in `dblib`, as of when this manual was written. Ru
 - `teleport set`: set necromancer teleport anchor.
 - `teleport`: necromancer teleport to saved teleport anchor.
 - `preserve_remains`: preserve remains workflow.
-- `topup`: top up reagents or supplies run.
+- `topup`: top up reagents or supplies run. It buys everything but bloodmoss. When your familiar says it needs more of a reagent, 3kdb marks that reagent as out straight away, instead of waiting for the health bar.
 - `maskNP`: mask corpse NP quick macros. Usage: `maskNP width and digit suffixes see necro aliases`
 - `conjureUndead`: conjure undead.
 - `qtNP`: quick teleport necro preset.
