@@ -65,6 +65,7 @@
     #var xcable_apump_init $cable_apump_init;
     #var xpp_from $pp_from;
     #var xpp_to $pp_to;
+    #var xcable_cg_dam $cable_cg_dam;
     #class cable_state close;
     #class cable_state write chars/cable/private/maintain.tin;
 };
@@ -92,6 +93,9 @@
     #if {"$pp_from" != "int" && "$pp_from" != "cha" && "$pp_from" != "wis"} {#var pp_from wis};
     #var pp_to $xpp_to;
     #if {"$pp_to" != "str" && "$pp_to" != "con" && "$pp_to" != "dex"} {#var pp_to con};
+    #NOP -- cg.dam, gags.tin default is 1 for a fresh boot, only 0 and 1 count as saved like the other checks here;
+    #var cable_cg_dam $xcable_cg_dam;
+    #if {"$cable_cg_dam" != "0" && "$cable_cg_dam" != "1"} {#var cable_cg_dam 1};
     #NOP -- No melee damage line seen yet this session, the panel shows none until one arrives.;
     #var cable_dmg_seen 0;
     #var cable_blanks_done 0;

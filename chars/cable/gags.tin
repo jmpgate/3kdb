@@ -10,15 +10,20 @@
 #NOP -- 1 shows only 0 damage lines, 0 shows every damage line. A 0 damage line always shows, 0 means the hit landed on;
 #NOP -- nothing or on a mind immune mob, which is worth seeing. The damage gag only applies while cg is on, cg drives this;
 #NOP -- value, on sets it to 1, off sets it to 0. cg.dam toggles it by hand and can cut the damage lines out mid cg.;
+#NOP -- The cg.dam and cg.all aliases save it with _cable_save (chars/cable/private/maintain.tin), so the choice survives;
+#NOP -- ld, and _cable_load restores it after this default, which is what a fresh boot or a first login gets.;
 #var cable_cg_dam 1;
 #NOP -- cg.heal cycles the blue light heal emote. 0 gags it while cg is on (the old behavior, the default), 1 shows it.;
 #NOP -- The emote always sets hbp either way, so a heal still spends the round in the heartbeat bookkeeping.;
 #var heal_emote_show 0;
 #NOP -- A plain #gag cannot make the 0 damage exception, so the shared group must leave the astral lines to the actions;
-#NOP -- below. astral_dmg_show 1 makes gags_combat_guild.tin skip its astral construct gags (1 by default here, unset;
-#NOP -- 0 elsewhere so other characters keep the group gags). gags_profession_show stays for the shared profession split.;
-#if {&astral_dmg_show == 0} {#var astral_dmg_show 1};
-#if {&gag_profession_show == 0} {#var gag_profession_show 0};
+#NOP -- below. astral_dmg_show 1 makes gags_combat_guild.tin skip its astral construct gags (1 here, other chars;
+#NOP -- never read this file and keep their group gags). gags_profession_show stays for the shared profession split.;
+#NOP -- Set plain, no existence guard: an #if {&name == 0} test never fires for an unset scalar in tt++ (an unset &name;
+#NOP -- is not 0 there, it fails even a compare against itself), and reload keeps live values through its snapshot, so;
+#NOP -- these lines only set what a fresh boot sees. A mid session #var survives reloads but not a relogin.;
+#var astral_dmg_show 1;
+#var gag_profession_show 0;
 #NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
 #NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
 #var cable_cg_on {cbrief on full};
@@ -60,6 +65,7 @@
         forcehp;
         _cable_cg_gags;
         _cable_cg_groups;
+        _cable_save;
         #showme {<179>cg <119>off<088> (brief mode off, bar shown, groups off, soul crush and astral lines all shown)};
     } {
         #var cable_cg 1;
@@ -68,11 +74,13 @@
         forcehp;
         _cable_cg_gags;
         _cable_cg_groups;
+        _cable_save;
         #showme {<179>cg <129>on<088> (brief mode on, bar hidden, groups on, soul crush and astral damage show at 0 only)};
     };
 };
 #alias {cg.dam} {
     #if {$cable_cg_dam == 0} {#var cable_cg_dam 1} {#var cable_cg_dam 0};
+    _cable_save;
     #local cd_note {};
     #if {$cable_cg == 0} {#cat cd_note {  (takes effect when cg is on)}};
     #if {$cable_cg_dam == 1} {
@@ -128,21 +136,26 @@
 _cable_cg_gags;
 
 #NOP -- The psi damage lines, standing actions that check the flags when the line arrives, so no toggle rebuilds anything.;
-#NOP -- All soul crush damage emotes end in (N), so one pattern covers every variant and (0) means mind immune. The;
-#NOP -- astral patterns are the wrapped two line form and the single line form the game sends at your width, a wrapped;
-#NOP -- match gags both lines as one unit. Priority 1 so these win the line (tt++ fires one trigger per line).;
+#NOP -- All soul crush damage emotes end in (N), so one pattern covers every variant and (0) means mind immune.;
+#NOP -- The astral emotes are long, the game wraps them, sometimes right through the (N) tail: line 1 ends (1572;
+#NOP -- or (, line 2 is 2)! or )!. A wrapped pair must be in one received block (tt++ multiline triggers are;
+#NOP -- block based and packet fragmentation of them is not handled, 3k sends GA so tt++ patches packets).;
+#NOP -- The pairs are folded onto one line by two multiline substitutes, strict first (line 2 carries the whole;
+#NOP -- (N)!), loose second (any line 2 ending )!, what is left is a split tail after the strict pass). The;
+#NOP -- action below then reads the number per line and #line gag works, which it does not inside a multiline;
+#NOP -- trigger body (tt++ gags from the block start there and calls them experimental). A stray line ending;
+#NOP -- )! right below a complete astral line folds with it, the old wrapped actions paired those too. 0 damage;
+#NOP -- folded lines still show, they always did.;
 #NOP -- No dmgtracker feeding here, psiDmgTrack lives in dmgtracker_psicorps.tin which nothing loads, and calling an;
 #NOP -- undefined name makes tt++ send the raw text to the game (one "no reason to 'psiDmgTrack' here" per round).;
 #class {gags_cable_dmg} {kill};
 #class {gags_cable_dmg} {open};
+#substitute {^Your Astral Construct %*\n%*\(%*\)!} {Your Astral Construct %1 %2(%3)!};
+#substitute {^Your Astral Construct %*\n%*\)!} {Your Astral Construct %1%2)!};
 #NOP -- Soul crush damage emotes (erased / completely absorbed / did no damage and the rest), %2 is the number.;
 #action {^Your attack%*\(%d\)} {
     #format cable_sc_n {%d} {%2};
     #if {$cable_cg && $cable_cg_dam && $cable_sc_n != 0} {#line gag};
-} {1};
-#action {^Your Astral Construct %*\n%*\(%*\)!} {
-    #format cable_ac_n {%d} {%3};
-    #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
 } {1};
 #action {^Your Astral Construct %*\(%*\)!} {
     #format cable_ac_n {%d} {%2};
