@@ -6,7 +6,7 @@
 #NOP -- afarm_chunk moves per send and afarm_gap seconds between sends (a chunk waits while a fight is on).;
 #if {&{afarm_mode} == 0} {#var afarm_mode fast};
 #NOP -- Two variants of the same bot. afarm = quick: lower scaler, mobs die fast so whirlwind is a waste, fast run, normal soul crush and kills. afarmww = whirlwind: max scaler, robots are cocooned,;
-#NOP -- the zombies are stacked and whirlwinded (tt off for the run). afarmww.tin sets afarm_req ww and reads this file; the variant is decided on every start, nothing persistent.;
+#NOP -- the zombies are stacked and whirlwinded (tt off for the run). afarmww.tin sets afarm_req ww and reads this file. The variant is decided on every start, nothing persistent.;
 #if {&{afarm_scaler_quick} == 0} {#var afarm_scaler_quick 20};
 #if {&{afarm_scaler_ww} == 0} {#var afarm_scaler_ww 150};
 #if {&{afarm_cocoon} == 0 && &{afarm_cocoon_init} == 0} {#var afarm_cocoon_init 1; #var afarm_cocoon 1};
@@ -48,7 +48,7 @@
 #NOP -- Ported from the old afarm.tin (.a1 to .a5 chained), checked against the map, every step is a valid move.;
 #NOP -- Cable's version: scaler 20 first (the game raises it to your lowest allowed, 72 for cable). Each level is walked end to end WITHOUT targeting anything (the target list is empty);
 #NOP -- while walking, so the zombies wake up and hunt you). At the end of the level afarm_hold stops the walk and the zombie targets come back.;
-#NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: the level is out of zombies (the hardcoded count is reached, nothing to wait for), or afarm_hold_s (5 s) have passed since the last sign of a zombie (the hold, an arrival in the room, a kill; stepping back after a cocoon restarts it);
+#NOP -- It moves on (the d step, then the next sweep) as soon as ANY of these is true while no zombie is in the room: the level is out of zombies (the hardcoded count is reached, nothing to wait for), or afarm_hold_s (5 s) have passed since the last sign of a zombie (the hold, an arrival in the room, a kill). Stepping back after a cocoon restarts it;
 #NOP -- of zombies (afarm_exp kills counted this level, 8 17 22 21 22), or the game says "There is no zombie here." After the wait a room with only robots or nothing in it moves on at once.;
 #NOP -- STACK (the afarmww variant only): ww hits everything in the room (no target) and fails in an empty room. So the whole run is soul crush free: tt off at the start, tt back at afarm_end,;
 #NOP -- scx paused. One ww per game round while in combat, and at a level end while a zombie (a name with "zombie") is in the room, when stamina is above afarm_ww_pct (33). No kill commands:;
@@ -244,7 +244,7 @@ touch angel rune;
 #NOP -- The game says the target is gone: nothing left to wait for;
 #action {^There is no zombie here.} {afarm_leave} {1};
 
-#NOP -- Kill counter, once a second. A kill is a change of bot[stats][mobs]; deathReport[mob_killed] says what died. Robots are not counted.;
+#NOP -- Kill counter, once a second. A kill is a change of bot[stats][mobs], deathReport[mob_killed] says what died. Robots are not counted.;
 #NOP -- After a kill while waiting, target a zombie again if one is in the room (the generic bot skips the kill command after an attack message).;
 #NOP -- Zombies in the room, from the room list names (bot[mobs] is empty in stack mode, so botTarget is not set);
 #alias {afarm_zcount} {

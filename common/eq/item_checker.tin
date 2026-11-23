@@ -114,7 +114,7 @@
     #replace worldDropBase {%s<%*>} {};
     #replace worldDropBase {%s(%*)} {};
     #var worldDropHave 0;
-    #NOP -- The grab lands 1.5s after the You have found line; a walking bot has left;
+    #NOP -- The grab lands 1.5s after the You have found line. A walking bot has left;
     #NOP -- the room by then and both gets fail silently. Hold it until the get lands.;
     #NOP -- Only pause a bot we can resume: never touch a user-paused or inactive bot.;
     #if {$bot[active] && !$bot[paused]} {#var worldDropHold 1; .pause};

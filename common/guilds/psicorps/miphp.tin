@@ -10,7 +10,7 @@
 #var split_avail[rate] 1;
 #var split_avail[gxp] 1;
 #NOP -- powers is a three-state cycle (split powers: bar -> all -> off).;
-#NOP -- 1 bar = the game line as sent (timers stripped); 2 all = every power in two-letter form,;
+#NOP -- 1 bar = the game line as sent (timers stripped), 2 all = every power in two-letter form,;
 #NOP -- green on the bar, yellow loaded and waiting, red loaded and off (chars/cable/maintain.tin builds the list);
 #var split_modes[powers] 3;
 #var split_label[powers][1] bar;

@@ -559,7 +559,7 @@
 		#undelay {pump_settle};
 		#if {$pump_paused} {
 			#NOP -- The pause came from the bot path: incombat lags 4 s and the bot has its own .bot kick 2 s after a kill, so the fight can;
-			#NOP -- pick back up right after the pause. Give it a second, and only fold once the room is truly quiet; if it did not settle,;
+			#NOP -- pick back up right after the pause. Give it a second, and only fold once the room is truly quiet. If it did not settle,;
 			#NOP -- sleep the run (it wakes on the next kill) instead of folding mid combat and burning the strategy.;
 			#showme {<178>pump: bot paused, making sure the fight is really over before folding<088>};
 			#delay {pump_settle} {psi_pump_settle} {1};
