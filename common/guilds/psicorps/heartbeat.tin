@@ -300,6 +300,29 @@
 #alias {_check_power} {
   #if {!$hbp && @maint_want{%1}} {
 	_check_powers_list %1;
+	#NOP -- A refused cast (summon cooldown after a construct died, one power per round) still;
+	#NOP -- left the optimistic mark active 1 time 99, and a refused cast changes no bar line, so;
+	#NOP -- the drop pass in _hpbar_handle_powers never runs and maintain never retries. If the;
+	#NOP -- stamp is older than 8 s and the key is not on the game bar the cast never landed:;
+	#NOP -- drop the entry and let the branch below cast it for real, restamping this send.;
+	#if $found_power {
+	    #if {"$my[powers][%1][active]" == "1" && $my[powers][%1][time] >= 99 && "$my[powers][%1][stamp]" != "" && "$mip[gline][1]" != ""} {
+	        #format ps_stale_now {%s};
+	        #if {$ps_stale_now - $my[powers][%1][stamp] > 8} {
+	            #var ps_stale_bar $mip[gline][1];
+	            #list ps_stale_bar explode { };
+	            #var ps_stale_on 0;
+	            #foreach $ps_stale_bar[%*] ps_stale_k {
+	                #if {"$ps_stale_k" == "%1" || "$ps_stale_k" == "%1:"} {#var ps_stale_on 1};
+	            };
+	            #if {!$ps_stale_on} {
+	                #echo {<dee>[heartbeat] %1 never reached the bar, cast was refused - recasting<088>};
+	                #unvar my[powers][%1];
+	                #var found_power 0;
+	            };
+	        };
+	    };
+	};
 	#if $found_power {
       #if {!$my[implants][%1][active] && $my[powers][%1][active]} {
         #NOP -- Turning a power off is a command too: one per game round, and it uses up this beat.;
@@ -426,6 +449,9 @@
 							#if {"%0" == "astral construct 6"} {#var pwr_cmd {astral construct 6 acd}};
 							#NOP -- Collect mode (cable batch.tin): queue the command instead of sending it, the caller sends the whole queue at once;
 							#if {$pwr_collect} {#list pwr_queue add {$pwr_cmd}} {$pwr_cmd};
+							#NOP -- Stamp when the cast was sent (also in collect mode). _check_power recasts when an;
+							#NOP -- 8 s old stamp never shows up on the game bar, which means the game refused it.;
+							#format my[powers][$power[key]][stamp] {%s};
 							
 							#NOP -- last_psi_power is manually set in the hpbar file since there is a lag between the;
 							#NOP -- power being used and the mud including it on the hpbar/MIP;
