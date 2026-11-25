@@ -1,4 +1,4 @@
-#NOP -- szc: same path and mob list as sectionz-40, but kill only LOOKS at the mob. You move it yourself ([su <mob>) and continue with ..;
+#NOP -- sz: same path and mob list as sectionz-40, but kill only LOOKS at the mob. You move it yourself ([su <mob>) and continue with ..;
 #NOP -- ks marks the current room as a kill room (kill really attacks there). Marks are saved in chars/cable/private/szc_kill.tin;
 #NOP -- as lines like #var szc_kill[12345] {1}, last line wins, so the main bot can read that file later.;
 #if {!&szc_kill[]} {#var szc_kill {}};
@@ -43,7 +43,7 @@
 #var szc_auto_next 0;
 #var szc_pm {};
 #var szc_pt 0;
-#NOP -- szc_cap is the cast cap per mob, szc-full sets 8 before reading this file. szc_review 1 (szc-full): after the cap the room and its exits are logged for review and the mobs are killed, the room is not marked.;
+#NOP -- szc_cap is the cast cap per mob, sz-full sets 8 before reading this file. szc_review 1 (sz-full): after the cap the room and its exits are logged for review and the mobs are killed, the room is not marked.;
 #if {"$szc_cap" == ""} {#var szc_cap 6};
 #if {"$szc_review" == ""} {#var szc_review 0};
 #undelay {szc_push};
@@ -89,22 +89,22 @@
         #var szc_exl {};
         #foreach {*szc_ex[]} {szc_e} {#var szc_exl {$szc_exl $szc_e}};
         #line log {chars/cable/private/szc_review.log} {room $szc_here exits$szc_exl mob $szc_pm casts $szc_pt mobs$szc_pmobs};
-        #showme {<119>szc<088> $szc_pm failed after $szc_pt casts, room $szc_here (exits$szc_exl) logged to szc_review.log, killing the mobs, room not marked};
+        #showme {<119>sz<088> $szc_pm failed after $szc_pt casts, room $szc_here (exits$szc_exl) logged to szc_review.log, killing the mobs, room not marked};
         #var szc_pm {};
         .unpause;
         _szc_killq;
     } {
     #if {"%1" == "failed" && $szc_auto} {
-        #showme {<119>szc<088> $szc_pm failed after $szc_pt casts, ksauto: killing the room};
+        #showme {<119>sz<088> $szc_pm failed after $szc_pt casts, ksauto: killing the room};
         #var szc_pm {};
         .unpause;
         ks;
     } {
     #if {"%1" == "moved"} {
-        #showme {<119>szc<088> $szc_pm moved after $szc_pt casts};
+        #showme {<119>sz<088> $szc_pm moved after $szc_pt casts};
         #delay {szc_go} {..} {1};
     } {
-        #showme {<119>*** SZC ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
+        #showme {<119>*** SZ ALERT: $szc_pm %1 after $szc_pt casts, room $szc_here, paused ***<088>};
         #showme {<119>*** Type ks to mark this room as a kill room and kill what is in it, or push by hand (jj). Then .. to continue ***<088>};
     };
     };
@@ -181,7 +181,7 @@
 #alias {ksl} {
     #showme {<179>ksl<088> kill rooms: *szc_kill[]};
 };
-#showme {<179>szc<088> look only. ks marks this room kill, ksx unmarks, ksl lists. km kmx kml do the same for kill mob names};
+#showme {<179>sz<088> look only. ks marks this room kill, ksx unmarks, ksl lists. km kmx kml do the same for kill mob names};
 
 #class {bot} {close}
 #read common/bot/generic.tin;
@@ -191,7 +191,7 @@
     #map get roomvnum bot[curVnum];
     #var bot[walk] 0;
     #if {"$draw[status][active]" == "on"} {_caption_data_bot};
-    #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZC: marked kill room $bot[curVnum] ***<088>}};
+    #if {&szc_kill[$bot[curVnum]]} {#showme {<119>*** SZ: marked kill room $bot[curVnum] ***<088>}};
     #if {"$szc_capdone" != "$bot[curVnum]"} {#var szc_capdone {}};
     #NOP -- Look at every mob in the room once on arrival, before any push or kill, bol 2 and up first and bol last. Not while a push is running.;
     #if {"$szc_looked" != "$bot[curVnum]" && "$szc_pm" == ""} {
@@ -206,7 +206,7 @@
 #class {bot} {open}
 #action {%*white capsule%*} {
     #map get roomvnum szc_capr;
-    #showme {<119>*** SZC: capsule seen in room $szc_capr, killing here ***<088>};
+    #showme {<119>*** SZ: capsule seen in room $szc_capr, killing here ***<088>};
     #if {"$szc_pm" != ""} {
         #undelay {szc_push};
         .unpause;
@@ -231,7 +231,7 @@
             #if {!$szc_stwarn && "$szc_pm" == ""} {
                 #var szc_stwarn 1;
                 .pause;
-                #showme {<119>*** SZC ALERT: stamina $szc_stpct percent, bot paused. Rest, then .. to continue ***<088>};
+                #showme {<119>*** SZ ALERT: stamina $szc_stpct percent, bot paused. Rest, then .. to continue ***<088>};
             };
         } {
             #var szc_stwarn 0;
