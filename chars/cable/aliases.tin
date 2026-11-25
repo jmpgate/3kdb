@@ -378,7 +378,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     }
 };
 
-#NOP -- ksauto: toggle for the szc test, kill the room after the cap of failed pushes. Before the bot starts it applies to the next run only, while it runs it applies now.;
+#NOP -- ksauto: toggle for the sz test, kill the room after the cap of failed pushes. Before the bot starts it applies to the next run only, while it runs it applies now.;
 #alias {ksauto} {
     #if {"$szc_tgt" == ""} {
         #if {$szc_auto_next} {#var szc_auto_next 0} {#var szc_auto_next 1};
