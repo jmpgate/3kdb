@@ -292,6 +292,8 @@
 #alias {.bot} {#if {$bot[paused] == 0} {..}};
 
 #action {----- BOT REGISTERED KILL -----} {
+    #var botTickler 0;
+    #delay {bot_tickler} {#var botTickler 1} {4};
     #if {"$deathReport[mob_killed]" == "Fire Mite"} {
         #if {"$guild" == "mage"} {cast spell tap on corpse;cast corpse blast};
         #if {"$guild" == "bard"} {perform dirge};
