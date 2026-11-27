@@ -5,10 +5,12 @@
 #script {szc_chk} {test -f chars/cable/private/szc_kill.tin && echo yes || echo no};
 #if {"$szc_chk[1]" == "yes"} {#read chars/cable/private/szc_kill.tin};
 
-#NOP -- Mobs that always die, by keyword. Defaults below, km adds, kmx removes, saved in chars/cable/private/szc_killmobs.tin the same way.;
+#NOP -- Mobs that always die, by keyword: the generators and every boss (galga, brain, Zamuza, Balba). km adds, kmx removes, saved in chars/cable/private/szc_killmobs.tin the same way.;
 #var szc_km[galga] {1};
 #var szc_km[generator] {1};
 #var szc_km[brain] {1};
+#var szc_km[zamuza] {1};
+#var szc_km[balba] {1};
 #script {szc_chk2} {test -f chars/cable/private/szc_killmobs.tin && echo yes || echo no};
 #if {"$szc_chk2[1]" == "yes"} {#read chars/cable/private/szc_killmobs.tin};
 
