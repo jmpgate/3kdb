@@ -432,3 +432,65 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     #var tfarm[on] 0;
     #showme {<cfa>tfarm: stopped at step $tfarm[i] of &tfarm[steps][]<088>};
 };
+
+#NOP -- dak (do all kill), the old dak/dnk idea redone on 3kdb's corpsetrig. An action;
+#NOP -- registered with dak+ runs on every kb you see, yours and other players'. No;
+#NOP -- separate death-line trigger: dak+ puts the action into corpsetrig's own;
+#NOP -- corpseActions list, so while a bot runs, your kills execute it through the;
+#NOP -- normal corpse_trig pass (one path, no duplicate firing), and common/corpsetrig.tin;
+#NOP -- calls .dak_fire for kills by someone else. Both modes, exactly once per kb:;
+#NOP -- corpsetrig-kb off, corpse_trig already runs the list on every kill, and with kb;
+#NOP -- on, mine go through the list and others' through .dak_fire. dak lists the dak;
+#NOP -- items only (corpsetrig shows the full list), dak- removes. A fresh ld clears the;
+#NOP -- list, so put a dak+ line in this file to make one permanent.;
+#list dak clear;
+#alias {.dak_fire} {
+    #if {&dak[] > 0} {
+        #loop 1 &dak[] dak_i {
+            $dak[$dak_i];
+        };
+    };
+};
+#alias dak {
+    #if {&dak[] > 0} {
+        #showme {<cfa>dak (<dak[]> actions, run on every kb):<088>};
+        #loop 1 &dak[] dak_i {#showme {   <efe>$dak[$dak_i]<088>}};
+    } {
+        #showme {<cfa>dak: nothing registered. dak+ <command> adds one<088>};
+    };
+};
+#alias dak+ {
+    #if {"%0" == ""} {
+        #showme {<cfa>usage: dak+ <command>  (the whole line after dak+ is the action)<088>};
+    } {
+        #var dak_i 0;
+        #if {&corpseActions[] > 0} {
+            #loop 1 &corpseActions[] dak_n {
+                #if {"$corpseActions[$dak_n][name]" == "%0"} {#var dak_i $dak_n};
+            };
+        };
+        #if {"$dak_i" == "0"} {
+            #list corpseActions add {{{name} {%0} {action} {%0} {active} {1}}};
+            #list dak add {%0};
+            #showme {<afa>dak+<088> <efe>%0<088> added, fires on every kb};
+        } {
+            #showme {<cfa>dak+: %0 is already registered<088>};
+        };
+    };
+};
+#alias dak- {
+    #if {"%0" == ""} {
+        #showme {<cfa>usage: dak- <command><088>};
+    } {
+        #var dak_i 0;
+        #if {&corpseActions[] > 0} {
+            #loop 1 &corpseActions[] dak_n {
+                #if {"$corpseActions[$dak_n][name]" == "%0"} {#var dak_i $dak_n};
+            };
+        };
+        #if {"$dak_i" != "0"} {#list corpseActions delete $dak_i};
+        #list dak {find} {%0} dak_d;
+        #if {"$dak_d" != "0"} {#list dak delete $dak_d};
+        #showme {<afa>dak-<088> <efe>%0<088> removed};
+    };
+};
