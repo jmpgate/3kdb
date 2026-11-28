@@ -390,3 +390,45 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 };
 #NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse and buytat (buys the Celestial Tattoo once, see tattoo.tin), back e, then the full land route to Aeonos's room (53914), then repent. No down or swim into the pool (53915). The run back is not part of the alias: repent takes a while, so react.tin runs the land route back when Aeonos answers it (see _cable_zod_back). No ww in the route, tell me any room where a blocker stops you.;
 #alias .ahelm {go zodiacs;w;buytat;e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
+
+#NOP -- .tfarm: primitive Turkey Farm stepper, no bot engine. Maps to the farm start;
+#NOP -- (27717), then for every step of the path: send the step, send [bb right after;
+#NOP -- (the mud processes them in order, so the bb lands in the room just entered);
+#NOP -- and wait one round (tfarm[wait] seconds). Walks the whole path once and stops.;
+#NOP -- .tfarmstop cancels. It refuses while a bot is loaded so the two never double up.;
+#alias {.tfarm} {
+    #if {"$tfarm[on]" == "1"} {
+        #showme {<cfa>tfarm: already running, .tfarmstop to stop<088>};
+    } {
+        #if {"$bot[active]" == "1"} {
+            #showme {<cfa>tfarm: a bot is loaded, .stop it first<088>};
+        } {
+            #list tfarm[steps] clear;
+            #list tfarm[steps] create {n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;s;s;w;w;s;s;s};
+            #var tfarm[i] 1;
+            #var tfarm[on] 1;
+            #if {&{tfarm[wait]} == 0} {#var tfarm[wait] 2};
+            #map run 27717;
+            #echo {<cfa>tfarm: running to the farm start, &tfarm[steps][] steps, [bb per room, $tfarm[wait]s per round<088>};
+            #delay {tfarm_start} {#if {"$tfarm[on]" == "1"} {[bb;.tfarmStep}} {4};
+        };
+    };
+};
+#alias {.tfarmStep} {
+    #if {"$tfarm[on]" != "1"} {#return};
+    #if {$tfarm[i] > &tfarm[steps][]} {
+        #var tfarm[on] 0;
+        #showme {<afa>tfarm: path done<088>};
+        #return;
+    };
+    ${tfarm[steps][${tfarm[i]}]};
+    #math tfarm[i] {$tfarm[i] + 1};
+    [bb;
+    #delay {tfarm_step} {.tfarmStep} {$tfarm[wait]};
+};
+#alias {.tfarmstop} {
+    #undelay {tfarm_start};
+    #undelay {tfarm_step};
+    #var tfarm[on] 0;
+    #showme {<cfa>tfarm: stopped at step $tfarm[i] of &tfarm[steps][]<088>};
+};
