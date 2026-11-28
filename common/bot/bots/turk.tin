@@ -1,0 +1,28 @@
+#class {bot} {kill}
+#class {bot} {open}
+
+#var check_room 0;
+
+#var bot_message_1 '----  TURKEY FARM  ----';
+#showme $bot_message_1;
+
+#NOP -- turk is the kill-through Turkey Farm bot. Players never stop it: it kills;
+#NOP -- every turkey in the room, rallied or not, then moves on. playercheck is;
+#NOP -- pinned off here so a stale toggle or botlist cannot turn the skip back on;
+#var bot[playercheck] 0;
+
+#var {bot[path]} {n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;s;s;w;w;s;s;s;{out;enter;I am sure}};
+
+#list botmobs clear;
+#list botmobs add {{{long} {%*turkey%*} {target} {turkey}}};
+
+
+
+#class {bot} {close}
+#read common/bot/generic.tin;
+
+#NOP -- Area feature, set after generic so it owns the flag (generic resets it to 0);
+#NOP -- on every load). With the room clear and a party member in it the bot holds in;
+#NOP -- the room and keeps killing respawns until the last party member leaves, then;
+#NOP -- takes the next step. Strangers in the room never hold it and never skip it;
+#var bot[hold_for_party] 1;
