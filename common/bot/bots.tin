@@ -519,7 +519,7 @@
 .add_bot {findtruck} {findtruck} {Ice Cream Truck Finder} {196} {0} {0};
 .add_bot {findevent} {findevent} {Event Portal Finder} {148} {0} {0};
 .add_bot {findevent2} {findevent2} {Event #2 - Find Portal + Start} {148} {0} {0};
-.add_bot {turkeys_full} {turkeys} {Turkey Farm: bok bok} {27717} {1} {0};
+.add_bot {turkeys_full} {turkeys} {Turkey Farm: bok bok} {27717} {1} {1};
 .add_bot {grocery} {grocery} {Grocery Store} {302} {1} {1};
 .add_bot {hippie} {hippie} {Hippie Commune} {1166} {1} {1};
 
