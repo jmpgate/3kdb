@@ -14,6 +14,8 @@
 #var bot[foundplayer] 0;
 #NOP -- .skip waiting to leave the room, cleared when .botStep takes the step;
 #var bot[skip] 0;
+#var bot[tickled] 0;
+#var bot[tickled_n] {};
 
 #var bot[stats][mobs] 0;
 #var bot[stats][xp] 0;
@@ -241,7 +243,7 @@
                     .pre_fight_actions;
                 };
 
-                #if {!$bot[aggro-mob]} {
+                #if {!$bot[aggro-mob] || $bot[tickled]} {
                     #if {$mob_kill_action} {
                         mka $mob[target];
                     } {
