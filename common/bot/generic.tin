@@ -21,11 +21,15 @@
 #var bot[hold_for_party] 0;
 #var bot[hold_party_msg] 0;
 #NOP -- Room aggro (turk). Reset on every load and turned back on by the bot file;
-#NOP -- after its #read of this file. When on, the kill line becomes one room wide;
-#NOP -- command (bot[bb_cmd]) that pulls every listed mob at once instead of;
-#NOP -- kill <mob> one at a time, then a 2 second wait and a glance continue the room;
+#NOP -- after its #read of this file. When on, entering a room that has listed mobs;
+#NOP -- fires one room wide command (bot[bb_cmd]) that pulls them all at once, ahead;
+#NOP -- of the player check and the rest of the room logic, then a 2 second wait and;
+#NOP -- a glance continue the room.;
+#NOP -- bot[bb_done] marks the pull as used for the room entered: .botStep clears it on;
+#NOP -- every step, the priority check in .determineBotAction sets it once per entry;
 #var bot[bb_aggro] 0;
 #var bot[bb_cmd] {};
+#var bot[bb_done] 0;
 
 #var bot[stats][mobs] 0;
 #var bot[stats][xp] 0;
@@ -209,6 +213,7 @@
             #var bot[holding] 0;
             #var bot[skip] 0;
             #var bot[hold_party_msg] 0;
+            #var bot[bb_done] 0;
             #var bot_first_in_room_check 1;
             #if {$bot[reverse]} {
                 @oppositeDir{${bot[steps][${bot[step]}]}};
@@ -252,11 +257,24 @@
 #alias {.determineBotAction} {
     #if !$bot[paused] {
         .botStopWalking;
-        #if {$bot[foundplayer]} {
+        #NOP -- Room aggro (turk), the priority check: it runs before the player check and;
+        #NOP -- the rest of the room logic. The first look at a room that has a listed mob;
+        #NOP -- fires one room wide command (bot[bb_cmd]) that pulls the whole room at once,;
+        #NOP -- waits one round (2 seconds) and looks again. bot[bb_done] is reset on every;
+        #NOP -- step, so this is once per room entry; respawns in a held room and any;
+        #NOP -- survivor of the pull go through the normal kill flow below.;
+        #if {"$bot[bb_aggro]" == "1" && $bot[foundmob] && "$bot[bb_done]" != "1"} {
+            #var bot[bb_done] 1;
+            $bot[bb_cmd];
+            #undelay {bot_bb_wait};
+            #delay {bot_bb_wait} {#if {$bot[active] && !$bot[paused]} {glance}} {2};
+        };
+        #elseif {$bot[foundplayer]} {
             #if $debug[bot] {#echo {<cfa>BOT DEBUG:  Found player - calling .botStep<088>}};
             #var bot[walk] 1;
             .botStep;
-        } {
+        };
+        #else {
             #if {$collector[items]} {
                 get all;
             } {
@@ -278,21 +296,10 @@
                 };
 
                 #if {!$bot[aggro-mob]} {
-                    #if {"$bot[bb_aggro]" == "1"} {
-                        #NOP -- Room aggro bot (turk): one room wide command pulls every mob in the;
-                        #NOP -- room at once instead of kill <mob> per mob. The 2 second wait is the;
-                        #NOP -- round we stand there while they get to us, then the glance carries on.;
-                        #NOP -- aggro-mob keeps this to once per aggro round: while they are on us;
-                        #NOP -- this line is skipped, corpsetrig and the fight engine finish the job;
-                        $bot[bb_cmd];
-                        #undelay {bot_bb_wait};
-                        #delay {bot_bb_wait} {#if {$bot[active] && !$bot[paused]} {glance}} {2};
+                    #if {$mob_kill_action} {
+                        mka $mob[target];
                     } {
-                        #if {$mob_kill_action} {
-                            mka $mob[target];
-                        } {
-                            kill $mob[target];
-                        };
+                        kill $mob[target];
                     };
                 };
                 };

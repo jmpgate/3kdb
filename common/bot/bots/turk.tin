@@ -27,8 +27,8 @@
 #NOP -- takes the next step. Strangers in the room never hold it and never skip it;
 #var bot[hold_for_party] 1;
 
-#NOP -- Room aggro instead of kill turkey 1..n: one [bb pulls every turkey in the;
-#NOP -- room at once, the bot stands there the round (2 second wait), then the glance;
-#NOP -- carries on: loot, party hold or the next step. Respawns get one [bb too.;
+#NOP -- Room aggro: on entering a room that has turkeys the bot fires one [bb that;
+#NOP -- pulls the whole room, waits one round (2 seconds), then the normal flow takes;
+#NOP -- over: any survivor gets the usual kill, loot, party hold or the next step.;
 #var bot[bb_aggro] 1;
 #var bot[bb_cmd] {[bb]};
