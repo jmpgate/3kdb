@@ -14,6 +14,12 @@
 #var bot[foundplayer] 0;
 #NOP -- .skip waiting to leave the room, cleared when .botStep takes the step;
 #var bot[skip] 0;
+#NOP -- Party hold. Reset to 0 on every load and turned back on by the bot file after its;
+#NOP -- #read of this file (turk), so it can never leak from one bot into the next.;
+#NOP -- When on and the room is clear but a party member is in it, the bot holds in the;
+#NOP -- room and keeps killing respawns until the last party member leaves, then walks on;
+#var bot[hold_for_party] 0;
+#var bot[hold_party_msg] 0;
 
 #var bot[stats][mobs] 0;
 #var bot[stats][xp] 0;
@@ -120,6 +126,7 @@
     #if {"$botstack_fight" == "1"} {.stack_end};
     #NOP -- Pending kicks would send .bot to the mud once the bot class is gone;
     #undelay {bot_kick};
+    #undelay {bot_party_hold};
     #undelay {bot_restart};
     #undelay {bot_resume};
     #undelay {bot_loop};
@@ -142,6 +149,7 @@
     };
     #var bot[autopause] 0;
     #undelay bot_kick;
+    #undelay bot_party_hold;
     #var bot[paused] 1;
     #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
 };
@@ -157,6 +165,7 @@
             #undelay bot_kick;
             #undelay bot_restart;
             #undelay sew_hold;
+            #undelay bot_party_hold;
             #var sew_holding 0;
             #var bot[paused] 1;
             #var pr_all {};
@@ -190,6 +199,7 @@
         } {
             #var bot[holding] 0;
             #var bot[skip] 0;
+            #var bot[hold_party_msg] 0;
             #var bot_first_in_room_check 1;
             #if {$bot[reverse]} {
                 @oppositeDir{${bot[steps][${bot[step]}]}};
@@ -211,6 +221,23 @@
     #map get roomvnum bot[curVnum];
     #var bot[walk] 0;
     #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+};
+
+#NOP -- Party hold helper (pattern of _tickler_armed). Sets _party_in_room_result 1 when any;
+#NOP -- player parsed into the room (room[players], from the -P- lines) is a party member;
+#alias {_party_in_room} {
+    #var _party_in_room_result 0;
+    #if {&room[players][] > 0} {
+        #foreach $room[players][%*] pir_p {
+            #foreach $party[member][%*] pir_m {
+                #if {"$_party_in_room_result" == "0" && "$pir_m[name]" != ""} {
+                    #if {"$pir_p" == "%*$pir_m[name]%*"} {
+                        #var _party_in_room_result 1;
+                    };
+                };
+            };
+        };
+    };
 };
 
 #alias {.determineBotAction} {
@@ -258,8 +285,25 @@
                         .check_room;
                     } {
                         #if $debug[bot] {#echo {<cfa>BOT DEBUG: No mob, no item, no check room - calling .botStep<088>}};
-                        #var bot[walk] 1;
-                        .botStep;
+                        #NOP -- Party hold (turk): the room is clear but a party member is in it,;
+                        #NOP -- so do not step. Stay, glance again in 5 seconds, kill what respawns,;
+                        #NOP -- and walk on the pass the room has no party member left. bot[walk] stays;
+                        #NOP -- 1 so the stuck-resume ticker leaves the hold alone;
+                        #if {"$bot[hold_for_party]" == "1"} {
+                            _party_in_room;
+                        };
+                        #if {"$bot[hold_for_party]" == "1" && "$_party_in_room_result" == "1"} {
+                            #if {"$bot[hold_party_msg]" != "1"} {
+                                #var bot[hold_party_msg] 1;
+                                #echo {<cfb>   BOT HOLDING: PARTY IS IN THE ROOM, KILLING RESPAWNS   <088>};
+                            };
+                            #var bot[walk] 1;
+                            #undelay {bot_party_hold};
+                            #delay {bot_party_hold} {#if {$bot[active] && !$bot[paused] && !$incombat} {glance}} {5};
+                        } {
+                            #var bot[walk] 1;
+                            .botStep;
+                        };
                     };
                 };
             };
@@ -271,6 +315,7 @@
 #NOP -- A necromancer with a bloodarc up stays until it ends: .bloodarcEnd restarts the bot and the pending skip walks on;
 #alias {.skip} {
     #undelay {bot_kick};
+    #undelay {bot_party_hold};
     #undelay {bot_restart};
     #undelay {bot_resume};
     #var bot[foundmob] 0;
