@@ -20,6 +20,12 @@
 #NOP -- room and keeps killing respawns until the last party member leaves, then walks on;
 #var bot[hold_for_party] 0;
 #var bot[hold_party_msg] 0;
+#NOP -- Room aggro (turk). Reset on every load and turned back on by the bot file;
+#NOP -- after its #read of this file. When on, the kill line becomes one room wide;
+#NOP -- command (bot[bb_cmd]) that pulls every listed mob at once instead of;
+#NOP -- kill <mob> one at a time, then a 2 second wait and a glance continue the room;
+#var bot[bb_aggro] 0;
+#var bot[bb_cmd] {};
 
 #var bot[stats][mobs] 0;
 #var bot[stats][xp] 0;
@@ -127,6 +133,7 @@
     #NOP -- Pending kicks would send .bot to the mud once the bot class is gone;
     #undelay {bot_kick};
     #undelay {bot_party_hold};
+    #undelay {bot_bb_wait};
     #undelay {bot_restart};
     #undelay {bot_resume};
     #undelay {bot_loop};
@@ -150,6 +157,7 @@
     #var bot[autopause] 0;
     #undelay bot_kick;
     #undelay bot_party_hold;
+    #undelay bot_bb_wait;
     #var bot[paused] 1;
     #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
 };
@@ -166,6 +174,7 @@
             #undelay bot_restart;
             #undelay sew_hold;
             #undelay bot_party_hold;
+            #undelay bot_bb_wait;
             #var sew_holding 0;
             #var bot[paused] 1;
             #var pr_all {};
@@ -269,10 +278,21 @@
                 };
 
                 #if {!$bot[aggro-mob]} {
-                    #if {$mob_kill_action} {
-                        mka $mob[target];
+                    #if {"$bot[bb_aggro]" == "1"} {
+                        #NOP -- Room aggro bot (turk): one room wide command pulls every mob in the;
+                        #NOP -- room at once instead of kill <mob> per mob. The 2 second wait is the;
+                        #NOP -- round we stand there while they get to us, then the glance carries on.;
+                        #NOP -- aggro-mob keeps this to once per aggro round: while they are on us;
+                        #NOP -- this line is skipped, corpsetrig and the fight engine finish the job;
+                        $bot[bb_cmd];
+                        #undelay {bot_bb_wait};
+                        #delay {bot_bb_wait} {#if {$bot[active] && !$bot[paused]} {glance}} {2};
                     } {
-                        kill $mob[target];
+                        #if {$mob_kill_action} {
+                            mka $mob[target];
+                        } {
+                            kill $mob[target];
+                        };
                     };
                 };
                 };
@@ -316,6 +336,7 @@
 #alias {.skip} {
     #undelay {bot_kick};
     #undelay {bot_party_hold};
+    #undelay {bot_bb_wait};
     #undelay {bot_restart};
     #undelay {bot_resume};
     #var bot[foundmob] 0;
