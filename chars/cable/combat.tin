@@ -54,6 +54,7 @@
 #NOP -- blast, flaming shroud. Each one needs its strategy on (tp.dm, tp.bb, tp.fs), and dm also needs the dm power in the;
 #NOP -- maintained list (tp.dm sets both). A flag per fight stops repeats: mob[demoralize] and mob[flaming_shroud] are set by;
 #NOP -- the game messages and reset at the end of a fight by 3kdb, mob[brilliant_blast] is ours and is set in react.tin.;
+#NOP -- They are also cleared when the bot leaves a mob alive (see _cable_next_mob_reset below), not just on death;
 #NOP -- This is the one per round version: a cast here sets action_round, so the rest of the heartbeat waits for the next round. With the batch strategy on (tp.batch, batch.tin) _cable_batch_start sends these together instead, up to the action cap, and the aliases below are skipped.;
 #NOP ======================================================================;
 
@@ -207,7 +208,7 @@
 };
 
 #alias {_cable_start_powers} {
-    #if {$mip[round] > 0 && $mip[round] <= 6 && $action_round < $mip[round] && !$my[dead]} {
+    #if {$mip[round] > 0 && ($mip[round] <= 6 || $cable_debuff_reset == 1) && $action_round < $mip[round] && !$my[dead]} {
         _cable_strategy_on {demoralize};
         #var cable_dm_on $cable_strat_on;
         _cable_strategy_on {bblast};
@@ -232,6 +233,27 @@
 #NOP -- Has this fight already queued the opener? Cleared whenever you are out of combat.;
 #var cable_opener_fired 0;
 #list cable_cmdq clear;
+
+#NOP -- New mob boundary for the per-mob debuffs (demoralize, brilliant blast, flaming shroud, recalls). The death and out of;
+#NOP -- combat resets miss when the tickler leaves a mob alive: no corpse line, no out of combat beat, and the bot starts on;
+#NOP -- the next mob in the room right away. Both the tickle and the registered-kill pause write botTickler 0 (common/strategy.tin;
+#NOP -- and common/bot/generic.tin), so the write is the transition signal. The next _cable_beat clears the flags and re-arms the;
+#NOP -- start powers outside the round 1 to 6 window. Manual play without the bot keeps the death and out of combat resets.;
+#var cable_next_mob 0;
+#var cable_debuff_reset 0;
+#event {VARIABLE UPDATED botTickler} {
+    #if {"%2" == "botTickler" && "%1" == "0"} {#var cable_next_mob 1};
+};
+
+#alias {_cable_next_mob_reset} {
+    #var mob[demoralize] 0;
+    #var mob[recall_pain] 0;
+    #var mob[recall_agony] 0;
+    #var mob[recall_torment] 0;
+    #var mob[flaming_shroud] 0;
+    #var mob[brilliant_blast] 0;
+    #if {&{batch_on} && $batch_on} {_cable_batch_reset};
+};
 
 #NOP -- Called from _player_heartbeat every 2 seconds, before the psicorps heartbeat.;
 #NOP -- RECALL TORMENT CYCLER (strategy rtorment, tp.rtorm). Casts recall torment in the first round of every fight, then every cable_torm_every rounds (default 10).;
@@ -292,6 +314,12 @@
         #if {"$cable_rv" != "$cable_bb_room"} {#var cable_bb_room 0};
     };
     #if {$incombat} {
+        #NOP -- A mob was just tickled or killed (see _cable_next_mob_reset): the debuff flags belonged to that mob, clear them before this mob's powers run;
+        #if {$cable_next_mob} {
+            #var cable_next_mob 0;
+            _cable_next_mob_reset;
+            #var cable_debuff_reset 1;
+        };
         #NOP -- Mayor stun first (his blind), then the recall torment cycler, before anything else in the round;
         _cable_mayor;
         _cable_torment;
@@ -336,6 +364,8 @@
         #var cable_torm_last 0;
         _cable_batch_reset;
         #var mob[brilliant_blast] 0;
+        #var cable_debuff_reset 0;
+        #var cable_next_mob 0;
         #list cable_cmdq clear;
     };
 };
