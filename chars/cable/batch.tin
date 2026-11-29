@@ -69,7 +69,7 @@
 
 #NOP -- Demoralize, brilliant blast and flaming shroud in the first rounds of a fight. Same conditions as _cable_start_powers in combat.tin, with a batch flag so one round can send several;
 #alias {_cable_batch_start} {
-    #if {$mip[round] <= 6} {
+    #if {$mip[round] <= 6 || $cable_debuff_reset == 1} {
         _cable_strategy_on {demoralize};
         #var cable_dm_on $cable_strat_on;
         _cable_strategy_on {bblast};

@@ -37,6 +37,8 @@
         #var bot[foundobject] 0;
         #var bot[foundplayer] 0;
         #var bot[aggro-mob] 0;
+        #var bot[tickled] 0;
+        #var bot[tickled_n] {};
         #NOP -- Set a delay that if no new room is received for 10 seconds, assume bot is not walking;
         #delay botWalkCheck {#var bot[walking] 0} {10};
     };
@@ -356,8 +358,11 @@
         } {
             #NOP -- THIS SECTION HANDLES BOT MOBS AND MOBS OTHER THAN MAGE SUMMONS;
             #if $bot[active] {
+                #var tickler_mobhp 100;
+                #regex {%1} {[%d%]} {#var tickler_mobhp &1};
+                #var tickler_low 0;
                 #foreach $bot[mobs][%*] botmob {
-                    #if !$bot[foundmob] {
+                    #if {!$bot[foundmob] && !$tickler_low} {
                         #NOP -- Optional {room} in a botmobs entry: a regexp on the room name, the mob only counts in a matching room;
                         #var botmob_ok 1;
                         #NOP -- Optional {vnum} field: the mob only counts in that room, read from the mapper (room[name] can still be empty when the mob line comes in);
@@ -379,11 +384,20 @@
                         };
                         #if {$botmob_ok} {
                         #regexp {$mob[long]} {%i$botmob[long]} {
-                            #if $debug[bot] {#echo {<cfa>DEBUG BOT: MOB FOUND $mob[long] MATCHED $botmob[long]}};
-                            #if $debug[bot] {#echo {<cfa>DEBUG BOT: SETTING TARGET TO $botmob[target]}};
-                            #var bot[foundmob] 1;
-                            #var mob[target] $botmob[target];
-                            #var botTarget 1;
+                            checkStrategy {tickler} {.ticklerRoomCheck};
+                            #if {$tickler_low} {
+                                #math bot[tickled_n][$botmob[target]] {$bot[tickled_n][$botmob[target]] + $foundTimes};
+                            } {
+                                #if $debug[bot] {#echo {<cfa>DEBUG BOT: MOB FOUND $mob[long] MATCHED $botmob[long]}};
+                                #if $debug[bot] {#echo {<cfa>DEBUG BOT: SETTING TARGET TO $botmob[target]}};
+                                #var bot[foundmob] 1;
+                                #var mob[target] $botmob[target];
+                                #if {$bot[tickled_n][$botmob[target]] > 0} {
+                                    #math tmpTickledN {$bot[tickled_n][$botmob[target]] + 1};
+                                    #var mob[target] {$botmob[target] $tmpTickledN};
+                                };
+                                #var botTarget 1;
+                            };
                         };
                         };
                     };

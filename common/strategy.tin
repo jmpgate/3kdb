@@ -7,6 +7,10 @@
 #var iprime_round 1;
 #var subjugate_toggle 1;
 #var botTickler 1;
+#var tickler {};
+#var tickler_rate 0.0;
+#var tickler_rate 0.0;
+#var tickler_left {{name}{}{hp}{0}};
 #NOP -- rolm_owl_late 1: touch the owl rune when the target is down to rolm_owl_hp percent, not in rounds 3 to 5 (default 0 = old behavior);
 #var rolm_owl_late 0;
 #var rolm_owl_hp 5;
@@ -23,7 +27,7 @@
     #foreach $strategyList[%*] item {
         #NOP -- The tickler description is built here so it always shows the live value, even after reload;
         #if {"$item[name]" == "tickler"} {
-            formatStrategy {$item[name]} {Bot: Leave mobs at $tickler_hp%};
+            formatStrategy {$item[name]} {Bot: Leave mobs a round or two early, never below $tickler_hp%};
         } {
             formatStrategy {$item[name]} {$item[description]};
         };
@@ -52,7 +56,7 @@
                 #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
                 #showme <caa>----  <fff> %0 is now a <bfd>active<088> <fff>strategy  <caa>  ----<088>;
                 #if {"%0" == "tickler"} {
-                    #showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
+                    #showme {<ccc>        Auto-detects when to leave a mob, never below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
                     #if {&{bot[loop]}} {#var bot[loop] 0};
                     #if {"$bot[alias]" != ""} {#showme {<ccc>        Bot loop stays <eab>off<088><ccc> while tickler is on<088>};};
                 };
@@ -61,7 +65,7 @@
             #list strategyActive add {{{name} {$tempList[name]} {active} {1}}};
             #showme <caa>----  <fff> %0 is now an <bfd>active<088> <fff>strategy  <caa>  ----<088>;
             #if {"%0" == "tickler"} {
-                #showme {<ccc>        Move on once the target is at or below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
+                #showme {<ccc>        Auto-detects when to leave a mob, never below <bfd>$tickler_hp<088><ccc>% (<bab>tickler N<088><ccc> to change)<088>};
                 #if {&{bot[loop]}} {#var bot[loop] 0};
                 #if {"$bot[alias]" != ""} {#showme {<ccc>        Bot loop stays <eab>off<088><ccc> while tickler is on<088>};};
             };
@@ -110,7 +114,7 @@
     };
 };
 
-#NOP -- tickler [percent]: show or set the HP percent the tickler strategy moves on at (see _strategy_heartbeat below);
+#NOP -- tickler [percent]: show or set the hard floor for the tickler strategy; the leave percent is auto-detected per mob but never below this (see .ticklerRound below);
 #alias tickler {
     #if {"%0" == ""} {
         #var tickler_state <ffb>inactive<088>;
@@ -119,7 +123,7 @@
                 #if {"$tickler_item[name]" == "tickler"} {#var tickler_state <afa>active<088>};
             };
         };
-        #showme {<bab>Tickler<088> moves on once the target is at or below <bfd>$tickler_hp<088>%.  The strategy is $tickler_state<088>.};
+        #showme {<bab>Tickler<088> auto-detects when to leave a mob, <bfd>never below $tickler_hp<088>%<088>.  The strategy is $tickler_state<088>.};
         #showme {<bab>tickler N<088> sets it (1 to 99), <bab>strategy tickler<088> arms or disarms it};
     } {
         #format tickler_set {%d} {%0};
@@ -128,7 +132,7 @@
         } {
             #var tickler_hp $tickler_set;
             #NOP -- strategy-list builds the tickler row from tickler_hp itself (a #var on an indexed list item appends a phantom row, tested);
-            #showme {<caa>----  <fff> Tickler will move on once the target is at or below <bfd>$tickler_hp<088><fff>%  <caa>  ----<088>};
+            #showme {<caa>----  <fff> Tickler will never leave a mob above <bfd>$tickler_hp<088><fff>% (it auto-detects, never below this)  <caa>  ----<088>};
             #if {"$draw[strategy][active]" == "on"} {_caption_data_strategy};
         };
     };
@@ -141,7 +145,7 @@
 #list strategyList add {{{guild} {all} {name} {rolm}    {active} {0} {description} {Automatically use owl & raven runes}}};
 #list strategyList add {{{guild} {all} {name} {rolm1}   {active} {0} {description} {ROLM Auto-Use Runes + Offhand Weapon}}};
 #list strategyList add {{{guild} {all} {name} {bplate}  {active} {0} {description} {Blood Plate: Automatically feed}}};
-#list strategyList add {{{guild} {all} {name} {tickler}  {active} {0} {description} {Bot: Leave mobs at $tickler_hp%}}};
+#list strategyList add {{{guild} {all} {name} {tickler}  {active} {0} {description} {Bot: Leave mobs a round or two before they die}}};
 #list strategyList add {{{guild} {all} {name} {coffinDonate}  {active} {0} {description} {Bot: Donate Coffin When Full (after combat ends)}}};
 #list strategyList add {{{guild} {all} {name} {coffinSell}  {active} {0} {description} {Bot: Sell Coffin When Full (after combat ends)}}};
 #list strategyList indexate name;
@@ -167,6 +171,81 @@
     };
 };
 
+#alias {.ticklerRound} {
+    #NOP -- Stack mode (common/bot/stack.tin) holds stack fights itself, a tickle step would walk out of it;
+    #if {"$botstack_fight" == "1"} {#return};
+    #if {"$enemy[hp]" == "" || "$enemy[hp]" == "enemy[hp]"} {#return};
+    #format _tk_now {%U};
+    #math _tk_now {$_tk_now / 1000000.0};
+    #if {"$enemy[name]" != "$tickler[name]" || $enemy[hp] > $tickler[hp] + 10} {
+        #var tickler {{name}{$enemy[name]}{hp}{$enemy[hp]}{round}{$mip[round]}{time}{$_tk_now}{rate}{0.0}{n}{1}};
+    } {
+        #if {$enemy[hp] != $tickler[hp]} {
+            #math _tk_rounds {$mip[round] - $tickler[round]};
+            #if {$_tk_rounds < 1 || $_tk_rounds > 10} {
+                #math _tk_rounds {($_tk_now - $tickler[time] + 1.0) / 2.0};
+                #format _tk_rounds {%d} {$_tk_rounds};
+                #if {$_tk_rounds < 1} {#var _tk_rounds 1};
+            };
+            #math _tk_drop {1.00 * ($tickler[hp] - $enemy[hp]) / $_tk_rounds};
+            #if {$_tk_drop < 0} {#var _tk_drop 0.0};
+            #var _tk_ok 1;
+            #if {$tickler[n] > 2} {
+                #math _tk_cap {3 * $tickler[rate]};
+                #if {$_tk_cap < $tickler[rate] + 4} {#math _tk_cap {$tickler[rate] + 4}};
+                #if {$_tk_drop > $_tk_cap} {#var _tk_ok 0};
+            };
+            #if {$_tk_ok} {
+                #var _tk_k $tickler[n];
+                #if {$_tk_k > 4} {#var _tk_k 4};
+                #math tickler[rate] {$tickler[rate] + ($_tk_drop - $tickler[rate]) / $_tk_k};
+                #var tickler[hp] $enemy[hp];
+                #var tickler[round] $mip[round];
+                #var tickler[time] $_tk_now;
+                #math tickler[n] {$tickler[n] + 1};
+                #if {$tickler[n] > 2 && $tickler[rate] <= 5} {#var tickler_rate $tickler[rate]};
+            };
+        };
+    };
+    #var _tk_hp $tickler[hp];
+    #if {$tickler[n] > 2} {
+        #math _tk_leave {2 * $tickler[rate] + 1};
+        #math _tk_gone {($_tk_now - $tickler[time]) / 2.0};
+        #if {$_tk_gone >= 2} {#math _tk_hp {$tickler[hp] - $tickler[rate] * $_tk_gone}};
+    } {
+        #math _tk_leave {2 * $tickler_rate + 1};
+        #if {$_tk_leave < 3} {#var _tk_leave 3};
+    };
+    #NOP -- tickler_hp (set with: tickler <n>) is a hard floor: the leave percent is auto-detected but never below it;
+    #if {$_tk_leave < $tickler_hp} {#var _tk_leave $tickler_hp};
+    #if {"$debug[strategy]" == "1"} {#echo {<efc>TICKLER: hp='$enemy[hp]' est=$_tk_hp leave<=$_tk_leave rate=$tickler[rate] stepReady=$botTickler<088>}};
+    #if {$_tk_hp <= $_tk_leave && $botTickler} {
+        #format _tk_rate {%.1f} {$tickler[rate]};
+        #if {$_tk_hp == $tickler[hp]} {#var _tk_at $tickler[hp]} {#format _tk_at {about %d} {$_tk_hp}};
+        #showme <acf>----- TICKLED $enemy[name] at $_tk_at% (avg $_tk_rate% a round) -----<088>;
+        #var botTickler 0;
+        #var tickler_left {{name}{$enemy[name]}{hp}{$tickler[hp]}};
+        #var tickler {};
+        .bot;
+        #delay {bot_tickler} {#var botTickler 1} {4};
+    };
+};
+
+#alias {.ticklerRoomCheck} {
+    #if {!$bot[active]} {#return};
+    #if {"$botstack_fight" == "1"} {#return};
+    #math _tk_leave {2 * $tickler_rate + 2};
+    #if {$_tk_leave < 4} {#var _tk_leave 4};
+    #if {$_tk_leave < $tickler_hp} {#var _tk_leave $tickler_hp};
+    #if {$tickler_mobhp <= $_tk_leave || ($tickler_mobhp <= $tickler_left[hp] + 2 && "$tickler_left[name]" == "$mob[long]%*")} {
+        #showme <acf>----- TICKLER: $mob[long] is already at $tickler_mobhp%, leaving it -----<088>;
+        #var tickler_low 1;
+        #var bot[tickled] 1;
+        #var botTickler 0;
+        #delay {bot_tickler} {#var botTickler 1} {4};
+    };
+};
+
 #alias {_strategy_heartbeat} {
     #if {!$idle_flag} {
         #NOP -- juggernaut;
@@ -174,23 +253,15 @@
             #var mech_toggle 0;
         };
 
+        #NOP -- Mob Tickler, leave them a round or two before they die;
+        #if {$bot[active] && $incombat} {
+            checkStrategy {tickler} {.ticklerRound};
+        };
+
         #if {$action_round < $mip[round]} {
 
             #NOP -- Stack mode fight (common/bot/stack.tin): ww once per game round;
             #if {"$botstack_fight" == "1"} {.stack_round};
-
-            #NOP -- Mob Tickler/Leave them at tickler_hp percent (set with: tickler <n>);
-            #NOP -- Not while stack mode (common/bot/stack.tin) is holding a stack fight, stepping would walk out of it;
-            #if {$bot[active] && $incombat && "$botstack_fight" != "1"} {
-                checkStrategy {tickler} {
-                    #if {"$debug[strategy]" == "1"} {#echo {<efc>TICKLER CHECK: hp='$enemy[hp]' limit=$tickler_hp stepReady=$botTickler<088>}};
-                    #if {$botTickler && "$enemy[hp]" != "" && "$enemy[hp]" != "enemy[hp]" && $enemy[hp] > 0 && $enemy[hp] <= $tickler_hp} {
-                        #var botTickler 0;
-                        .botStep;
-                        #delay 4 {#var botTickler 1};
-                    };
-                };
-            };
 
             #NOP -- Actions to perform the first rounds of combat;
             #if {$mip[round] >= 1 && $mip[round] <= 3} {

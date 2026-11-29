@@ -14,6 +14,8 @@
 #var bot[foundplayer] 0;
 #NOP -- .skip waiting to leave the room, cleared when .botStep takes the step;
 #var bot[skip] 0;
+#var bot[tickled] 0;
+#var bot[tickled_n] {};
 #NOP -- Party hold. Reset to 0 on every load and turned back on by the bot file after its;
 #NOP -- #read of this file (turk), so it can never leak from one bot into the next.;
 #NOP -- When on and the room is clear but a party member is in it, the bot holds in the;
@@ -295,7 +297,7 @@
                     .pre_fight_actions;
                 };
 
-                #if {!$bot[aggro-mob]} {
+                #if {!$bot[aggro-mob] || $bot[tickled]} {
                     #if {$mob_kill_action} {
                         mka $mob[target];
                     } {
@@ -365,6 +367,8 @@
 #alias {.bot} {#if {$bot[paused] == 0} {..}};
 
 #action {----- BOT REGISTERED KILL -----} {
+    #var botTickler 0;
+    #delay {bot_tickler} {#var botTickler 1} {4};
     #if {"$deathReport[mob_killed]" == "Fire Mite"} {
         #if {"$guild" == "mage"} {cast spell tap on corpse;cast corpse blast};
         #if {"$guild" == "bard"} {perform dirge};
