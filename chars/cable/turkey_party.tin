@@ -1,0 +1,301 @@
+#class {cable_turkeyparty} {kill}
+#class {cable_turkeyparty} {open}
+
+#NOP ======================================================================;
+#NOP -- turkey-party: follow-the-party helper for the Turkey Farm. You follow the;
+#NOP -- party to the Turkey Farm entrance (vnum 27716). The door cannot be walked;
+#NOP -- through on a follow, so the follow ends there. This strategy takes over:;
+#NOP -- it sends enter, answers the farmer prompt (There is a strong possibility...;
+#NOP -- type: I am sure), waits for the arrival inside (vnum 27717), and starts the;
+#NOP -- turkeys bot there. The bot path starts with n, so the north step into the;
+#NOP -- first hunting room is the bot's own first path step. The bot then runs the;
+#NOP -- path (killing turkeys like the party does) while this module watches every;
+#NOP -- room for the party leader. On finding them: .stop the bot, follow <leader>;
+#NOP -- again, and ptell the party you are continuing to follow.;
+#NOP -- Uses the turkeys bot registration (botlist in common/bot/bots.tin) for the;
+#NOP -- file, start vnum and loop, so it follows the real bot data, not a copy.;
+#NOP -- Commands:  strategy turkey-party   arm or disarm;
+#NOP --            turkeyparty             status;
+#NOP --            turkeyparty bot <name>  which bot to run (default turkeys);
+#NOP --            turkeyparty leader <n>  who to look for (clear: leader clear);
+#NOP -- The leader name is resolved in this order: manual override, $following (who;
+#NOP -- you follow, empty after the follow broke at the door), $party_leader (set on;
+#NOP -- a leader change). With none of them the first party member seen in a room;
+#NOP -- counts (party[member], synced by the [PARTY] join lines and members).;
+#NOP -- playercheck is forced off on the started bot: with it on the engine walks;
+#NOP -- past any room with a player in it, which is the opposite of this plan.;
+#NOP -- The beat runs from the cable heartbeat (chars/cable/heartbeat.tin, guarded);
+#NOP -- inside the not-idle section, so nothing moves while you are typing.;
+#NOP ======================================================================;
+
+#var turkeyparty_loaded 1;
+
+#NOP -- entrance and hunt rooms, 27716 -> enter -> 27717 -> n -> first room;
+#var turkeyparty_entrance 27716;
+#var turkeyparty_bot {turkeys};
+#var turkeyparty_leader {};
+#var turkeyparty_start 27717;
+#var turkeyparty_state {wait};
+#var turkeyparty_ts 0;
+#var turkeyparty_hint 0;
+
+#NOP -- Register the strategy once. strategyList comes from common/strategy.tin.;
+#if {&strategyList[] > 0} {
+    #list strategyList indexate name;
+    #list strategyList find {turkey-party} turkeyparty_si;
+    #if {!$turkeyparty_si} {
+        #list strategyList add {{{guild} {all} {name} {turkey-party} {active} {0} {description} {Cable: at the Turkey Farm entrance enter and run the turkeys path until the party leader is found, then stop and follow them}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP -- The farmer confirmation for enter. Two paths can answer it, this action only;
+#NOP -- when the map did not: standing IN 27716 on the map, the exit is registered;
+#NOP -- enter then I am sure, and tt++ auto-sends the second command the moment;
+#NOP -- enter is sent, then moves the position to 27717 itself (verified offline;
+#NOP -- against the real 3k_shared.map: a position in 27716 made the prompt answer;
+#NOP -- twice without this guard). If the position already moved, entry worked and;
+#NOP -- the bot starts right here. Otherwise answer the prompt by hand. Only fires;
+#NOP -- while state is enter, so a bot loop passing its own door never double;
+#NOP -- answers. Priority 4, no 3kdb trigger claims this line (checked on repo).;
+#action {^There is a strong possibility you may die here, if you are sure, please type:} {
+    #if {"$turkeyparty_state" == "enter"} {
+        #map get {roomvnum} {turkeyparty_ap};
+        #if {"$turkeyparty_ap" == "$turkeyparty_start"} {
+            _turkeyparty_start_bot;
+        } {
+            #if {"$turkeyparty_ap" == "$turkeyparty_entrance" || "$turkeyparty_ap" == "0"} {
+                #send {I am sure};
+            };
+        };
+    };
+} {4};
+
+#NOP -- Look the bot alias up in the botlist and put file, start vnum and loop in;
+#NOP -- turkeyparty_botfile, turkeyparty_start, turkeyparty_loop. 1 on success.;
+#alias {_turkeyparty_botinfo} {
+    #var turkeyparty_botok 0;
+    #loop 1 &botlist_alias[] tpbi_i {
+        #if {"$turkeyparty_bot" == "$botlist_alias[$tpbi_i]"} {
+            #var turkeyparty_botok 1;
+            #var turkeyparty_botfile $botlist_file[$tpbi_i];
+            #var turkeyparty_start $botlist_start_vnum[$tpbi_i];
+            #var turkeyparty_loop $botlist_loop[$tpbi_i];
+        };
+    };
+};
+
+#NOP -- Name to look for in turkeyparty_target (empty when unknown).;
+#alias {_turkeyparty_target} {
+    #var turkeyparty_target {};
+    #if {"$turkeyparty_leader" != ""} {
+        #var turkeyparty_target $turkeyparty_leader;
+    } {
+        #if {&{following} && "$following" != ""} {
+            #var turkeyparty_target $following;
+        } {
+            #if {&{party_leader} && "$party_leader" != ""} {
+                #var turkeyparty_target $party_leader;
+            };
+        };
+    };
+};
+
+#NOP -- 1 when turkeyparty_target (or, if empty, any party member) is in the room.;
+#NOP -- room[players] holds the players parsed from the -P- lines, common/room.tin.;
+#NOP -- Same wildcard compare as _party_in_room.;
+#alias {_turkeyparty_hit} {
+    #var turkeyparty_hit 0;
+    #var turkeyparty_found_name {};
+    _turkeyparty_target;
+    #if {&room[players][] > 0} {
+        #if {"$turkeyparty_target" != ""} {
+            #foreach $room[players][%*] tph_p {
+                #if {"$turkeyparty_hit" == "0" && "$tph_p" == "%*$turkeyparty_target%*"} {
+                    #var turkeyparty_hit 1;
+                    #var turkeyparty_found_name {$turkeyparty_target};
+                };
+            };
+        } {
+            #if {&party[member][] > 0} {
+                #foreach $room[players][%*] tph_p {
+                    #foreach $party[member][%*] tph_m {
+                        #if {"$turkeyparty_hit" == "0" && "$tph_p" != "" && "$tph_p" == "%*$tph_m[name]%*"} {
+                            #var turkeyparty_hit 1;
+                            #var turkeyparty_found_name {$tph_m[name]};
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
+
+#NOP -- At the entrance: start the door sequence. enter now, I am sure comes from;
+#NOP -- the prompt action above, the beat watches for the arrival in the start room.;
+#alias {_turkeyparty_enter} {
+    #format {turkeyparty_ts} {%T} {};
+    #var turkeyparty_state {enter};
+    _turkeyparty_target;
+    #if {"$turkeyparty_target" == ""} {
+        #echo {<cfa>turkey-party: no leader name known, the first party member seen will count (set one with: turkeyparty leader <name>)<088>};
+    };
+    #echo {<cfa>turkey-party: at the Turkey Farm entrance, entering<088>};
+    #send {enter};
+};
+
+#NOP -- Arrived in the bot start room. Start the bot here, same body as the +alias;
+#NOP -- in common/bot/bots.tin minus the walk to the start room (we are standing in;
+#NOP -- it). playercheck goes off so the bot fights through rooms instead of walking;
+#NOP -- past players, and the first path step (n) is the north into the farm.;
+#alias {_turkeyparty_start_bot} {
+    #if {"$bot[active]" == "1"} {
+        #var turkeyparty_state {wait};
+        #echo {<cfa>turkey-party: a bot is already running, standing down<088>};
+        #return;
+    };
+    _turkeyparty_botinfo;
+    #if {!$turkeyparty_botok} {
+        #var turkeyparty_state {wait};
+        #echo {<cfa>turkey-party: bot alias $turkeyparty_bot is not in the botlist<088>};
+        #return;
+    };
+    #var bot[alias] $turkeyparty_bot;
+    #var bot[loop] $turkeyparty_loop;
+    _bot_loop_apply;
+    #var bot[playercheck] 0;
+    #var bot[start_vnum] $turkeyparty_start;
+    #var bot[file] $turkeyparty_botfile;
+    #read common/bot/bots/$bot[file].tin;
+    update_xp start;
+    .pre_bot_check;
+    ..;
+    #var turkeyparty_state {bot};
+    #if {"$turkeyparty_target" != ""} {
+        #echo {<cfa>turkey-party: $turkeyparty_bot bot running, looking for $turkeyparty_target<088>};
+    } {
+        #echo {<cfa>turkey-party: $turkeyparty_bot bot running, looking for any party member<088>};
+    };
+};
+
+#NOP -- Found them. Stop the bot, take the follow back up, tell the party.;
+#alias {_turkeyparty_found} {
+    #var turkeyparty_state {wait};
+    .stop;
+    #showme {<afa>==== turkey-party: found $turkeyparty_found_name, bot stopped, continuing to follow $turkeyparty_found_name ====};
+    #send {follow $turkeyparty_found_name};
+    #delay {turkeyparty_ptell} {#send {ptell Found $turkeyparty_found_name, continuing to follow}} {2};
+};
+
+#NOP -- Called from the cable heartbeat (about every 2 seconds, only while not idle).;
+#alias {_turkeyparty_beat} {
+    #var turkeyparty_tp_on 0;
+    #if {&strategyActive[] > 0} {
+        #foreach $strategyActive[%*] tpb_s {
+            #if {"$tpb_s[name]" == "turkey-party"} {#var turkeyparty_tp_on 1};
+        };
+    };
+    #if {!$turkeyparty_tp_on} {
+        #if {"$turkeyparty_state" != "wait"} {
+            #var turkeyparty_state {wait};
+            #echo {<cfa>turkey-party: disarmed (strategy off)<088>};
+        };
+        #var turkeyparty_hint 0;
+        #return;
+    };
+    #format {turkeyparty_now} {%T} {};
+    #map get {roomvnum} {turkeyparty_live};
+    #if {"$turkeyparty_state" == "wait"} {
+        #if {"$turkeyparty_live" == "$turkeyparty_entrance" && &{bot[active]} == 0} {
+            #if {&party[member][] == 0 && &{following} == 0 && "$turkeyparty_leader" == ""} {
+                #if {"$turkeyparty_hint" != "1"} {
+                    #var turkeyparty_hint 1;
+                    #echo {<cfa>turkey-party: at the entrance but no party is known (not following, party list empty), not entering<088>};
+                };
+            } {
+                #if {$turkeyparty_now >= $turkeyparty_ts + 15} {
+                    _turkeyparty_enter;
+                };
+            };
+        } {
+            #var turkeyparty_hint 0;
+        };
+    } {
+        #if {"$turkeyparty_state" == "enter"} {
+            #if {"$turkeyparty_live" == "$turkeyparty_start"} {
+                _turkeyparty_start_bot;
+            } {
+                #if {"$turkeyparty_live" != "$turkeyparty_entrance"} {
+                    #var turkeyparty_state {wait};
+                    #echo {<cfa>turkey-party: left the entrance before getting in, standing down<088>};
+                } {
+                    #if {$turkeyparty_now >= $turkeyparty_ts + 45} {
+                        #var turkeyparty_state {wait};
+                        #echo {<cfa>turkey-party: still at the entrance after 45 seconds, standing down<088>};
+                    };
+                };
+            };
+        } {
+            #if {"$turkeyparty_state" == "bot"} {
+                #if {"$bot[active]" != "1"} {
+                    #var turkeyparty_state {wait};
+                    #echo {<cfa>turkey-party: bot stopped, standing down<088>};
+                } {
+                    _turkeyparty_hit;
+                    #if {"$turkeyparty_hit" == "1"} {
+                        _turkeyparty_found;
+                    };
+                };
+            };
+        };
+    };
+};
+
+#alias {turkeyparty} {
+    #switch {"%1"} {
+        #case {"bot"} {
+            #if {"%2" == ""} {
+                #echo {<cfa>turkey-party: usage: turkeyparty bot <alias> (the farm bot is turkeys)<088>};
+            } {
+                #var turkeyparty_bot {%2};
+                _turkeyparty_botinfo;
+                #if {$turkeyparty_botok} {
+                    #echo {<afa>turkey-party: bot set to %2 (file $turkeyparty_botfile, start $turkeyparty_start, loop $turkeyparty_loop)<088>};
+                } {
+                    #echo {<cfa>turkey-party: %2 is not in the botlist, keeping it anyway<088>};
+                };
+            };
+        };
+        #case {"leader"} {
+            #if {"%2" == "" || "%2" == "clear"} {
+                #var turkeyparty_leader {};
+                #echo {<afa>turkey-party: leader override cleared (will use following, party leader, then any party member)<088>};
+            } {
+                #format {turkeyparty_leader} {%n} {%2};
+                #echo {<afa>turkey-party: will look for $turkeyparty_leader<088>};
+            };
+        };
+        #case {""} {
+            _turkeyparty_target;
+            #showme {<ffb>   turkey-party   <088>};
+            #var turkeyparty_strat <ffb>off<088>;
+            #if {&strategyActive[] > 0} {
+                #foreach $strategyActive[%*] tpc_s {
+                    #if {"$tpc_s[name]" == "turkey-party"} {#var turkeyparty_strat <afa>on<088>};
+                };
+            };
+            #showme {  strategy: $turkeyparty_strat   state: <bfd>$turkeyparty_state<088>   bot: <bfd>$turkeyparty_bot<088> (start $turkeyparty_start)};
+            #if {"$turkeyparty_target" != ""} {
+                #showme {  looking for: <bfd>$turkeyparty_target<088>   party members known: &party[member][]};
+            } {
+                #showme {  looking for: <bfd>any party member<088>   party members known: &party[member][]};
+            };
+            #showme {  entrance room: $turkeyparty_entrance   follow: &{following}};
+        };
+        #default {
+            #echo {<cfa>turkey-party: turkeyparty (status), turkeyparty bot <alias>, turkeyparty leader <name><088>};
+        };
+    };
+};
+
+#class {cable_turkeyparty} {close}
