@@ -6,26 +6,31 @@
 #NOP -- party to the Turkey Farm entrance (vnum 27716). The door cannot be walked;
 #NOP -- through on a follow, so the follow ends there. This strategy takes over:;
 #NOP -- it sends enter, answers the farmer prompt (There is a strong possibility...;
-#NOP -- type: I am sure), waits for the arrival inside (vnum 27717), and starts the;
-#NOP -- turkeys bot there. The bot path starts with n, so the north step into the;
-#NOP -- first hunting room is the bot's own first path step. The bot then runs the;
-#NOP -- path (killing turkeys like the party does) while this module watches every;
-#NOP -- room for the party leader. On finding them: .stop the bot, follow <leader>;
-#NOP -- again, and ptell the party you are continuing to follow.;
-#NOP -- Uses the turkeys bot registration (botlist in common/bot/bots.tin) for the;
-#NOP -- file, start vnum and loop, so it follows the real bot data, not a copy.;
+#NOP -- type: I am sure), waits for the arrival inside (vnum 27717), then walks the;
+#NOP -- turkeys bot path without fighting: it loads the real bot (file, start vnum;
+#NOP -- and loop come from the botlist and the bot file, not a copy), pauses the;
+#NOP -- engine and clears its mob list so no room is ever stopped in, then steps the;
+#NOP -- path itself, one room per heartbeat. Every new room gets a [bb first (the;
+#NOP -- raw battlecry-all aggro, same convention as the czodiac follow in react.tin);
+#NOP -- so the turkeys light up after you while you keep walking, and the loop step;
+#NOP -- (out, enter, I am sure) keeps it circling the farm. Watching every room;
+#NOP -- for the party leader. On finding them: .stop, follow <Name> again, and a;
+#NOP -- we continue following.;
 #NOP -- Commands:  strategy turkey-party   arm or disarm;
 #NOP --            turkeyparty             status;
-#NOP --            turkeyparty bot <name>  which bot to run (default turkeys);
+#NOP --            turkeyparty bot <name>  which bot path to walk (default turkeys);
 #NOP --            turkeyparty leader <n>  who to look for (clear: leader clear);
 #NOP -- The leader name is resolved in this order: manual override, $following (who;
 #NOP -- you follow, empty after the follow broke at the door), $party_leader (set on;
 #NOP -- a leader change). With none of them the first party member seen in a room;
 #NOP -- counts (party[member], synced by the [PARTY] join lines and members).;
-#NOP -- playercheck is forced off on the started bot: with it on the engine walks;
-#NOP -- past any room with a player in it, which is the opposite of this plan.;
-#NOP -- The beat runs from the cable heartbeat (chars/cable/heartbeat.tin, guarded);
-#NOP -- inside the not-idle section, so nothing moves while you are typing.;
+#NOP -- playercheck is forced off on the loaded bot and the engine is paused, so it;
+#NOP -- can never grab a fight or start walking on its own. The only mover is the;
+#NOP -- walker here, and it only moves from the cable heartbeat, so nothing runs;
+#NOP -- while you are typing. Braced path steps (the loop back through the entrance);
+#NOP -- are exploded and sent as separate lines, and the 3k_shared.map enter plus;
+#NOP -- I am sure exit may answer the farmer prompt by itself. The prompt action;
+#NOP -- below notices that and does not answer twice.;
 #NOP ======================================================================;
 
 #var turkeyparty_loaded 1;
@@ -38,13 +43,18 @@
 #var turkeyparty_state {wait};
 #var turkeyparty_ts 0;
 #var turkeyparty_hint 0;
+#NOP -- walker: last room seen, next path step index, earliest next step, stuck watch;
+#var turkeyparty_v 0;
+#var turkeyparty_i 1;
+#var turkeyparty_due 0;
+#var turkeyparty_stuck 0;
 
 #NOP -- Register the strategy once. strategyList comes from common/strategy.tin.;
 #if {&strategyList[] > 0} {
     #list strategyList indexate name;
     #list strategyList find {turkey-party} turkeyparty_si;
     #if {!$turkeyparty_si} {
-        #list strategyList add {{{guild} {all} {name} {turkey-party} {active} {0} {description} {Cable: at the Turkey Farm entrance enter and run the turkeys path until the party leader is found, then stop and follow them}}};
+        #list strategyList add {{{guild} {all} {name} {turkey-party} {active} {0} {description} {Cable: at the Turkey Farm entrance enter, walk the turkeys path aggroing each room with bb without stopping to fight until the party leader is found, then stop and follow them}}};
         #list strategyList indexate name;
     };
 };
@@ -55,9 +65,9 @@
 #NOP -- enter is sent, then moves the position to 27717 itself (verified offline;
 #NOP -- against the real 3k_shared.map: a position in 27716 made the prompt answer;
 #NOP -- twice without this guard). If the position already moved, entry worked and;
-#NOP -- the bot starts right here. Otherwise answer the prompt by hand. Only fires;
-#NOP -- while state is enter, so a bot loop passing its own door never double;
-#NOP -- answers. Priority 4, no 3kdb trigger claims this line (checked on repo).;
+#NOP -- the walker starts right here. Otherwise answer the prompt by hand. Only;
+#NOP -- fires while state is enter: during the walk the path's own loop step carries;
+#NOP -- the answer. Priority 4, no 3kdb trigger claims this line (checked on repo).;
 #action {^There is a strong possibility you may die here, if you are sure, please type:} {
     #if {"$turkeyparty_state" == "enter"} {
         #map get {roomvnum} {turkeyparty_ap};
@@ -144,10 +154,13 @@
     #send {enter};
 };
 
-#NOP -- Arrived in the bot start room. Start the bot here, same body as the +alias;
-#NOP -- in common/bot/bots.tin minus the walk to the start room (we are standing in;
-#NOP -- it). playercheck goes off so the bot fights through rooms instead of walking;
-#NOP -- past players, and the first path step (n) is the north into the farm.;
+#NOP -- Arrived in the bot start room. Load the bot (same body as the +alias in;
+#NOP -- common/bot/bots.tin minus the walk to the start room, we are standing in it);
+#NOP -- then PAUSE it and clear its mob list: the engine never fights and never;
+#NOP -- moves, it only holds the path in bot[steps] that the walker below walks.;
+#NOP -- playercheck off too, so even a manual .unpause cannot make it wander off.;
+#NOP -- The engine is deliberately not kicked (no ..): the walker sends step 1 (n);
+#NOP -- as its first move once it has seen the start room.;
 #alias {_turkeyparty_start_bot} {
     #if {"$bot[active]" == "1"} {
         #var turkeyparty_state {wait};
@@ -169,12 +182,36 @@
     #read common/bot/bots/$bot[file].tin;
     update_xp start;
     .pre_bot_check;
-    ..;
-    #var turkeyparty_state {bot};
+    #var bot[paused] 1;
+    #list bot[mobs] clear;
+    #var turkeyparty_i 1;
+    #var turkeyparty_v 0;
+    #var turkeyparty_due 0;
+    #var turkeyparty_stuck 0;
+    #var turkeyparty_state {walk};
     #if {"$turkeyparty_target" != ""} {
-        #echo {<cfa>turkey-party: $turkeyparty_bot bot running, looking for $turkeyparty_target<088>};
+        #echo {<cfa>turkey-party: walking the $turkeyparty_bot path, bbing each room, looking for $turkeyparty_target<088>};
     } {
-        #echo {<cfa>turkey-party: $turkeyparty_bot bot running, looking for any party member<088>};
+        #echo {<cfa>turkey-party: walking the $turkeyparty_bot path, bbing each room, looking for any party member<088>};
+    };
+};
+
+#NOP -- Send path step turkeyparty_i. A braced step (the out, enter, I am sure;
+#NOP -- loop back through the entrance) is exploded and its parts sent as lines.;
+#NOP -- Past the last step it wraps to 1: the loop is ours (the paused engine never;
+#NOP -- reaches .botComplete). stuck watches for a step that never arrives.;
+#alias {_turkeyparty_step} {
+    #if {$turkeyparty_i > &bot[steps][]} {
+        #var turkeyparty_i 1;
+    };
+    #var turkeyparty_step {$bot[steps][$turkeyparty_i]};
+    #math turkeyparty_i {$turkeyparty_i + 1};
+    #var turkeyparty_stuck {$turkeyparty_now + 25};
+    #var turkeyparty_due 0;
+    #var turkeyparty_parts {};
+    #list turkeyparty_parts create {$turkeyparty_step};
+    #foreach $turkeyparty_parts[%*] tps_p {
+        #send {$tps_p};
     };
 };
 
@@ -197,7 +234,9 @@
     };
     #if {!$turkeyparty_tp_on} {
         #if {"$turkeyparty_state" != "wait"} {
+            #var turkeyparty_was $turkeyparty_state;
             #var turkeyparty_state {wait};
+            #if {"$turkeyparty_was" == "walk" && "$bot[active]" == "1"} {.stop};
             #echo {<cfa>turkey-party: disarmed (strategy off)<088>};
         };
         #var turkeyparty_hint 0;
@@ -236,7 +275,7 @@
                 };
             };
         } {
-            #if {"$turkeyparty_state" == "bot"} {
+            #if {"$turkeyparty_state" == "walk"} {
                 #if {"$bot[active]" != "1"} {
                     #var turkeyparty_state {wait};
                     #echo {<cfa>turkey-party: bot stopped, standing down<088>};
@@ -244,6 +283,27 @@
                     _turkeyparty_hit;
                     #if {"$turkeyparty_hit" == "1"} {
                         _turkeyparty_found;
+                    } {
+                        #if {"$turkeyparty_live" != "$turkeyparty_v"} {
+                            #NOP -- new room: aggro it (raw battlecry all), step in a second;
+                            #var turkeyparty_v $turkeyparty_live;
+                            #var turkeyparty_due {$turkeyparty_now + 1};
+                            #var turkeyparty_stuck 0;
+                            [bb
+                        } {
+                            #if {$turkeyparty_due > 0 && $turkeyparty_now >= $turkeyparty_due} {
+                                _turkeyparty_step;
+                            } {
+                                #if {$turkeyparty_stuck > 0 && $turkeyparty_now >= $turkeyparty_stuck} {
+                                    #NOP -- a step that never arrived (lag or a blocked door).;
+                                    #NOP -- Send the SAME step again: i was already bumped,;
+                                    #NOP -- after a sent step it is always 2 or more, so no wrap guard is needed.;
+                                    #math turkeyparty_i {$turkeyparty_i - 1};
+                                    #echo {<cfa>turkey-party: no move for 25 seconds, repeating the step<088>};
+                                    _turkeyparty_step;
+                                };
+                            };
+                        };
                     };
                 };
             };
@@ -285,6 +345,9 @@
                 };
             };
             #showme {  strategy: $turkeyparty_strat   state: <bfd>$turkeyparty_state<088>   bot: <bfd>$turkeyparty_bot<088> (start $turkeyparty_start)};
+            #if {"$turkeyparty_state" == "walk"} {
+                #showme {  walking: step <bfd>$turkeyparty_i<088> of &bot[steps][]   room: $turkeyparty_v};
+            };
             #if {"$turkeyparty_target" != ""} {
                 #showme {  looking for: <bfd>$turkeyparty_target<088>   party members known: &party[member][]};
             } {
