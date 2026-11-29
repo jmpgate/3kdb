@@ -392,10 +392,13 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
 #alias .ahelm {go zodiacs;w;buytat;e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
 
 #NOP -- .tfarm: primitive Turkey Farm stepper, no bot engine. Maps to the farm start;
-#NOP -- (27717), then for every step of the path: send the step, send [bb right after;
-#NOP -- (the mud processes them in order, so the bb lands in the room just entered);
-#NOP -- and wait one round (tfarm[wait] seconds). Walks the whole path once and stops.;
-#NOP -- .tfarmstop cancels. It refuses while a bot is loaded so the two never double up.;
+#NOP -- (27717), then runs the path: send the step, send [bb right after it (the mud;
+#NOP -- processes them in order, so the bb lands in the room just entered), and go on;
+#NOP -- to the next step at once. There is no per-room wait, tfarm[wait] defaults to 0.;
+#NOP -- The only pacing is the stam gate: every 4 bbed rooms waits one round;
+#NOP -- (tfarm[round] seconds, default 2) so the bb does not fire too often and drain stam.;
+#NOP -- Walks the whole path once and stops. .tfarmstop cancels. It refuses while a bot;
+#NOP -- is loaded so the two never double up.;
 #alias {.tfarm} {
     #if {"$tfarm[on]" == "1"} {
         #showme {<cfa>tfarm: already running, .tfarmstop to stop<088>};
@@ -406,11 +409,27 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
             #list tfarm[steps] clear;
             #list tfarm[steps] create {n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;exit;enter;n;e;e;n;w;w;n;e;e;n;w;w;n;e;e;s;s;w;w;s;s;s};
             #var tfarm[i] 1;
+            #var tfarm[bb] 0;
             #var tfarm[on] 1;
-            #if {&{tfarm[wait]} == 0} {#var tfarm[wait] 2};
+            #if {&{tfarm[wait]} == 0} {#var tfarm[wait] 0};
+            #if {&{tfarm[round]} == 0} {#var tfarm[round] 2};
             #map run 27717;
-            #echo {<cfa>tfarm: running to the farm start, &tfarm[steps][] steps, [bb per room, $tfarm[wait]s per round<088>};
-            #delay {tfarm_start} {#if {"$tfarm[on]" == "1"} {[bb;.tfarmStep}} {4};
+            #echo {<cfa>tfarm: running to the farm start, &tfarm[steps][] steps, [bb per room, one round hold every 4<088>};
+            #delay {tfarm_start} {#if {"$tfarm[on]" == "1"} {[bb;_tfarm_after_bb}} {4};
+        };
+    };
+};
+#NOP -- Just bbed one room (the start room counts). Every 4th bb holds one round;
+#NOP -- otherwise it moves on at once, or after tfarm[wait] seconds when that is set.;
+#alias {_tfarm_after_bb} {
+    #math tfarm[bb] {$tfarm[bb] + 1};
+    #if {$tfarm[bb] % 4 == 0} {
+        #delay {tfarm_step} {.tfarmStep} {$tfarm[round]};
+    } {
+        #if {$tfarm[wait] > 0} {
+            #delay {tfarm_step} {.tfarmStep} {$tfarm[wait]};
+        } {
+            .tfarmStep;
         };
     };
 };
@@ -424,7 +443,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
     ${tfarm[steps][${tfarm[i]}]};
     #math tfarm[i] {$tfarm[i] + 1};
     [bb;
-    #delay {tfarm_step} {.tfarmStep} {$tfarm[wait]};
+    _tfarm_after_bb;
 };
 #alias {.tfarmstop} {
     #undelay {tfarm_start};
