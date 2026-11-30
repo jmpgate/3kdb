@@ -523,6 +523,7 @@
 .add_bot {turk} {turk} {Turkey Farm: [bb room aggro, holds for party} {27717} {1} {0};
 .add_bot {grocery} {grocery} {Grocery Store} {302} {1} {1};
 .add_bot {hippie} {hippie} {Hippie Commune} {1166} {1} {1};
+.add_bot {deathtaco} {deathtaco} {Death Taco: grab and kill ingredients} {6508} {0} {0};
 
 
 #class {botlist} {close}
