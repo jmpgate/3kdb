@@ -22,13 +22,13 @@
 #NOP -- Line 1: H: 2550/2986 S: 4/434 C: 100.00% F: 0.00% Dr: 14% D: 5/6 E: 9356;
 #action {^H: %d/%d S: %d/%d%*} {
     #if $gags[hpbar] {#line gag};
-    _jedi_hpbar_scan {line1} {%0};
+    _jedi_hpbar_scan {%0};
 } {2};
 
 #NOP -- Line 2: De: SsRPD  Ch: 100.00% Gx:  33.70% Fm: 1/1 Ss: 3/3 Ds: 0;
 #action {^De: %w%*} {
     #if $gags[hpbar] {#line gag};
-    _jedi_hpbar_scan {line2} {%0};
+    _jedi_hpbar_scan {%0};
 } {2};
 
 #NOP -- Word scan copied from common/guilds/bard/hpbar.tin: the mud pads fields
@@ -47,22 +47,23 @@
         #var _jedi_w {$_jedi_tok[+$_jedi_i]};
         #math _jedi_j {$_jedi_i + 1};
         #var _jedi_v {$_jedi_tok[+$_jedi_j]};
+        #NOP -- Capture groups are braces in the tt++ #regex dialect ({\d+} not (\d+)).;
         #switch {"$_jedi_w"} {
-            #case {"Dr:"} {#regex {$_jedi_v} {^(\d+)\%$} {#var my[diss][time] {&1}}};
-            #case {"D:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[diss][current] {&1}; #var my[diss][max] {&2}}};
-            #case {"E:"} {#regex {$_jedi_v} {^(\d+)$} {#var my[diss][energy] {&1}}};
-            #case {"De:"} {#regex {$_jedi_v} {^[A-Za-z]+$} {#var my[defense][symbols] {&1}}};
+            #case {"Dr:"} {#regex {$_jedi_v} {^{\d+}\%$} {#var my[diss][time] {&1}}};
+            #case {"D:"} {#regex {$_jedi_v} {^{\d+}/{\d+}$} {#var my[diss][current] {&1}; #var my[diss][max] {&2}}};
+            #case {"E:"} {#regex {$_jedi_v} {^{\d+}$} {#var my[diss][energy] {&1}}};
+            #case {"De:"} {#regex {$_jedi_v} {^{[A-Za-z]+}$} {#var my[defense][symbols] {&1}}};
             #case {"Ch:"} {
-                #regex {$_jedi_v} {^(\d+)\.(\d+)\%$} {#var my[lightweapon][charge] {&1.&2}};
-                #regex {$_jedi_v} {^(\d+)\%$} {#var my[lightweapon][charge] {&1}};
+                #regex {$_jedi_v} {^{\d+}\.{\d+}\%$} {#var my[lightweapon][charge] {&1.&2}};
+                #regex {$_jedi_v} {^{\d+}\%$} {#var my[lightweapon][charge] {&1}};
             };
             #case {"Gx:"} {
-                #regex {$_jedi_v} {^(\d+)\.(\d+)\%$} {#var my[gxp] {&1.&2}};
-                #regex {$_jedi_v} {^(\d+)\%$} {#var my[gxp] {&1}};
+                #regex {$_jedi_v} {^{\d+}\.{\d+}\%$} {#var my[gxp] {&1.&2}};
+                #regex {$_jedi_v} {^{\d+}\%$} {#var my[gxp] {&1}};
             };
-            #case {"Fm:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[forcemasks][current] {&1}; #var my[forcemasks][max] {&2}}};
-            #case {"Ss:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[shadowsight][current] {&1}; #var my[shadowsight][max] {&2}}};
-            #case {"Ds:"} {#regex {$_jedi_v} {^(\d+)$} {#var my[darkside][current] {&1}}};
+            #case {"Fm:"} {#regex {$_jedi_v} {^{\d+}/{\d+}$} {#var my[forcemasks][current] {&1}; #var my[forcemasks][max] {&2}}};
+            #case {"Ss:"} {#regex {$_jedi_v} {^{\d+}/{\d+}$} {#var my[shadowsight][current] {&1}; #var my[shadowsight][max] {&2}}};
+            #case {"Ds:"} {#regex {$_jedi_v} {^{\d+}$} {#var my[darkside][current] {&1}}};
         };
     };
 };
