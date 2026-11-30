@@ -11,6 +11,41 @@
 #var split_avail[powers] 1;
 #var split_avail[gxp] 1;
 
+#NOP -- Expand the De: symbol soup (info hpbar on the mud lists the symbols).
+#NOP -- Longest tokens alternate first so Da/Dc/Df/Dh/Ds/EM/Fd/RP/RS win over
+#NOP -- A/C/D/S/s. An unknown symbol stops the scan and is kept raw at the end.;
+#alias {_jedi_defnames} {
+    #var _jedi_s {%1};
+    #var my[defense][names] {};
+    #while {"$_jedi_s" != ""} {
+        #regex {$_jedi_s} {^{(Da|Dc|Df|Dh|Ds|EM|Fd|RP|RS|A|C|D|L|S|s)}} {
+            #var _jedi_top {&1};
+            #replace _jedi_s {^&1} {};
+            #switch {"$_jedi_top"} {
+                #case {"A"}  {#cat my[defense][names] {Accel, }};
+                #case {"C"}  {#cat my[defense][names] {CPain, }};
+                #case {"D"}  {#cat my[defense][names] {Dodge, }};
+                #case {"Da"} {#cat my[defense][names] {DAtt, }};
+                #case {"Dc"} {#cat my[defense][names] {DPain, }};
+                #case {"Df"} {#cat my[defense][names] {DFor, }};
+                #case {"Dh"} {#cat my[defense][names] {DHeal, }};
+                #case {"Ds"} {#cat my[defense][names] {DShld, }};
+                #case {"EM"} {#cat my[defense][names] {EMet, }};
+                #case {"Fd"} {#cat my[defense][names] {Defl, }};
+                #case {"L"}  {#cat my[defense][names] {Lev, }};
+                #case {"RP"} {#cat my[defense][names] {RPsn, }};
+                #case {"RS"} {#cat my[defense][names] {RStun, }};
+                #case {"S"}  {#cat my[defense][names] {GFS, }};
+                #case {"s"}  {#cat my[defense][names] {LFS, }};
+            };
+        } {
+            #if {"$_jedi_s" != ""} {#cat my[defense][names] {$_jedi_s, }};
+            #var _jedi_s {};
+        };
+    };
+    #replace my[defense][names] {{,\s*$}} {};
+};
+
 #alias {_guild_miphp} {
     #var {my[diss][graph]} {@graph{$my[diss][time];100}};
     #var {my[lightweapon][chargestring]} {@graph{$my[lightweapon][charge];100}};
@@ -19,7 +54,8 @@
     #if {"$splitOn[hp]" != "0"} {#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Conc:$gp1/$gp1_max  Force:$gp2/$gp2_max  E:$ehealth}};
     #if {"$splitOn[hbar]" != "0"} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Conc:$my[gp1][graph] Force:$my[gp2][graph] E:$enemy[graph]}};
     #if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {Charge:$my[lightweapon][chargestring]  Masks:$my[forcemasks][current]/$my[forcemasks][max] Sights:$my[shadowsight][current]/$my[shadowsight][max]  Dis:$my[diss][current]/$my[diss][max] E:$my[diss][energy] Reset:$my[diss][graph]}};
-    #if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {Defenses:$my[defense][symbols]}};
+    _jedi_defnames {$my[defense][symbols]};
+    #if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {Defenses:$my[defense][names]}};
     #if {"$splitOn[gxp]" != "0"} {#list temp_hpbar add {Ascension: $my[gxp]%}};
     #var hpbar[prompt] $temp_hpbar;
 };
