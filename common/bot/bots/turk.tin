@@ -16,6 +16,17 @@
 #list botmobs clear;
 #list botmobs add {{{long} {%*turkey%*} {target} {turkey}}};
 
+#NOP -- Death rattle triggers. A dying turkey calls its babies to battle and they;
+#NOP -- arrive unaggroed in the room. [bb on the death rattle and again on each baby;
+#NOP -- line so nothing stays neutral while the bot waits for the next scan. Inside;
+#NOP -- the bot class, so they only exist while a bot is loaded, and guarded so a;
+#NOP -- paused bot never battlecries;
+#action {^The turkey gobbles one last gobble} {
+    #if {$bot[active] && !$bot[paused]} {$bot[bb_cmd]};
+} {2};
+#action {^A baby turkey angry that its parent is dead!} {
+    #if {$bot[active] && !$bot[paused]} {$bot[bb_cmd]};
+} {2};
 
 
 #class {bot} {close}
