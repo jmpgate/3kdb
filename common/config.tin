@@ -45,6 +45,8 @@
     _init_deadman;
 	mipon;
     #read common/draw.tin;
+    #NOP -- profbar row + separator under the hpbar, needs the split tables from draw.tin;
+    #read common/profbar.tin;
     loadmap;
     postload;
 	i;

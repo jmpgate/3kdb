@@ -436,7 +436,7 @@
 #NOP -- prof    the professions row under the hpbar;
 #NOP -- One key of splitOn per switch is the whole state, and the module that draws a row claims;
 #NOP -- its key in split_avail (common/guilds/psicorps/miphp.tin for hbar powers rate gxp,;
-#NOP -- chars/cable/profbar.tin for prof). hpline and profbar still work, they write the same;
+#NOP -- common/profbar.tin for prof). hpline and profbar still work, they write the same;
 #NOP -- keys. common/status.tin saves splitOn, so a switch you set is back next login.;
 #NOP -- A row with more than an on/off: the module also sets split_modes[key] to the number of;
 #NOP -- states and split_label[key][n] to the word for state n (not saved, the owning file re-sets;
@@ -503,7 +503,7 @@
     #showme {<178>usage: split <hp|hbar|powers|rate|gxp|prof> toggles or cycles that row};
 };
 
-#NOP -- Relayout after the hpbar flag changes. Private extra rows (profbar) follow it first,;
+#NOP -- Relayout after the hpbar flag changes. The extra bottom rows (profbar) follow it first,;
 #NOP -- so the space they reserve goes with the bar instead of waiting for the next heartbeat;
 #alias {_hpbar_relayout} {
     #if {&{profbar_loaded}} {_profbar_layout};

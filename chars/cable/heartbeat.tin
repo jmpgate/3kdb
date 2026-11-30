@@ -16,8 +16,7 @@
         _cable_beat;
         #NOP -- turkey-party door and leader watcher (turkey_party.tin, guarded);
         #if {&{turkeyparty_loaded}} {_turkeyparty_beat};
-        #NOP -- Professions row (profbar.tin), redraws only when the active set changed;
-        #if {&{profbar_loaded}} {_profbar_beat};
+        #NOP -- Professions row now runs from _common_heartbeat (common/profbar.tin is loaded for everyone);
 
 
         #NOP -- Actions to only attempt once/round go in this section;

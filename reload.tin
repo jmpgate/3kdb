@@ -24,7 +24,7 @@
 #var reload_list[char] {chars/USER/actions.tin;chars/USER/aliases.tin;chars/USER/config.tin;chars/USER/heartbeat.tin;chars/USER/miphp.tin;chars/USER/private.tin;chars/USER/tickers.tin};
 #NOP -- post: what defaults_on reads after the character files (mipon without capture and chatlog, draw, loadmap without mapper).;
 #NOP -- Read after every char reload too, because at login these come last and win over the character files (maphelper go, for example).;
-#var reload_list[post] {modules/mip/blacklist.tin;modules/mip/room.tin;modules/mip/stats.tin;chars/USER/miphp.tin;common/draw.tin;modules/map/maphelper.tin;common/themes.tin;common/3kReport.tin};
+#var reload_list[post] {modules/mip/blacklist.tin;modules/mip/room.tin;modules/mip/stats.tin;chars/USER/miphp.tin;common/draw.tin;common/profbar.tin;modules/map/maphelper.tin;common/themes.tin;common/3kReport.tin};
 #var reload_list[bots] {common/bot/bots.tin};
 
 #NOP -- Never read by reload, with the reason (reload files prints it, reload <path> refuses them).;

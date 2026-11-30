@@ -59,8 +59,7 @@
 #NOP -- Time regression test scheduler with a cooldown gate and an action dose (trtest start|stop|dry), only runs when started;
 #read chars/cable/trtest.tin;
 
-#NOP -- Professions status row under the hpbar (split prof, or profbar on|off|toggle);
-#read chars/cable/profbar.tin;
+#NOP -- Professions row + bottom separator (common/profbar.tin), see common/config.tin
 
 #NOP -- split defaults for cable: Total GXP row and Net/round row start off (see common/draw.tin);
 #read chars/cable/split.tin;

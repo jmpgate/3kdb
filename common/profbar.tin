@@ -1,5 +1,5 @@
 #NOP ======================================================================;
-#NOP profbar: one status row under the hpbar listing the profession boosts, private to cable.;
+#NOP profbar: one status row under the hpbar listing the profession boosts, loaded for every character (moved from chars/cable on 2026-11-29).;
 #NOP Row: PROF  ASS BGH DM MAG TAC MAR  (n). Lit = active, dark gray = inactive. (n) counts the same five as scx (marshal is shown, not counted).;
 #NOP Below the row a thin separator line, then the input row. Row + line reserve 2 rows of the bottom;
 #NOP -- layout (draw_extra_bottom in common/draw.tin). With prof off the row goes but the line stays,;
@@ -8,7 +8,7 @@
 #NOP -- State is splitOn[prof] (common/draw.tin), so it is saved with the other split switches.;
 #NOP Flags come from cmbt[affects][...], set by modules/dmgtracker while it is loaded (common/config.tin reads it on the first numbers damage line).;
 #NOP Redraw: only when the set of active profs changes (checked once per beat from heartbeat.tin) and on init_screen. No events, no RECEIVED LINE.;
-#NOP To remove: delete this file, its #read line in config.tin and the profbar line in heartbeat.tin. draw_extra_bottom stays 0 for everyone else.;
+#NOP To remove: drop the #read lines in common/config.tin and common/heartbeat.tin. draw_extra_bottom stays 0 without this file.;
 #NOP ======================================================================;
 
 #NOP -- Settings and state (outside the class so a reload keeps them). splitOn[prof] is the switch,;
@@ -77,7 +77,7 @@
     };
 };
 
-#NOP -- Called every beat from _player_heartbeat. Redraws only when the active set changed, and never;
+#NOP -- Called every beat from _common_heartbeat (chars without a char heartbeat still get it). Redraws only when the active set changed, and never;
 #NOP -- the row when prof is off (then draw_extra_bottom 1 only holds the separator line).;
 #alias {_profbar_beat} {
     _profbar_layout;
