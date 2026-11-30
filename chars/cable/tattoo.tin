@@ -6,7 +6,6 @@
 #NOP   You buy Celestial Tattoo.  sets the lock and saves it to chars/cable/private/tattoo.tin (gitignored).;
 #NOP   You are login #N this boot.  is printed only on a fresh login, never on a link death reconnect (which prints 3Kingdoms welcomes you back from linkdeath), so a fresh login clears the lock.;
 #NOP   The same line also calls _runes_boot (runes.tin) with the login number, to clear the recorded runes on a new boot.;
-#NOP   It also calls _cable_bootarm_login (bootrun.tin) to arm the waiting boot race run.;
 #NOP   tattoo shows the lock, tattoo set or tattoo reset changes it by hand.;
 #NOP The lock is read from the file when this file loads, so it survives ld and a restart of tt++, and goes away on the next fresh login.;
 #NOP ======================================================================;
@@ -61,8 +60,7 @@
     #if {$cable_tattoo == 1} {#showme {<178>tattoo: fresh login, lock cleared<088>}};
     #var cable_tattoo 0;
     _cable_tattoo_save;
-    _runes_boot {%1};
-    _cable_bootarm_login
+    _runes_boot {%1}
 } {4};
 
 _cable_tattoo_load;
