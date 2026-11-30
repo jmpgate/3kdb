@@ -325,7 +325,8 @@
     #showme {<178>zodback: running back to the Zodiacs Threshold by land<088>};
         out;ne;e;ne;e;ne;e;se;u;se;e;ne;se;s;d;sw;s;sw;s;se;s;sw;s;se;e;d;e;se;e;se;s;sw;se;d;s;sw;s;sw;nw;w;sw;nw;n;u;n;nw;n;nw;n;nw;u;w;nw;w;sw;w;nw;d;nw;w;sw;u;ne;n;ne;n;nw;n;ne;n;nw;w;sw
 };
-#action {Zephyrak's realm has already been opened} {_cable_zod_back} {4};
+#NOP -- Auto reaction parked 2026-11-30 (boot-run safety): run the alias _cable_zod_back manually from the throne room when needed.;
+#NOP #action {Zephyrak's realm has already been opened} {_cable_zod_back} {4};
 
 #NOP ----------------------------------------------------------------------;
 #NOP -- Rod of Lordly Might: the shared rolm.tin (priority 2) answers the wield message The grace of an ancient god courses through you. with touch diamond rune and examine runes,;
