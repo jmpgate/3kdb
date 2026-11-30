@@ -81,8 +81,11 @@
             #if {"$cable_boot_run[$bak_low]" == ""} {
                 #showme {<178>bootarm: no run named $bak_low (ahelm, dr, atest)<088>}
             } {
+                #NOP -- Arm clears the tattoo lock so the armed run always gets its one buy, the buy action re-locks it. Saved so an ld before firing keeps the clear.;
                 #var cable_bootarm $bak_low;
                 _cable_bootarm_save;
+                #var cable_tattoo 0;
+                _cable_tattoo_save;
                 #showme {<178>bootarm: $cable_bootarm armed ($cable_boot_desc[$cable_bootarm]), it fires on the next CoT room line, then disarms<088>}
             }
         }

@@ -2,7 +2,8 @@
 #class {cable_tattoo_act} {open}
 
 #NOP ======================================================================;
-#NOP Celestial Tattoo buy for .ahelm and the boot runs: buytat sends buy 9 unconditionally (hard-coded 2026-11-30, no client lock check, the game itself refuses a second tattoo).;
+#NOP Celestial Tattoo lock for .ahelm and the boot runs: buytat sends buy 9 only while the lock is off, and the game DOES sell a second tattoo, so the lock matters.;
+#NOP   bootarm clearing the lock when it arms is what guarantees the armed run gets its one buy (bootrun.tin).;
 #NOP   You buy Celestial Tattoo.  sets the lock and saves it to chars/cable/private/tattoo.tin (gitignored).;
 #NOP   You are login #N this boot.  is printed only on a fresh login, never on a link death reconnect (which prints 3Kingdoms welcomes you back from linkdeath), so a fresh login clears the lock.;
 #NOP   The same line also calls _runes_boot (runes.tin) with the login number, to clear the recorded runes on a new boot.;
@@ -26,7 +27,13 @@
     #if {"$xcable_tattoo" == "1"} {#var cable_tattoo 1} {#var cable_tattoo 0}
 };
 
-#alias {buytat} {buy 9};
+#alias {buytat} {
+    #if {$cable_tattoo == 1} {
+        #showme {<178>tattoo: already bought, skipping the buy (tattoo reset clears the lock)<088>}
+    } {
+        buy 9
+    }
+};
 
 #alias {tattoo} {
     #if {"%1" == "set"} {
