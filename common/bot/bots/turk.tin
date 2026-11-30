@@ -21,12 +21,6 @@
 #class {bot} {close}
 #read common/bot/generic.tin;
 
-#NOP -- Area feature, set after generic so it owns the flag (generic resets it to 0);
-#NOP -- on every load). With the room clear and a party member in it the bot holds in;
-#NOP -- the room and keeps killing respawns until the last party member leaves, then;
-#NOP -- takes the next step. Strangers in the room never hold it and never skip it;
-#var bot[hold_for_party] 1;
-
 #NOP -- Room aggro: on entering a room that has turkeys the bot fires one [bb that;
 #NOP -- pulls the whole room, waits one round (2 seconds), then the normal flow takes;
 #NOP -- over: any survivor gets the usual kill, loot, party hold or the next step.;

@@ -16,12 +16,6 @@
 #var bot[skip] 0;
 #var bot[tickled] 0;
 #var bot[tickled_n] {};
-#NOP -- Party hold. Reset to 0 on every load and turned back on by the bot file after its;
-#NOP -- #read of this file (turk), so it can never leak from one bot into the next.;
-#NOP -- When on and the room is clear but a party member is in it, the bot holds in the;
-#NOP -- room and keeps killing respawns until the last party member leaves, then walks on;
-#var bot[hold_for_party] 0;
-#var bot[hold_party_msg] 0;
 #NOP -- Room aggro (turk). Reset on every load and turned back on by the bot file;
 #NOP -- after its #read of this file. When on, entering a room that has listed mobs;
 #NOP -- fires one room wide command (bot[bb_cmd]) that pulls them all at once, ahead;
@@ -138,7 +132,6 @@
     #if {"$botstack_fight" == "1"} {.stack_end};
     #NOP -- Pending kicks would send .bot to the mud once the bot class is gone;
     #undelay {bot_kick};
-    #undelay {bot_party_hold};
     #undelay {bot_bb_wait};
     #undelay {bot_restart};
     #undelay {bot_resume};
@@ -162,7 +155,6 @@
     };
     #var bot[autopause] 0;
     #undelay bot_kick;
-    #undelay bot_party_hold;
     #undelay bot_bb_wait;
     #var bot[paused] 1;
     #if {"$draw[status][active]" == "on"} {#delay 2 {_caption_data_bot}};
@@ -179,7 +171,6 @@
             #undelay bot_kick;
             #undelay bot_restart;
             #undelay sew_hold;
-            #undelay bot_party_hold;
             #undelay bot_bb_wait;
             #var sew_holding 0;
             #var bot[paused] 1;
@@ -214,7 +205,6 @@
         } {
             #var bot[holding] 0;
             #var bot[skip] 0;
-            #var bot[hold_party_msg] 0;
             #var bot[bb_done] 0;
             #var bot_first_in_room_check 1;
             #if {$bot[reverse]} {
@@ -249,22 +239,6 @@
         #foreach $room[players_raw][%*] rhp_l {
             #if {"$room_has_person" == "0" && ("$rhp_l" == "%1" || "$rhp_l" == "%1 %*" || "$rhp_l" == "%1,%*" || "$rhp_l" == "%1 ,%*" || "$rhp_l" == "%1.%*")} {
                 #var room_has_person 1;
-            };
-        };
-    };
-};
-
-#NOP -- Party hold helper (pattern of _tickler_armed). Sets _party_in_room_result 1 when a;
-#NOP -- raw -P- line starts with a party member name (room[players_raw], common/room.tin).;
-#NOP -- Skips own name, so the bot can never hold the room waiting for itself;
-#alias {_party_in_room} {
-    #var _party_in_room_result 0;
-    #format pir_self {%l} {$user};
-    #foreach $party[member][%*] pir_m {
-        #if {"$_party_in_room_result" == "0" && "$pir_m[name]" != "" && "$pir_m[name-lower]" != "$pir_self"} {
-            .room_has_person {$pir_m[name]};
-            #if {"$room_has_person" == "1"} {
-                #var _party_in_room_result 1;
             };
         };
     };
@@ -328,25 +302,8 @@
                         .check_room;
                     } {
                         #if $debug[bot] {#echo {<cfa>BOT DEBUG: No mob, no item, no check room - calling .botStep<088>}};
-                        #NOP -- Party hold (turk): the room is clear but a party member is in it,;
-                        #NOP -- so do not step. Stay, glance again in 5 seconds, kill what respawns,;
-                        #NOP -- and walk on the pass the room has no party member left. bot[walk] stays;
-                        #NOP -- 1 so the stuck-resume ticker leaves the hold alone;
-                        #if {"$bot[hold_for_party]" == "1"} {
-                            _party_in_room;
-                        };
-                        #if {"$bot[hold_for_party]" == "1" && "$_party_in_room_result" == "1"} {
-                            #if {"$bot[hold_party_msg]" != "1"} {
-                                #var bot[hold_party_msg] 1;
-                                #echo {<cfb>   BOT HOLDING: PARTY IS IN THE ROOM, KILLING RESPAWNS   <088>};
-                            };
-                            #var bot[walk] 1;
-                            #undelay {bot_party_hold};
-                            #delay {bot_party_hold} {#if {$bot[active] && !$bot[paused] && !$incombat} {glance}} {5};
-                        } {
-                            #var bot[walk] 1;
-                            .botStep;
-                        };
+                        #var bot[walk] 1;
+                        .botStep;
                     };
                 };
             };
@@ -358,7 +315,6 @@
 #NOP -- A necromancer with a bloodarc up stays until it ends: .bloodarcEnd restarts the bot and the pending skip walks on;
 #alias {.skip} {
     #undelay {bot_kick};
-    #undelay {bot_party_hold};
     #undelay {bot_bb_wait};
     #undelay {bot_restart};
     #undelay {bot_resume};
