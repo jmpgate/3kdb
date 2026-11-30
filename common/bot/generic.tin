@@ -263,7 +263,7 @@
         #NOP -- the rest of the room logic. The first look at a room that has a listed mob;
         #NOP -- fires one room wide command (bot[bb_cmd]) that pulls the whole room at once,;
         #NOP -- waits one round (2 seconds) and looks again. bot[bb_done] is reset on every;
-        #NOP -- step, so this is once per room entry. Respawn in a held room and any
+        #NOP -- step, so this is once per room entry. Respawn in a held room and any;
         #NOP -- survivor of the pull go through the normal kill flow below.;
         #if {"$bot[bb_aggro]" == "1" && $bot[foundmob] && "$bot[bb_done]" != "1"} {
             #var bot[bb_done] 1;
