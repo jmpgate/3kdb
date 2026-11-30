@@ -6,6 +6,7 @@
 #NOP -- The hpbar line switches live in splitOn (common/draw.tin). Jedi draws:;
 #NOP -- hp (numbers), hbar (graphs), powers (saber charge graph, masks, sights,;
 #NOP -- dissipates) and gxp (ascension). Dark side is parsed but not shown.;
+#NOP -- The defense symbols row sits under the charge row, same powers switch.;
 #var split_avail[hbar] 1;
 #var split_avail[powers] 1;
 #var split_avail[gxp] 1;
@@ -18,6 +19,7 @@
     #if {"$splitOn[hp]" != "0"} {#list temp_hpbar add {HP:$hp/$hp_max SP:$sp/$sp_max Conc:$gp1/$gp1_max  Force:$gp2/$gp2_max  E:$ehealth}};
     #if {"$splitOn[hbar]" != "0"} {#list temp_hpbar add {H:$my[hp][graph] S:$my[sp][graph] Conc:$my[gp1][graph] Force:$my[gp2][graph] E:$enemy[graph]}};
     #if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {Charge:$my[lightweapon][chargestring]  Masks:$my[forcemasks][current]/$my[forcemasks][max] Sights:$my[shadowsight][current]/$my[shadowsight][max]  Dis:$my[diss][current]/$my[diss][max] E:$my[diss][energy] Reset:$my[diss][graph]}};
+    #if {"$splitOn[powers]" != "0"} {#list temp_hpbar add {Defenses:$my[defense][symbols]}};
     #if {"$splitOn[gxp]" != "0"} {#list temp_hpbar add {Ascension: $my[gxp]%}};
     #var hpbar[prompt] $temp_hpbar;
 };
