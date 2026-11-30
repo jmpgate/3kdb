@@ -1,0 +1,144 @@
+#class {cable_bootrun_act} {kill}
+#class {cable_bootrun_act} {open}
+
+#NOP ======================================================================;
+#NOP bootarm: boot race runs. Arm one, and the fresh login after the game boots;
+#NOP   runs it by itself the first time you reach the Center of Town.;
+#NOP Usage:;
+#NOP   bootarm                    status plus the run list.;
+#NOP   bootarm aeo (or dr, aeotest)   arm that run.;
+#NOP   bootarm off                disarm and clear the wait.;
+#NOP   bootarm keep on|off        stay armed after firing (default: fire once).;
+#NOP How it fires: the arm only wakes on the fresh login line You are login #N;
+#NOP   this boot. (hooked in tattoo.tin, linkdeath reconnects never print it),;
+#NOP   which lands you in the login room 6220. Your manual jump to CoT then runs;
+#NOP   it, once, right on the CoT room line. jump is two-way (CoT jump bounces;
+#NOP   back to 6220), so the jump stays manual and the script never touches it.;
+#NOP The arm is saved to chars/cable/private/bootrun.tin (gitignored) with the;
+#NOP   tattoo.tin pattern, so reload, ld, a crash, or a tt++ restart between now;
+#NOP   and the reboot all keep it.;
+#NOP All runs are hand paths, no go. The opener: e into the residential room,;
+#NOP   home (bare, your house), fantasy from the lobby to the Fantasy entrance;
+#NOP   148, efor to East Forest 4297. From 4297 the land walk e then se e ne e;
+#NOP   e e n reaches the Zodiacs Threshold 53582 (no swim). There is a boot;
+#NOP   countdown before you can jump, so watch for it, the arm just waits.;
+#NOP ======================================================================;
+
+#var cable_bootarm off;
+#var cable_bootarm_pending 0;
+#var cable_bootarm_keep 0;
+
+#NOP -- Shared path pieces, resolved at run time so load order does not matter.;
+#alias {_cable_boot_efor} {e;home;fantasy;efor};
+#alias {_cable_boot_zod} {_cable_boot_efor;e;se;e;ne;e;e;e;n};
+#NOP -- Shrine of Celestial Eclipse to Aeonos: e back to the Threshold, light, the land route to 53914 (no pool, no 53915), enter and repent. Shared by .ahelm, .aeo and .aeotest so they cannot drift.;
+#alias {_cable_zod_throne} {e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
+
+#NOP -- The runs. .aeotest skips buytat for practice. The game refuses a second tattoo on its own now, the buytat client lock just saves the wasted command.;
+#alias {.aeo} {_cable_boot_zod;w;buytat;_cable_zod_throne};
+#alias {.aeotest} {_cable_boot_zod;w;_cable_zod_throne};
+#NOP -- .dr (dragon realms for auro) lives in aliases.tin and was rewritten to start on _cable_boot_efor from CoT. The bootarm key dr points at it.;
+
+#var cable_boot_run[aeo] {.aeo};
+#var cable_boot_run[dr] {.dr};
+#var cable_boot_run[aeotest] {.aeotest};
+#var cable_boot_desc[aeo] {aeonos helmet race};
+#var cable_boot_desc[dr] {dragon realms for auro};
+#var cable_boot_desc[aeotest] {helmet run without the tattoo buy};
+
+#NOP -- Save and load, same pattern as tattoo.tin: the written file holds only the x copies.;
+#alias {_cable_bootarm_save} {
+    #class cable_bootarm kill;
+    #unvar xcable_bootarm;
+    #unvar xcable_bootarm_keep;
+    #class cable_bootarm open;
+    #var xcable_bootarm $cable_bootarm;
+    #var xcable_bootarm_keep $cable_bootarm_keep;
+    #class cable_bootarm close;
+    #class cable_bootarm write chars/cable/private/bootrun.tin
+};
+
+#alias {_cable_bootarm_load} {
+    #unvar xcable_bootarm;
+    #unvar xcable_bootarm_keep;
+    #read chars/cable/private/bootrun.tin;
+    #if {&{xcable_bootarm} == 0} {
+        #var cable_bootarm off;
+        #var cable_bootarm_keep 0;
+        _cable_bootarm_save
+    } {
+        #var cable_bootarm $xcable_bootarm;
+        #if {"$xcable_bootarm_keep" == "1"} {#var cable_bootarm_keep 1} {#var cable_bootarm_keep 0}
+    }
+};
+
+#alias {bootarm} {
+    #if {"%1" == ""} {
+        #showme {<178>bootarm<088> armed: $cable_bootarm, waiting: $cable_bootarm_pending, keep: $cable_bootarm_keep};
+        #showme {<178>  runs (bootarm name arms one):<088>};
+        #foreach {aeo;dr;aeotest} bak_k {
+            #if {"$bak_k" == "$cable_bootarm"} {#var bak_mark {*}} {#var bak_mark { }};
+            #format {bak_line} {%-10s} {$bak_k};
+            #showme {   $bak_mark $bak_line$cable_boot_desc[$bak_k]}
+        };
+        #showme {<178>  bootarm off disarms. keep on stays armed after firing. A fresh login arms the wait, your jump to CoT fires it<088>}
+    } {
+        #if {"%1" == "off"} {
+            #var cable_bootarm off;
+            #var cable_bootarm_pending 0;
+            _cable_bootarm_save;
+            #showme {<178>bootarm: disarmed<088>}
+        } {
+            #if {"%1" == "keep"} {
+                #if {"%2" == "on"} {#var cable_bootarm_keep 1} {
+                    #if {"%2" == "off"} {#var cable_bootarm_keep 0} {
+                        #showme {<178>bootarm keep on or off<088>};
+                        #return
+                    }
+                };
+                _cable_bootarm_save;
+                #showme {<178>bootarm: keep $cable_bootarm_keep (1 stays armed after firing, 0 disarms)<088>}
+            } {
+                #format {bak_low} {%l} {%1};
+                #if {"$cable_boot_run[$bak_low]" == ""} {
+                    #showme {<178>bootarm: no run named $bak_low (aeo, dr, aeotest)<088>}
+                } {
+                    #var cable_bootarm $bak_low;
+                    _cable_bootarm_save;
+                    #showme {<178>bootarm: $cable_bootarm armed ($cable_boot_desc[$cable_bootarm]), it fires when you reach CoT after the next fresh login<088>}
+                }
+            }
+        }
+    }
+};
+
+#NOP -- Called by the You are login #N this boot. action in tattoo.tin. A fresh login always lands in the login room, so the wait is honest even if a linkdeath follows before the jump.;
+#alias {_cable_bootarm_login} {
+    #if {"$cable_bootarm" != "off"} {
+        #var cable_bootarm_pending 1;
+        #showme {<178>bootarm: $cable_bootarm waiting, it runs when you land in CoT after the jump<088>}
+    } {
+        #var cable_bootarm_pending 0
+    }
+};
+
+#alias {_cable_bootarm_fire} {
+    #local bak_run {$cable_bootarm};
+    #var cable_bootarm_pending 0;
+    #if {"$bak_run" == "off"} {#return};
+    #if {$cable_bootarm_keep == 0} {
+        #var cable_bootarm off;
+        _cable_bootarm_save
+    };
+    #showme {<178>bootarm: firing $bak_run<088>};
+    $cable_boot_run[$bak_run]
+};
+
+#NOP -- Fires on the CoT room line, first arrival after the login room jump. Clearing pending before running makes it one-shot even if later looks or re-entry print the line again.;
+#action {^The Center of Town%*} {
+    #if {$cable_bootarm_pending == 1} {_cable_bootarm_fire}
+} {4};
+
+_cable_bootarm_load;
+
+#class {cable_bootrun_act} {close}
