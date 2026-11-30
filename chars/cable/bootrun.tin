@@ -8,7 +8,6 @@
 #NOP   bootarm                    status plus the run list.;
 #NOP   bootarm aeo (or dr, aeotest)   arm that run.;
 #NOP   bootarm off                disarm and clear the wait.;
-#NOP   bootarm keep on|off        stay armed after firing (default: fire once).;
 #NOP How it fires: the arm only wakes on the fresh login line You are login #N;
 #NOP   this boot. (hooked in tattoo.tin, linkdeath reconnects never print it),;
 #NOP   which lands you in the login room 6220. Your manual jump to CoT then runs;
@@ -26,7 +25,6 @@
 
 #var cable_bootarm off;
 #var cable_bootarm_pending 0;
-#var cable_bootarm_keep 0;
 
 #NOP -- Shared path pieces, resolved at run time so load order does not matter.;
 #alias {_cable_boot_efor} {e;home;fantasy;efor};
@@ -50,38 +48,33 @@
 #alias {_cable_bootarm_save} {
     #class cable_bootarm kill;
     #unvar xcable_bootarm;
-    #unvar xcable_bootarm_keep;
     #class cable_bootarm open;
     #var xcable_bootarm $cable_bootarm;
-    #var xcable_bootarm_keep $cable_bootarm_keep;
     #class cable_bootarm close;
     #class cable_bootarm write chars/cable/private/bootrun.tin
 };
 
 #alias {_cable_bootarm_load} {
     #unvar xcable_bootarm;
-    #unvar xcable_bootarm_keep;
     #read chars/cable/private/bootrun.tin;
     #if {&{xcable_bootarm} == 0} {
         #var cable_bootarm off;
-        #var cable_bootarm_keep 0;
         _cable_bootarm_save
     } {
-        #var cable_bootarm $xcable_bootarm;
-        #if {"$xcable_bootarm_keep" == "1"} {#var cable_bootarm_keep 1} {#var cable_bootarm_keep 0}
+        #var cable_bootarm $xcable_bootarm
     }
 };
 
 #alias {bootarm} {
     #if {"%1" == ""} {
-        #showme {<178>bootarm<088> armed: $cable_bootarm, waiting: $cable_bootarm_pending, keep: $cable_bootarm_keep};
+        #showme {<178>bootarm<088> armed: $cable_bootarm, waiting: $cable_bootarm_pending};
         #showme {<178>  runs (bootarm name arms one):<088>};
         #foreach {aeo;dr;aeotest} bak_k {
             #if {"$bak_k" == "$cable_bootarm"} {#var bak_mark {*}} {#var bak_mark { }};
             #format {bak_line} {%-10s} {$bak_k};
             #showme {   $bak_mark $bak_line$cable_boot_desc[$bak_k]}
         };
-        #showme {<178>  bootarm off disarms. keep on stays armed after firing. A fresh login arms the wait, your jump to CoT fires it<088>}
+        #showme {<178>  bootarm off disarms. A fresh login arms the wait, your jump to CoT fires it, then it disarms<088>}
     } {
         #if {"%1" == "off"} {
             #var cable_bootarm off;
@@ -89,24 +82,13 @@
             _cable_bootarm_save;
             #showme {<178>bootarm: disarmed<088>}
         } {
-            #if {"%1" == "keep"} {
-                #if {"%2" == "on"} {#var cable_bootarm_keep 1} {
-                    #if {"%2" == "off"} {#var cable_bootarm_keep 0} {
-                        #showme {<178>bootarm keep on or off<088>};
-                        #return
-                    }
-                };
-                _cable_bootarm_save;
-                #showme {<178>bootarm: keep $cable_bootarm_keep (1 stays armed after firing, 0 disarms)<088>}
+            #format {bak_low} {%l} {%1};
+            #if {"$cable_boot_run[$bak_low]" == ""} {
+                #showme {<178>bootarm: no run named $bak_low (aeo, dr, aeotest)<088>}
             } {
-                #format {bak_low} {%l} {%1};
-                #if {"$cable_boot_run[$bak_low]" == ""} {
-                    #showme {<178>bootarm: no run named $bak_low (aeo, dr, aeotest)<088>}
-                } {
-                    #var cable_bootarm $bak_low;
-                    _cable_bootarm_save;
-                    #showme {<178>bootarm: $cable_bootarm armed ($cable_boot_desc[$cable_bootarm]), it fires when you reach CoT after the next fresh login<088>}
-                }
+                #var cable_bootarm $bak_low;
+                _cable_bootarm_save;
+                #showme {<178>bootarm: $cable_bootarm armed ($cable_boot_desc[$cable_bootarm]), it fires when you reach CoT after the next fresh login<088>}
             }
         }
     }
@@ -126,10 +108,8 @@
     #local bak_run {$cable_bootarm};
     #var cable_bootarm_pending 0;
     #if {"$bak_run" == "off"} {#return};
-    #if {$cable_bootarm_keep == 0} {
-        #var cable_bootarm off;
-        _cable_bootarm_save
-    };
+    #var cable_bootarm off;
+    _cable_bootarm_save;
     #showme {<178>bootarm: firing $bak_run<088>};
     $cable_boot_run[$bak_run]
 };
