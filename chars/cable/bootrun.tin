@@ -13,25 +13,20 @@
 #NOP   bootarm off                disarm.;
 #NOP The arm is saved to chars/cable/private/bootrun.tin (gitignored) with the;
 #NOP   tattoo.tin pattern, so ld, a crash, or a tt++ restart all keep it.;
-#NOP All runs are hand paths, no go. The opener: e into the residential room,;
-#NOP   home (bare, your house), fantasy from the lobby to the Fantasy entrance;
-#NOP   148, efor to East Forest 4297. From 4297 the land walk e then se e ne e;
-#NOP   e e n reaches the Zodiacs Threshold 53582 (no swim). There is a boot;
-#NOP   countdown before you can jump, so watch for it, the arm just waits.;
+#NOP aeo and aeotest ride go zodiacs from CoT (mapped path, goes through home).;
+#NOP   dr is hand: e, home, fantasy, efor, then the Underdark tail to the vortex.;
 #NOP ======================================================================;
 
 #var cable_bootarm off;
 
-#NOP -- Shared path pieces, resolved at run time so load order does not matter.;
-#alias {_cable_boot_efor} {e;home;fantasy;efor};
-#alias {_cable_boot_zod} {_cable_boot_efor;e;se;e;ne;e;e;e;n};
+#alias {_cable_boot_zod} {go zodiacs};
 #NOP -- Shrine of Celestial Eclipse to Aeonos: e back to the Threshold, light, the land route to 53914 (no pool, no 53915), enter and repent. Shared by .ahelm, .aeo and .aeotest so they cannot drift.;
 #alias {_cable_zod_throne} {e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
 
 #NOP -- The runs. .aeotest walks the same rooms as .aeo but only PRINTS the tattoo step instead of sending buy tattoo, so practice runs never touch the purchase. The game refuses a second tattoo on its own anyway, and the buytat client lock saves the wasted command in .aeo.;
 #alias {.aeo} {_cable_boot_zod;w;buytat;_cable_zod_throne};
 #alias {.aeotest} {_cable_boot_zod;w;#showme {<178>AEOTEST: standing in the Shrine of Celestial Eclipse, the buy step here would send: buy tattoo<088>};_cable_zod_throne};
-#NOP -- .dr (dragon realms for auro) lives in aliases.tin and was rewritten to start on _cable_boot_efor from CoT. The bootarm key dr points at it.;
+#NOP -- .dr (dragon realms for auro) lives in aliases.tin: e, home, then the hand Underdark tail. The bootarm key dr points at it.;
 
 #var cable_boot_run[aeo] {.aeo};
 #var cable_boot_run[dr] {.dr};
