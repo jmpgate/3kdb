@@ -59,6 +59,9 @@
 };
 
 #alias {bootarm} {
+    #NOP -- Repair after reload: reload restores the pre-edit variable snapshot, so the old aeo/aeotest table keys can come back and mask the new ones set at load. Idempotent.;
+    #if {"$cable_boot_run[atest]" == "" && "$cable_boot_run[aeotest]" != ""} {#var cable_boot_run[atest] $cable_boot_run[aeotest]; #var cable_boot_desc[atest] $cable_boot_desc[aeotest]};
+    #if {"$cable_boot_run[ahelm]" == "" && "$cable_boot_run[aeo]" != ""} {#var cable_boot_run[ahelm] $cable_boot_run[aeo]; #var cable_boot_desc[ahelm] $cable_boot_desc[aeo]};
     #if {"%1" == ""} {
         #showme {<178>bootarm<088> armed: $cable_bootarm};
         #showme {<178>  runs (bootarm name arms one):<088>};
