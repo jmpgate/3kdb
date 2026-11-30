@@ -138,6 +138,10 @@
     #undelay {bot_loop};
     #NOP -- A +name typed just before would still load its bot 4 seconds after it was typed;
     #undelay {bot_start};
+    #NOP -- sz private timers (push cast loop, kill queue, auto-continue) would fire into aliases gone with the class;
+    #undelay {szc_push};
+    #undelay {szc_q};
+    #undelay {szc_go};
     #unvar bot;
     #unalias {..};
     #class {bot} {kill};
