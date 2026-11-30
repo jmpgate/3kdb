@@ -2,19 +2,14 @@
 #class guild_hpbar open;
 
 #NOP ======================================================================;
-#NOP -- Jedi game hp bar, reworked 2026-11-29: the upstream template dragged in;
-#NOP -- fields that never parse for a jedi (M: shows the gun/attack style, Ki and;
-#NOP -- Gr are monk/necro leftovers) and the strict single-space parse patterns;
-#NOP -- never matched the mud padding, so nothing synced and the raw bar lines;
-#NOP -- rained into the window (the hpbar gag was never enabled). Now:;
-#NOP -- hp/sp/conc/force current+max come from MIP (modules/mip/stats.tin), the;
-#NOP -- actions below only keep what MIP does not carry: the dissipate trio and;
-#NOP -- the second line. Padding proof: runs of spaces are collapsed before the;
-#NOP -- %regexp lookups, so "Ch:  26%" and "Ch: 26%" both land.;
-#NOP -- setup_3kdb_hpbar sends the trimmed two-line format. Old format keeps;
-#NOP -- working too (extra fields fall into the %* tail).;
-#NOP -- The raw bar lines are gagged when gag+ hpbar is on. It defaults on for;
-#NOP -- jedi on the first login, and the gag+ / gag- choice persists after that.;
+#NOP -- Jedi game hp bar. hp/sp/conc/force current+max come from MIP
+#NOP -- (modules/mip/stats.tin). The two actions here only keep what MIP
+#NOP -- does not carry: the dissipate trio on line 1, and defenses, saber
+#NOP -- charge, ascension, force masks, shadow sights and dark side on
+#NOP -- line 2. setup_3kdb_hpbar sends the trimmed two-line template, the
+#NOP -- fat upstream format parses the same way (extra words are skipped).
+#NOP -- Raw bar lines are gagged when gag+ hpbar is on. It defaults on for
+#NOP -- jedi on the first login, gag+/- wins after that.;
 #NOP ======================================================================;
 
 #alias {setup_3kdb_hpbar} {
@@ -24,30 +19,52 @@
 #NOP -- Default the game bar gag on for jedi, once. gag+/- wins from then on.;
 #if {&{jedi_hpbar_gag_init} == 0} {#var jedi_hpbar_gag_init 1; gag+ hpbar};
 
-#NOP -- Line 1. Number fields come from MIP. Only the dissipate data is parsed here.;
-#action {H: %d/%d S: %d/%d%*} {
+#NOP -- Line 1: H: 2550/2986 S: 4/434 C: 100.00% F: 0.00% Dr: 14% D: 5/6 E: 9356;
+#action {^H: %d/%d S: %d/%d%*} {
     #if $gags[hpbar] {#line gag};
-    #var jedi_line %0;
-    #replace jedi_line {  } { };
-    #replace jedi_line {  } { };
-    #NOP -- the %s space gap is a numbered capture too, so the value is &2 not &1;
-    #regexp $jedi_line {Dr:%s%d%%} {#var my[diss][time] &2};
-    #regexp $jedi_line {D:%s%d\/%d} {#var my[diss][current] &2;#var my[diss][max] &3};
-    #regexp $jedi_line {E:%s%d} {#var my[diss][energy] &2};
+    _jedi_hpbar_scan {line1} {%0};
 } {2};
 
-#NOP -- Line 2. Defense symbols, saber charge, ascension, masks, sights, dark side.;
-#action {De: %w%*} {
+#NOP -- Line 2: De: SsRPD  Ch: 100.00% Gx:  33.70% Fm: 1/1 Ss: 3/3 Ds: 0;
+#action {^De: %w%*} {
     #if $gags[hpbar] {#line gag};
-    #var jedi_line %0;
-    #replace jedi_line {  } { };
-    #replace jedi_line {  } { };
-    #regexp $jedi_line {De:%s%w} {#var my[defense][symbols] &2};
-    #regexp $jedi_line {Ch:%s%d%%} {#var my[lightweapon][charge] &2};
-    #regexp $jedi_line {Gx:%s%d.%d%%} {#var my[gxp] &2.&3};
-    #regexp $jedi_line {Fm:%s%d\/%d} {#var my[forcemasks][current] &2;#var my[forcemasks][max] &3};
-    #regexp $jedi_line {Ss:%s%d\/%d} {#var my[shadowsight][current] &2;#var my[shadowsight][max] &3};
-    #regexp $jedi_line {Ds:%s%d} {#var my[darkside][current] &2};
+    _jedi_hpbar_scan {line2} {%0};
 } {2};
+
+#NOP -- Word scan copied from common/guilds/bard/hpbar.tin: the mud pads fields
+#NOP -- to width with a varying number of spaces, so positional captures miss
+#NOP -- fields. Split the line into words and read the word after each label.
+#NOP -- Anchored PCRE per whole word, so a word hit by a split color code fails
+#NOP -- the match and the last good value is kept. Values always in braces:
+#NOP -- #var name with no value prints a #VARIABLE line and keeps the old value.;
+#alias {_jedi_hpbar_scan} {
+    #var _jedi_l {%1};
+    #format _jedi_l {%p} {$_jedi_l};
+    #replace _jedi_l {{\s+}} {;};
+    #list _jedi_tok create {$_jedi_l};
+    #list _jedi_tok size _jedi_n;
+    #loop 1 $_jedi_n _jedi_i {
+        #var _jedi_w {$_jedi_tok[+$_jedi_i]};
+        #math _jedi_j {$_jedi_i + 1};
+        #var _jedi_v {$_jedi_tok[+$_jedi_j]};
+        #switch {"$_jedi_w"} {
+            #case {"Dr:"} {#regex {$_jedi_v} {^(\d+)\%$} {#var my[diss][time] {&1}}};
+            #case {"D:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[diss][current] {&1}; #var my[diss][max] {&2}}};
+            #case {"E:"} {#regex {$_jedi_v} {^(\d+)$} {#var my[diss][energy] {&1}}};
+            #case {"De:"} {#regex {$_jedi_v} {^[A-Za-z]+$} {#var my[defense][symbols] {&1}}};
+            #case {"Ch:"} {
+                #regex {$_jedi_v} {^(\d+)\.(\d+)\%$} {#var my[lightweapon][charge] {&1.&2}};
+                #regex {$_jedi_v} {^(\d+)\%$} {#var my[lightweapon][charge] {&1}};
+            };
+            #case {"Gx:"} {
+                #regex {$_jedi_v} {^(\d+)\.(\d+)\%$} {#var my[gxp] {&1.&2}};
+                #regex {$_jedi_v} {^(\d+)\%$} {#var my[gxp] {&1}};
+            };
+            #case {"Fm:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[forcemasks][current] {&1}; #var my[forcemasks][max] {&2}}};
+            #case {"Ss:"} {#regex {$_jedi_v} {^(\d+)/(\d+)$} {#var my[shadowsight][current] {&1}; #var my[shadowsight][max] {&2}}};
+            #case {"Ds:"} {#regex {$_jedi_v} {^(\d+)$} {#var my[darkside][current] {&1}}};
+        };
+    };
+};
 
 #class guild_hpbar close
