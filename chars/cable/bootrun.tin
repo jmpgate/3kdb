@@ -93,7 +93,7 @@
     $cable_boot_run[$bak_run]
 };
 
-#NOP -- Trigger is the Cancer statue item line, not the CoT name line: the name line only ever prints from the mapper in this client, so it never reaches triggers; the statue line is real incoming text and exists only in CoT (priority 1 is the highest). Any room display showing the statue (jump in, walk in, look, glance) fires an armed run; _cable_bootarm_fire disarms before sending, so it is one-shot.;
+#NOP -- Trigger is the Cancer statue item line, not the CoT name line (the name line only prints client-side from the mapper and never reaches triggers). The statue line is real incoming text and exists only in CoT, priority 1 is the highest. Any room display showing the statue (jump in, walk in, look, glance) fires an armed run. _cable_bootarm_fire disarms before sending, so it is one-shot.;
 #action {A Statue of Cancer the King%*} {
     #if {"$cable_bootarm" != "off"} {_cable_bootarm_fire}
 } {1};
