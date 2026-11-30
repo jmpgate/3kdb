@@ -391,7 +391,7 @@ _cable_speedrun {der} {4690} {Derthalas: start of the der bot};
         #showme {<179>ksauto<088> this run: $szc_auto};
     };
 };
-#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse and buytat (buys the Celestial Tattoo once, see tattoo.tin), back e, then the full land route to Aeonos's room (53914), then repent. The land route string lives in bootrun.tin as _cable_zod_throne, shared with .aeo and .aeotest. No down or swim into the pool (53915).  No ww in the route, tell me any room where a blocker stops you.;The alias stops after repent; zodback on re-arms react.tin's auto land route back if you want it. No ww in the route, tell me any room where a blocker stops you.;
+#NOP -- .ahelm: Helmet of Aeonos run. go zodiacs (Threshold 53582), w to the Shrine of Celestial Eclipse and buytat (buys the Celestial Tattoo once, see tattoo.tin), back e, then the full land route to Aeonos's room (53914), then repent. The land route string lives in bootrun.tin as _cable_zod_throne, shared with .aeo and .aeotest. No down or swim into the pool (53915).  No ww in the route, tell me any room where a blocker stops you.;The alias itself stops after repent; react.tin's land route back is a reaction to Aeonos's answer line. No ww in the route, tell me any room where a blocker stops you.;
 #alias .ahelm {go zodiacs;w;buytat;_cable_zod_throne};
 
 #NOP -- .tfarm: primitive Turkey Farm stepper, no bot engine. Maps to the farm start;
