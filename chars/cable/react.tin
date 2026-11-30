@@ -318,8 +318,8 @@
 
 #NOP ----------------------------------------------------------------------;
 #NOP -- Aeonos answers repent with Zephyrak's realm has already been opened (from the log of the repent test), and attacks right after.;
-#NOP -- In the Throne room (53914) that line starts the quick run back to the Zodiacs Threshold, the same land route .ahelm walks in, reversed. It never uses the pool (down or swim).;
-#NOP -- Unconditional: only Aeonos says this line in his throne room, so no room check on purpose (the map may be out of step).;
+#NOP -- That reply is the LOST-race case (someone opened Zephyrak's realm first, possible at boot). It starts the quick run back: same land route .ahelm walked, reversed, never the pool (down or swim).;
+#NOP -- Keyed to that reply line only: when WE win the race there is no such reply, Aeonos monologues, and the client correctly stays put.;
 #NOP ----------------------------------------------------------------------;
 #alias {_cable_zod_back} {
     #showme {<178>zodback: running back to the Zodiacs Threshold by land<088>};
