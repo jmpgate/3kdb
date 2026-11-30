@@ -112,29 +112,26 @@
 };
 
 #NOP -- 1 when turkeyparty_target (or, if empty, any party member) is in the room.;
-#NOP -- room[players] holds the players parsed from the -P- lines, common/room.tin.;
-#NOP -- Same wildcard compare as _party_in_room.;
+#NOP -- .room_has_person (common/bot/generic.tin) start-anchors on the raw -P- lines,;
+#NOP -- so summons like "Cable's Astral Steed" cannot fake the leader being present.;
 #alias {_turkeyparty_hit} {
     #var turkeyparty_hit 0;
     #var turkeyparty_found_name {};
     _turkeyparty_target;
-    #if {&room[players][] > 0} {
-        #if {"$turkeyparty_target" != ""} {
-            #foreach $room[players][%*] tph_p {
-                #if {"$turkeyparty_hit" == "0" && "$tph_p" == "%*$turkeyparty_target%*"} {
+    #if {"$turkeyparty_target" != ""} {
+        .room_has_person {$turkeyparty_target};
+        #if {"$room_has_person" == "1"} {
+            #var turkeyparty_hit 1;
+            #var turkeyparty_found_name {$turkeyparty_target};
+        };
+    } {
+        #format tph_self {%l} {$user};
+        #foreach $party[member][%*] tph_m {
+            #if {"$turkeyparty_hit" == "0" && "$tph_m[name]" != "" && "$tph_m[name-lower]" != "$tph_self"} {
+                .room_has_person {$tph_m[name]};
+                #if {"$room_has_person" == "1"} {
                     #var turkeyparty_hit 1;
-                    #var turkeyparty_found_name {$turkeyparty_target};
-                };
-            };
-        } {
-            #if {&party[member][] > 0} {
-                #foreach $room[players][%*] tph_p {
-                    #foreach $party[member][%*] tph_m {
-                        #if {"$turkeyparty_hit" == "0" && "$tph_p" != "" && "$tph_p" == "%*$tph_m[name]%*"} {
-                            #var turkeyparty_hit 1;
-                            #var turkeyparty_found_name {$tph_m[name]};
-                        };
-                    };
+                    #var turkeyparty_found_name {$tph_m[name]};
                 };
             };
         };

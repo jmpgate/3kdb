@@ -24,6 +24,7 @@
     #list room[summons] clear;
     #list room[items] clear;
     #list room[players] clear;
+    #list room[players_raw] clear;
     #list room[botmobs] clear;
     #list room[nouns] clear;
     #unvar room[name];
@@ -54,6 +55,7 @@
 
 #NOP -- Update if there is a player in the room not in friends list;
 #act {{^-P-_(.*)}} {
+    #list room[players_raw] add {%1};
     #if $bot_first_in_room_check {
         #var first_in_room 0;
     };

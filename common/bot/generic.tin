@@ -239,18 +239,32 @@
     #if {"$draw[status][active]" == "on"} {_caption_data_bot};
 };
 
-#NOP -- Party hold helper (pattern of _tickler_armed). Sets _party_in_room_result 1 when any;
-#NOP -- player parsed into the room (room[players], from the -P- lines) is a party member;
+#NOP -- .room_has_person {Name}: 1 when a raw -P- scan line starts with Name (followed;
+#NOP -- by space, comma or end). Start anchoring matters: summon and familiar lines;
+#NOP -- like "Cable's Astral Steed" or "Spirit of Amonath (bound by Ziphe)" contain the;
+#NOP -- owner's name mid-line and matched every party hold before;
+#alias {.room_has_person} {
+    #var room_has_person 0;
+    #if {&room[players_raw][] > 0} {
+        #foreach $room[players_raw][%*] rhp_l {
+            #if {"$room_has_person" == "0" && ("$rhp_l" == "%1" || "$rhp_l" == "%1 %*" || "$rhp_l" == "%1,%*" || "$rhp_l" == "%1 ,%*" || "$rhp_l" == "%1.%*")} {
+                #var room_has_person 1;
+            };
+        };
+    };
+};
+
+#NOP -- Party hold helper (pattern of _tickler_armed). Sets _party_in_room_result 1 when a;
+#NOP -- raw -P- line starts with a party member name (room[players_raw], common/room.tin).;
+#NOP -- Skips own name, so the bot can never hold the room waiting for itself;
 #alias {_party_in_room} {
     #var _party_in_room_result 0;
-    #if {&room[players][] > 0} {
-        #foreach $room[players][%*] pir_p {
-            #foreach $party[member][%*] pir_m {
-                #if {"$_party_in_room_result" == "0" && "$pir_m[name]" != ""} {
-                    #if {"$pir_p" == "%*$pir_m[name]%*"} {
-                        #var _party_in_room_result 1;
-                    };
-                };
+    #format pir_self {%l} {$user};
+    #foreach $party[member][%*] pir_m {
+        #if {"$_party_in_room_result" == "0" && "$pir_m[name]" != "" && "$pir_m[name-lower]" != "$pir_self"} {
+            .room_has_person {$pir_m[name]};
+            #if {"$room_has_person" == "1"} {
+                #var _party_in_room_result 1;
             };
         };
     };
