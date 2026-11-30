@@ -4,16 +4,16 @@
 #NOP ======================================================================;
 #NOP bootarm: boot race runs. Arm one and the next Center of Town room line;
 #NOP   fires it, once, then it disarms. Typical flow: the game reboots, you;
-#NOP   log in at the jump room 6220, bootarm aeotest, jump to CoT, and the;
+#NOP   log in at the jump room 6220, bootarm atest, jump to CoT, and the;
 #NOP   run plays itself from there. The CoT line also prints on a look, so;
 #NOP   arm right before you want it to run.;
 #NOP Usage:;
 #NOP   bootarm                    status plus the run list.;
-#NOP   bootarm aeo (or dr, aeotest)   arm that run.;
+#NOP   bootarm ahelm (or dr, atest)   arm that run.;
 #NOP   bootarm off                disarm.;
 #NOP The arm is saved to chars/cable/private/bootrun.tin (gitignored) with the;
 #NOP   tattoo.tin pattern, so ld, a crash, or a tt++ restart all keep it.;
-#NOP aeo and aeotest ride go zodiacs from CoT (mapped path, goes through home).;
+#NOP ahelm and atest ride go zodiacs from CoT (mapped path, goes through home).;
 #NOP   dr is hand: e, home, fantasy, efor, then the Underdark tail to the vortex.;
 #NOP ======================================================================;
 
@@ -28,12 +28,12 @@
 #alias {.aeotest} {_cable_boot_zod;w;#showme {<178>AEOTEST: standing in the Shrine of Celestial Eclipse, the buy step here would send: buy 9<088>};_cable_zod_throne};
 #NOP -- .dr (dragon realms for auro) lives in aliases.tin: e, home, then the hand Underdark tail. The bootarm key dr points at it.;
 
-#var cable_boot_run[aeo] {.aeo};
+#var cable_boot_run[ahelm] {.aeo};
 #var cable_boot_run[dr] {.dr};
-#var cable_boot_run[aeotest] {.aeotest};
-#var cable_boot_desc[aeo] {aeonos helmet race};
+#var cable_boot_run[atest] {.aeotest};
+#var cable_boot_desc[ahelm] {aeonos helmet race};
 #var cable_boot_desc[dr] {dragon realms for auro};
-#var cable_boot_desc[aeotest] {helmet run, tattoo step announced not sent};
+#var cable_boot_desc[atest] {helmet run, tattoo step announced not sent};
 
 #NOP -- Save and load, same pattern as tattoo.tin: the written file holds only the x copies.;
 #alias {_cable_bootarm_save} {
@@ -52,7 +52,9 @@
         #var cable_bootarm off;
         _cable_bootarm_save
     } {
-        #var cable_bootarm $xcable_bootarm
+        #var cable_bootarm $xcable_bootarm;
+        #if {"$cable_bootarm" == "aeotest"} {#var cable_bootarm atest};
+        #if {"$cable_bootarm" == "aeo"} {#var cable_bootarm ahelm}
     }
 };
 
@@ -60,7 +62,7 @@
     #if {"%1" == ""} {
         #showme {<178>bootarm<088> armed: $cable_bootarm};
         #showme {<178>  runs (bootarm name arms one):<088>};
-        #foreach {aeo;dr;aeotest} bak_k {
+        #foreach {ahelm;dr;atest} bak_k {
             #if {"$bak_k" == "$cable_bootarm"} {#var bak_mark {*}} {#var bak_mark { }};
             #format {bak_line} {%-10s} {$bak_k};
             #showme {   $bak_mark $bak_line$cable_boot_desc[$bak_k]}
@@ -74,7 +76,7 @@
         } {
             #format {bak_low} {%l} {%1};
             #if {"$cable_boot_run[$bak_low]" == ""} {
-                #showme {<178>bootarm: no run named $bak_low (aeo, dr, aeotest)<088>}
+                #showme {<178>bootarm: no run named $bak_low (ahelm, dr, atest)<088>}
             } {
                 #var cable_bootarm $bak_low;
                 _cable_bootarm_save;
