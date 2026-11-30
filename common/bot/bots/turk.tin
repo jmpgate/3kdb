@@ -31,4 +31,4 @@
 #NOP -- pulls the whole room, waits one round (2 seconds), then the normal flow takes;
 #NOP -- over: any survivor gets the usual kill, loot, party hold or the next step.;
 #var bot[bb_aggro] 1;
-#var bot[bb_cmd] {[bb]};
+#var bot[bb_cmd] {[bb};
