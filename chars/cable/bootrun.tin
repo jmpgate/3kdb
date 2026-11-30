@@ -23,9 +23,9 @@
 #NOP -- Shrine of Celestial Eclipse to Aeonos: e back to the Threshold, light, the land route to 53914 (no pool, no 53915), enter and repent. Shared by .ahelm, .aeo and .aeotest so they cannot drift.;
 #alias {_cable_zod_throne} {e;light;e;se;s;sw;s;se;s;sw;s;sw;d;ne;e;se;u;se;e;ne;e;se;e;d;se;s;se;s;se;s;d;s;se;ne;e;se;ne;n;ne;n;u;nw;ne;n;nw;w;nw;w;u;w;nw;n;ne;n;nw;n;ne;n;ne;u;n;nw;sw;w;nw;d;nw;w;sw;w;sw;w;sw;enter;repent};
 
-#NOP -- The runs. .aeotest walks the same rooms as .aeo but only PRINTS the tattoo step instead of sending buy tattoo, so practice runs never touch the purchase. The game refuses a second tattoo on its own anyway, and the buytat client lock saves the wasted command in .aeo.;
+#NOP -- The runs. .aeotest walks the same rooms as .aeo but only PRINTS the tattoo step instead of sending buy 9, so practice runs never touch the purchase. The game refuses a second tattoo on its own anyway, and the buytat client lock saves the wasted command in .aeo.;
 #alias {.aeo} {_cable_boot_zod;w;buytat;_cable_zod_throne};
-#alias {.aeotest} {_cable_boot_zod;w;#showme {<178>AEOTEST: standing in the Shrine of Celestial Eclipse, the buy step here would send: buy tattoo<088>};_cable_zod_throne};
+#alias {.aeotest} {_cable_boot_zod;w;#showme {<178>AEOTEST: standing in the Shrine of Celestial Eclipse, the buy step here would send: buy 9<088>};_cable_zod_throne};
 #NOP -- .dr (dragon realms for auro) lives in aliases.tin: e, home, then the hand Underdark tail. The bootarm key dr points at it.;
 
 #var cable_boot_run[aeo] {.aeo};
