@@ -1,0 +1,144 @@
+#NOP -- Master/slave handoff. Any character can hand the keyboard to another with one predefined job:;
+#NOP -- handoff <char> <job> [return-job] writes a ticket and swt there. The login that finds a ticket for itself;
+#NOP -- runs the job, then (y at the prompt, or by itself when handoff_confirm is 0) hands control back to the caller;
+#NOP -- and, if a return-job was given, runs that on the caller too. Roles live only in the ticket: either direction;
+#NOP -- works, there is no hierarchy. A return ticket has no return-job of its own, so a chain is always two legs.;
+#NOP -- The ticket is vars/handoff.dat, written with the #class trick (2.02.61 has no #save, rig-probed 2026-12-01);
+#NOP -- and is consumed (read and deleted) by the first welcome that belongs to it, two seconds after defaults_on;
+#NOP -- so the login burst is not crossed. Jobs are the aliases below: dance and look are the test jobs;
+#NOP -- keep real per-character work in chars/$user/master.tin (read at the bottom of this file when it exists).;
+#NOP -- A ticket arms itself (arm=1) as the last act before the swt, and only counts while younger than 90 s.;
+#NOP -- So a manual reconnect, a mud crash or a reboot that happens after a handoff but is not the handoff's own;
+#NOP -- swt comes back outside the window or unarmed: the stale ticket is deleted at that login and nothing starts,;
+#NOP -- and bootarm stays disabled. 90 s covers the swt (a few seconds) with plenty of slack.;
+#NOP -- Live-test notes for Joel: the y-confirm uses #prompt, whose 2.02 input semantics were not rig-checkable;
+#NOP -- if the y line is not picked up, the fix is only inside .handoff_answer and the #prompt line.;
+
+#var handoff_confirm {1};
+#NOP -- 1 asks before giving control back: y returns, anything else (Enter included) stays on this character;
+#NOP -- 0 returns by itself. Set with: #var handoff_confirm 0;
+
+#NOP -- Hand over: writes the ticket and switches. With no or unknown target it prints usage instead.;
+#alias {handoff} {
+    charpick {%1};
+    #if {"$char_pick" == ""} {
+        #showme {<179>handoff<119> who? handoff <number or name> <job> [return-job], jobs: dance, look};
+    } {
+        #if {("%2" != "dance" && "%2" != "look") || ("%3" != "" && "%3" != "dance" && "%3" != "look")} {
+            #showme {<179>handoff<119> unknown job %2 or return-job %3 (jobs: dance, look)};
+        } {
+            #class {handoffdat} open;
+            #var handoff_ticket[to] $char_pick;
+            #var handoff_ticket[from] $user;
+            #var handoff_ticket[job] {%2};
+            #var handoff_ticket[ret] {%3};
+            #var handoff_ticket[arm] {1};
+            #class {handoffdat} close;
+            #system {mkdir -p vars};
+            #class {handoffdat} write vars/handoff.dat;
+            swt $char_pick;
+        };
+    };
+};
+
+#NOP -- Runs on every login two seconds after the welcome: fresh and armed ticket for me means consume it,;
+#NOP -- arm the watchdog and run the job. Anything older than 90 s is not this handoff (reconnect, crash or;
+#NOP -- reboot came after the ticket) and is deleted here. A ticket for someone else or with an unknown job;
+#NOP -- is dropped with a message (that is what a manual swt after a handoff does).;
+#alias {.handoff_check} {
+    #script {hf_exist} {test -f vars/handoff.dat && echo yes || echo no};
+    #if {"$hf_exist[1]" != "yes"} {
+        #return;
+    };
+    #script {hf_fresh} {test $(find vars/handoff.dat -newermt "-90 seconds" 2>/dev/null | wc -l) -eq 1 && echo fresh || echo stale};
+    #if {"$hf_fresh[1]" == "stale"} {
+        #system {rm -f vars/handoff.dat};
+        #showme {<179>handoff<119> stale ticket dropped (reconnect or reboot, not a handoff)};
+        #return;
+    };
+    #read vars/handoff.dat;
+    #system {rm -f vars/handoff.dat};
+    #if {"$handoff_ticket[arm]" != "1"} {
+        #showme {<179>handoff<119> ticket not armed, nothing started};
+        #return;
+    };
+    #if {"$handoff_ticket[to]" != "$user"} {
+        #showme {<179>handoff<119> dropped ticket for $handoff_ticket[to] (you are $user)};
+        #return;
+    };
+    #if {"$handoff_ticket[job]" != "dance" && "$handoff_ticket[job]" != "look"} {
+        #showme {<179>handoff<119> dropped ticket, unknown job $handoff_ticket[job]};
+        #return;
+    };
+    #showme {<179>handoff<129> job $handoff_ticket[job] from $handoff_ticket[from] running};
+    #var handoff_done {0};
+    #delay {handoff_watch} {.handoff_abort} {120};
+    #var handoff_run {.handoff_job_$handoff_ticket[job]};
+    $handoff_run;
+};
+#action {^3Kingdoms welcomes you!} {#delay {handoff_boot} {.handoff_check} {2}};
+
+#NOP -- The job says done here: the done flag disarms the watchdog (no delay-cancel syntax is needed;
+#NOP -- house code never cancels named delays), and with a return-job pending it asks (or auto-returns).;
+#alias {.handoff_finish} {
+    #var handoff_done {1};
+    #if {"$handoff_ticket[ret]" == ""} {
+        #showme {<179>handoff<129> job done, staying on $user};
+        #return;
+    };
+    #if {"$handoff_confirm" == "1"} {
+        #prompt {.handoff_answer} {handoff: y returns to $handoff_ticket[from], anything else stays here};
+    } {
+        .handoff_return;
+    };
+};
+#alias {.handoff_job_dance} {
+    #send {look};
+    #delay {handoff_d1} {#send {jig}} {2};
+    #delay {handoff_d2} {.handoff_finish} {4};
+};
+#alias {.handoff_job_look} {
+    #send {look};
+    #delay {handoff_l1} {.handoff_finish} {2};
+};
+
+#alias {.handoff_answer} {
+    #if {"%0" == "y" || "%1" == "y"} {
+        .handoff_return;
+    } {
+        #showme {<179>handoff<119> staying on $user};
+    };
+};
+
+#NOP -- Give control back: if the ticket had a return-job, a new ticket (without one of its own) goes to the caller,;
+#NOP -- then swt to the caller either way.;
+#alias {.handoff_return} {
+    #var handoff_back {$handoff_ticket[from]};
+    #if {"$handoff_ticket[ret]" != ""} {
+        #class {handoffdat} open;
+        #var handoff_ticket[to] $handoff_back;
+        #var handoff_ticket[from] $user;
+        #var handoff_ticket[job] $handoff_ticket[ret];
+        #var handoff_ticket[ret] {};
+        #var handoff_ticket[arm] {1};
+        #class {handoffdat} close;
+        #system {mkdir -p vars};
+        #class {handoffdat} write vars/handoff.dat;
+    };
+    swt $handoff_back;
+};
+
+#NOP -- Watchdog: fires 120 s after the job starts and hands control back unless the job set the done flag.;
+#alias {.handoff_abort} {
+    #if {"$handoff_done" == "1"} {
+        #return;
+    };
+    #showme {<179>handoff<119> job timed out, handing back control};
+    .handoff_return;
+};
+
+#NOP -- Optional per-character return jobs (restart a bot, get all items) go in this file.;
+#script {hm_exist} {test -f chars/$user/master.tin && echo yes || echo no};
+#if {"$hm_exist[1]" == "yes"} {
+    #read chars/$user/master.tin;
+};
