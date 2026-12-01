@@ -10,6 +10,11 @@
     #math itemTracker[%1][%2] {$itemTracker[%1][%2] + 1};
 };
 
+#NOP -- Same count, but the line always shows (runesword procs are never gagged);
+#alias .trackItemNoGag {
+    #math itemTracker[%1][%2] {$itemTracker[%1][%2] + 1};
+};
+
 #NOP -- defaults_on resets this at login, before mip has counted a round and set total_rounds, so start from 0 then;
 #NOP -- (an unset total_rounds would be saved as its own name and istats would show 0 rounds);
 #alias .istats_start {
@@ -80,20 +85,20 @@
 #NOP -- Rune Sword;
 #action {^%* wound causes %* to shudder in pain. \{%d\}$} {
     #var cmbt[affects][rune_sword_green_rune] 1;
-    .trackItem {rune sword} {green rune};
+    .trackItemNoGag {rune sword} {green rune};
 } {2};
 
 #action {^Bolts of blue electricity leap from the blade and strike %*! \{%d\}$} {
     #var cmbt[affects][rune_sword_blue_rune] 1;
-    .trackItem {rune sword} {blue rune};
+    .trackItemNoGag {rune sword} {blue rune};
 } {2};
 
 #action {^The runesword emits a yellow glow as it causes you to strike again!$} {
-    .trackItem {rune sword} {yellow rune};
+    .trackItemNoGag {rune sword} {yellow rune};
 } {2};
 
 #action {^The black rune flares and enshrouds %* with dark energy!$} {
-    .trackItem {rune sword} {black rune};
+    .trackItemNoGag {rune sword} {black rune};
 } {2};
 
 
