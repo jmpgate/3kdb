@@ -15,6 +15,7 @@
     {tomeTypes} {common} {themes} {common} {roomNounStopWords} {common} {knight_solution} {common} {knight_solution2} {common}
     {botlist_file} {bots} {botlist_alias} {bots} {botlist_desc} {bots} {botlist_start_vnum} {bots} {botlist_loop} {bots} {botlist_playercheck} {bots} {botlist_tags} {bots}
     {cable_tp_map} {char} {cable_pcat} {char} {cable_keycat} {char} {cable_house_hub} {char}
+    {cable_pw_order} {char} {cable_pw_order_bl} {char} {cable_pw_pos} {char}
 };
 
 #NOP -- Files per area, in the order a login reads them. Placeholders GUILD and USER are filled in at run time.;
