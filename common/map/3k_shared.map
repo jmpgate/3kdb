@@ -145108,21 +145108,12 @@ E {28296}{s}{s}{4}{0}{}{1.000}{}{0.00}
 R {28298}{0}{}{Time traveler (Port of Porih)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth: The 2nd Dimension}{}{}{}{1.000}{1}
 E {28105}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28105}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
-E {28299}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28300}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28298}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
 
 R {28299}{0}{}{Time traveler (Port of Devil's Isle)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth: The 2nd Dimension}{}{}{}{1.000}{1}
-E {28298}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28299}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28300}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
 E {28301}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28301}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
 R {28300}{0}{}{Time traveler (Port of Dragon Isle)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth: The 2nd Dimension}{}{}{}{1.000}{1}
-E {28298}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28300}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28299}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
 E {28322}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28322}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
@@ -145559,50 +145550,20 @@ E {28404}{s}{s}{4}{0}{}{1.000}{}{0.00}
 R {28406}{0}{}{Time traveler (Porih)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
 E {17067}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {17067}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
 
 R {28407}{0}{}{Time traveler (Devil's Isle)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
 E {28411}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28411}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
 R {28408}{0}{}{Time traveler (Dragon Isle)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
 E {28439}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28439}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
 R {28409}{0}{}{Time traveler (Flinia)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
 E {17137}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {17137}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
 R {28410}{0}{}{Time traveler (Pieb)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
 E {28716}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28716}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
@@ -145611,12 +145572,6 @@ E {28413}{e}{e}{2}{0}{}{1.000}{}{0.00}
 E {28407}{enter traveler}{enter traveler}{0}{0}{}{1.000}{}{0.00}
 
 R {28412}{0}{}{Time traveler (Waff)}{ }{You are in a beautiful ship.  The interior is made from the finest dragon wood.  The little windows looking out are made from sparkling crystals.  There are all sorts of buttons and levers on the control panel.  On the side of the panel is a small copper pad upon which is etched a set of commands.  A large plaque on the wall reads: You are the captain.}{Serinth}{}{}{}{1.000}{1}
-E {28407}{push 1}{push 1}{0}{0}{}{1.000}{}{0.00}
-E {28408}{push 2}{push 2}{0}{0}{}{1.000}{}{0.00}
-E {28409}{push 3}{push 3}{0}{0}{}{1.000}{}{0.00}
-E {28410}{push 4}{push 4}{0}{0}{}{1.000}{}{0.00}
-E {28406}{push 5}{push 5}{0}{0}{}{1.000}{}{0.00}
-E {28412}{push 6}{push 6}{0}{0}{}{1.000}{}{0.00}
 E {28727}{exit}{exit}{0}{0}{}{1.000}{}{0.00}
 E {28727}{leave}{leave}{0}{0}{}{1.000}{}{0.00}
 
