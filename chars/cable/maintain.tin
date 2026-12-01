@@ -712,7 +712,7 @@
 #NOP -- Master powers order: the fixed order the game uses on its powers bar (mined from the g-lines in the;
 #NOP -- ~/3k/logs, fully consistent across 2.8M samples). Unknown codes go last: bar order first, then the;
 #NOP -- maintain list.;
-#var cable_pw_order {D E Ap GV Gv AA Vg Bs PR SP Fl MM Ac6 IB ml Sp Sj Cg CP I L Ib Eb Di ab BC TD};
+#var cable_pw_order {D E Ap GV Ab Gv AA Vg Bs PR SP Fl MM Ac6 IB ml Sp Sj Cg CP I L Ib Eb Di ab BC TD};
 #var cable_pw_order_bl $cable_pw_order;
 #list cable_pw_order_bl explode { };
 #unvar cable_pw_pos;
