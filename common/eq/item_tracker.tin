@@ -4,15 +4,16 @@
 #NOP -- This is a generic tracker for any item that also hooks into the item gag;
 #NOP -- Soon to be added reports, but for the moment you can inspect the variable and also gag;
 
-#NOP -- Inputs are %1 item/keyname %2 category;
-#alias .trackItem {
-    #if $gags[combat_items] {#line gag};
+#NOP -- Inputs are %1 item/keyname %2 category, the count only, the line always shows;
+#alias .trackItemNoGag {
     #math itemTracker[%1][%2] {$itemTracker[%1][%2] + 1};
 };
 
-#NOP -- Same count, but the line always shows (runesword procs are never gagged);
-#alias .trackItemNoGag {
-    #math itemTracker[%1][%2] {$itemTracker[%1][%2] + 1};
+#NOP -- Same count plus the item gag. Defined after .trackItemNoGag so an early proc line;
+#NOP -- cannot call it before it exists, which would send the bare alias name to the mud.;
+#alias .trackItem {
+    #if $gags[combat_items] {#line gag};
+    .trackItemNoGag {%1} {%2};
 };
 
 #NOP -- defaults_on resets this at login, before mip has counted a round and set total_rounds, so start from 0 then;
