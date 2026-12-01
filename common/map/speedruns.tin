@@ -330,7 +330,10 @@
 .add_speedrun {keyloncia} {misc} {28115} {Serinth: City of Keyloncia};
 .add_speedrun {huri1} {mob} {17047} {Serinth: Hurinteon 1 (Reset Scroll)};
 .add_speedrun {huri2} {mob} {48569} {Serinth: Hurinteon 2 (Reset Book)};
-.add_speedrun {porih} {area} {28298} {Serinth: Porih Traveler};
+.add_speedrun {porih} {area} {17061} {Serinth: Porih South Gate};
+.add_speedrun {porih2} {area} {28099} {Serinth 2.0: Porih South Gate};
+.add_speedrun {port} {misc} {17067} {Serinth: Port of Porih (traveler dock)};
+.add_speedrun {port2} {misc} {28105} {Serinth 2.0: Port of Porih (traveler dock)};
 .add_speedrun {durantalist} {mob} {28312} {Serinth: Durantalist (Cloak of Lucanus)};
 .add_speedrun {byrontic} {mob} {28386} {Serinth: Byrontic (Amulet of Lucanus)};
 .add_speedrun {salinsha} {mob} {28297} {Serinth: Salinsha (Gloves of Lucanus)};
