@@ -39,7 +39,11 @@
 
 #NOP -- swt <number or name> saves, drops this session and logs in as another character, e.g. swt 2 or swt ythazz. The same character is allowed, swt cable is a full reload.;
 #NOP -- Same steps as ld and then charlogin, which is what the number keys run. The login happens in the global session;
-#NOP -- 2.5 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
+#NOP -- 0.8 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
+#NOP -- Rig 2026-12-01 (~/3k/rig zap5): the delayed zap kills a live session on time, SESSION DISCONNECTED still;
+#NOP -- runs there (so _variable_export and the char save land, game sends from it are refused), global delays;
+#NOP -- survive the zap and a zap on an already dead session is a no-op. If the game ever needs longer to notice the;
+#NOP -- drop before a fresh login, raise swt_go, not the zap delay.;
 #alias {swt} {
     charpick {%1};
     #if {"%1" == ""} {
@@ -53,8 +57,8 @@
             #var swt_cmd {charlogin $char_pick};
             #showme {<179>swt <129>switching to $char_pick};
             _variable_export;
-            #gts {#delay {swt_go} {$swt_cmd} {2.5}};
-            #delay 1 {#zap};
+            #gts {#delay {swt_go} {$swt_cmd} {0.8}};
+            #delay 0.2 {#zap};
         };
     };
 };
