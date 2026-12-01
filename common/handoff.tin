@@ -13,6 +13,8 @@
 #NOP -- and bootarm stays disabled. 90 s covers the swt (a few seconds) with plenty of slack.;
 #NOP -- Live-test notes for Joel: the y-confirm uses #prompt, whose 2.02 input semantics were not rig-checkable;
 #NOP -- if the y line is not picked up, the fix is only inside .handoff_answer and the #prompt line.;
+#NOP -- Deploy note (checker 2026-12-01): the reload that runs right after this pull still holds the OLD reload_list,;
+#NOP -- so deploy arms with a full swt (or a one-off #read common/handoff.tin), plain reload covers it from then on.;
 
 #var handoff_confirm {1};
 #NOP -- 1 asks before giving control back: y returns, anything else (Enter included) stays on this character;
