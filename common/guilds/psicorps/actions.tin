@@ -310,6 +310,11 @@
 #var pump_stage 0;
 #var pump_paused 0;
 #var pump_fold_tries 0;
+#var pump_aborted 0;
+#NOP -- pump_aborted: psi_pump_abort disarms the automatic starts until the next registered kill (or a refill) re-arms them. Without it a blocked,;
+#NOP -- unfought room would re-pin on every guild beat and cycle pause / fold x5 / abort forever.;
+#NOP -- Legacy vars of the pre bot-only refill, dropped once after the upgrade read (nothing here reads them any more).;
+#if {&{pump_tries} > 0 || &{pump_wait_kill} > 0 || &{pump_auto_wait} > 0} {#unvar pump_tries pump_wait_kill pump_fight_retry pump_kill_tries pump_kill_round pump_auto_wait pump_auto_quiet pump_auto_said pump_auto_round};
 #NOP -- pumpat: the game command "apump <number>" sent after every refill. The refill leaves the pump off without it. Change it with #var pumpat <number>.;
 #if {&{pumpat} == 0} {#var pumpat 3333};
 
@@ -327,6 +332,7 @@
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
 	#if {!$pump_empty || $pump_stage != 0} {#return};
+	#if {$pump_aborted} {#return};
 	#if {!$pump_on || "$bot[active]" != "1" || "$bot[noteleport]" == "1"} {#return};
 	#if {"$bot[paused]" == "1" && !$pump_paused} {#return};
 	psi_pump_pause;
@@ -376,6 +382,7 @@
 	#undelay {pump_guard};
 	#undelay {pump_foldretry};
 	#var pump_stage 0;
+	#var pump_aborted 1;
 	#showme {<faa>pump: %1. The bot goes on with the pump empty, the refill tries again on the next killing blow.<088>};
 	psi_pump_unpin;
 };
@@ -438,6 +445,7 @@
 #NOP -- delay is even scheduled). An empty pump is a bot affair: pin here and fold right from the room where the mob died. The combat flag lags;
 #NOP -- about 4 s behind the killing blow, so psi_pump_pin {now} skips the out-of-combat question and the fold retries blind instead.;
 #alias {psi_after_kill} {
+	#var pump_aborted 0;
 	psi_pump_pin {now};
 };
 
@@ -452,6 +460,7 @@
 #action {^Jim says: Filling you up with %* of adrenaline for a cost of %* coins.} {
 	#var pump_empty 0;
 	#var pump_absent 0;
+	#var pump_aborted 0;
 	apump $pumpat;
 	#NOP -- Any refill that went through releases a pin that waits for a killing blow (a refill by hand while the run was idle).;
 	#if {$pump_stage == 0 && $pump_paused} {psi_pump_unpin};
