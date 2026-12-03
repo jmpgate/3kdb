@@ -1,0 +1,108 @@
+#class {bot} {kill}
+#class {bot} {open}
+
+#var {area} {Witch's Hat};
+#var check_room 0;
+
+#var bot_message_1 '---- WITCH HAT FUZZ STEPPER ----';
+#var bot_message_2 '---- LINT ONLY, 23 GOES TO THE MACHINE ----';
+#show $bot_message_1;#show $bot_message_2;
+
+#var {bot[path]} {s;s;nw;s;s;sw;n;n;w;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;n;nw;s;s;s;s;w;n;n;n;n;n;nw;s;s;s;s;s;s;w;n;n;n;n;n;n;n;nw;s;s;s;s;s;s;s;s;w;n;n;n;n;n;n;n;n;n;nw;s;s;s;s;s;s;s;s;s;s;w;n;n;n;n;n;n;n;n;n;n;w;s;s;s;s;s;s;s;s;s;s;w;n;n;n;n;n;sw;s;s;s;s;w;n;n;n;sw;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;w;s;s;w;n;n;nw;s;s;nw;n;n;se;se;e;e;e;e;e;e;e;e;e;ne;ne;ne;ne;nw;n;n;n;w;s;s;w;n;n;w;s;s;nw;s;s;sw;n;n;e;e;e;e;e;e;e;e;e;e;se;se;se;se;se;se;e;e;e;e;e;e;e;e;e;{ne;ne;.fuzz_check}};
+
+#list botmobs clear;
+#list botmobs add {{{long} {A small ball of fuzz} {target} {fuzz}}};
+#list botmobs add {{{long} {A large ball of fuzz} {target} {fuzz}}};
+
+#NOP -- Lint gate. The last path step runs .fuzz_check once per lap: it types i and opens a 4 s counting window;
+#NOP -- The mud shows carried stacks braced, A small ball of lint {21}. Patterns cannot match braces (rig 2026-12-03);
+#NOP -- so the quantity is detected by digit pairs, 23 to 44 covers one and two laps (one lap scores 21-22);
+#NOP -- A third lap means the gate missed, so stop with a message instead of walking forever;
+#var fuzz_have 0;
+#var fuzz_counting 0;
+#var fuzz_laps 0;
+#var fuzz_ready 0;
+
+#alias .fuzz_check {
+    #math fuzz_laps {$fuzz_laps + 1};
+    #var fuzz_have 0;
+    #var fuzz_counting 1;
+    i;
+    #delay {fz_count} {.fuzz_eval} {4};
+};
+
+#alias .fuzz_eval {
+    #var fuzz_counting 0;
+    #if {$fuzz_ready == 1} {
+        #return;
+    };
+    #if {$fuzz_have >= 23} {
+        #var fuzz_ready 1;
+        .fuzz_finish;
+    } {
+        #if {$fuzz_laps >= 3} {
+            #var fuzz_ready 1;
+            #showme {<cfa>fuzz: 3 laps and no 23-lint window seen, stopped - check i, then charge_hat at the device (44443)<088>};
+            .stop;
+        };
+    };
+};
+
+#action {%*A small ball of lint %*} {
+    #if {"$fuzz_counting" == "1"} {
+        #if {"%2" == "%*2%*3%*"} {#var fuzz_have 23};
+        #if {"%2" == "%*2%*4%*"} {#var fuzz_have 24};
+        #if {"%2" == "%*2%*5%*"} {#var fuzz_have 25};
+        #if {"%2" == "%*2%*6%*"} {#var fuzz_have 26};
+        #if {"%2" == "%*2%*7%*"} {#var fuzz_have 27};
+        #if {"%2" == "%*2%*8%*"} {#var fuzz_have 28};
+        #if {"%2" == "%*2%*9%*"} {#var fuzz_have 29};
+        #if {"%2" == "%*3%*0%*"} {#var fuzz_have 30};
+        #if {"%2" == "%*3%*1%*"} {#var fuzz_have 31};
+        #if {"%2" == "%*3%*2%*"} {#var fuzz_have 32};
+        #if {"%2" == "%*3%*3%*"} {#var fuzz_have 33};
+        #if {"%2" == "%*3%*4%*"} {#var fuzz_have 34};
+        #if {"%2" == "%*3%*5%*"} {#var fuzz_have 35};
+        #if {"%2" == "%*3%*6%*"} {#var fuzz_have 36};
+        #if {"%2" == "%*3%*7%*"} {#var fuzz_have 37};
+        #if {"%2" == "%*3%*8%*"} {#var fuzz_have 38};
+        #if {"%2" == "%*3%*9%*"} {#var fuzz_have 39};
+        #if {"%2" == "%*4%*0%*"} {#var fuzz_have 40};
+        #if {"%2" == "%*4%*1%*"} {#var fuzz_have 41};
+        #if {"%2" == "%*4%*2%*"} {#var fuzz_have 42};
+        #if {"%2" == "%*4%*3%*"} {#var fuzz_have 43};
+        #if {"%2" == "%*4%*4%*"} {#var fuzz_have 44};
+    };
+};
+
+#class {bot} {close}
+
+#NOP -- Endgame lives in its own class because .stop kills class bot, and it must survive that to walk to the device;
+#class {fuzzcraft} {kill}
+#class {fuzzcraft} {open}
+
+#alias .fuzz_finish {
+    #unaction {%*You notice a large metal device%*};
+    #undelay {fz_walk};
+    #undelay {fz_walkfail};
+    .stop;
+    #delay {fz_walk} {#map run 44443} {3};
+    #action {%*You notice a large metal device%*} {
+        #unaction {%*You notice a large metal device%*};
+        #undelay {fz_walkfail};
+        charge_hat;
+        #3 se;#9 e;#4 ne;nw;nw;nw;w;w;sw;sw;kill witch;
+        #delay {fz_loot} {get all; #showme {<0f0>fuzz: hat crafted at the device and the witch killed, get all ran - wear it or bag it<088>}} {25};
+    } {1};
+    #delay {fz_walkfail} {
+        #showme {<cfa>fuzz: never reached the device room - .stop did run, walk to 44443 and type charge_hat<088>};
+        #unaction {%*You notice a large metal device%*};
+    } {90};
+};
+
+#class {fuzzcraft} {close}
+
+#read common/bot/generic.tin;
+
+#NOP -- kept lint survives corpse-trig junk drops while the bot works. charge_hat unkeeps before each insert batch;
+keep all lint;

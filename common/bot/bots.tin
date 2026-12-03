@@ -397,6 +397,7 @@
 .add_bot {summerset} {summerset} {Summerset Warrens} {41906} {1} {1} {chaos};
 .add_bot {summerset2} {summerset2} {Summerset Warrens 2.0} {50193} {0} {1} {chaos, dungeon};
 .add_bot {witchhat} {witchhat} {Witch's Hat} {44364} {1} {1} {chaos};
+.add_bot {fuzz} {fuzz} {Witch's Hat: lint harvest only, auto-crafts at 23} {44364} {1} {1} {chaos};
 .add_bot {pande2} {pande2} {Pandemonium 2} {49569} {0} {1} {chaos};
 .add_bot {anchorman} {anchorman} {Anchorman (skips Ron)} {4206} {1} {0} {chaos, dungeon};
 .add_bot {observatory} {observatory} {Carina's Observatory} {201} {1} {1} {chaos};
