@@ -590,7 +590,7 @@
 #alias {pump_status} {
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
-	#showme {<178>pump: auto refill (pumpfill, bot only) $pump_on, empty $pump_empty, pinned $pump_paused, stage $pump_stage (0 idle, 1 folding, 2 refilling, 3 folding back), fold tries $pump_fold_tries, off the bar $pump_absent, bot noteleport $bot[noteleport], armed at $pumpat<088>};
+	#showme {<178>pump: auto refill (pumpfill, bot only) $pump_on, empty $pump_empty, pinned $pump_paused, stage $pump_stage (0 idle, 1 folding, 2 refilling, 3 folding back), fold tries $pump_fold_tries, disarmed after abort $pump_aborted, off the bar $pump_absent, bot noteleport $bot[noteleport], armed at $pumpat<088>};
 };
 
 #class {guild_actions} {close}
