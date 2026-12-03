@@ -3,6 +3,9 @@
 #NOP -- Kept as its own file so the upstream random stepper common/bot/bots/abyss.tin stays as it is.;
 #NOP -- Start it inside an Abyss plane. It refuses outside the Abyss and while another bot is running.;
 
+#NOP -- The adrenaline pump refill skips this bot entirely (bot[noteleport]: nothing folds in the Abyss). See common/guilds/psicorps/actions.tin.;
+#var bot[noteleport] 1;
+
 #NOP -- cable: the sweep logic needs chars/cable/abyss_sweep.tin (normally read by chars/cable/config.tin);
 #if {!&{abyss_sw_loaded}} {#read chars/cable/abyss_sweep.tin};
 #NOP -- cable: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;

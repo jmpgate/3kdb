@@ -142,6 +142,13 @@
     #undelay {szc_push};
     #undelay {szc_q};
     #undelay {szc_go};
+    #NOP -- A pump refill (common/guilds/psicorps/actions.tin) in flight would keep folding and resume-delaying into a dead bot class;
+    #undelay {pump_guard};
+    #undelay {pump_foldretry};
+    #undelay {pump_foldback};
+    #undelay {pump_resume};
+    #var pump_stage 0;
+    #var pump_paused 0;
     #unvar bot;
     #unalias {..};
     #class {bot} {kill};

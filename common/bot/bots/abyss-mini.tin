@@ -3,6 +3,9 @@
 #NOP -- Logic and commands in chars/cable/abyss_mini.tin. abyss-sweep.tin and abyss.tin are left as they are.;
 #NOP -- Start it at the Abyssmal Portal 5159 (where .abyss ends) or inside an Abyss plane. It refuses anywhere else and while another bot runs.;
 
+#NOP -- The adrenaline pump refill skips this bot entirely (bot[noteleport]: nothing folds in the Abyss). See common/guilds/psicorps/actions.tin.;
+#var bot[noteleport] 1;
+
 #NOP -- the logic is read here when it is not loaded yet, nothing in config.tin is needed;
 #if {!&{abyss_mn_loaded}} {#read chars/cable/abyss_mini.tin};
 #NOP -- cable: loot handling on kill, wraps and burns the corpse, divvies gold, takes loot, crushes stones and hands everything to the steed.;

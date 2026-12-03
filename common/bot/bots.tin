@@ -67,6 +67,7 @@
         };
     };
     #delay {bot_start} {
+        #var bot[noteleport] 0;
         #read common/bot/bots/$bot[file].tin;
         update_xp start;
         .pre_bot_check;
@@ -81,7 +82,8 @@
     #macro {1} {
         .bot_run_start;
         #delay {bot_start} {
-            #read common/bot/bots/$bot[file].tin;
+            #var bot[noteleport] 0;
+        #read common/bot/bots/$bot[file].tin;
             update_xp start;
             .pre_bot_check;
             ..;
@@ -94,7 +96,8 @@
     #macro {2} {
         #map goto $bot[start_vnum];
         #delay {bot_start} {
-            #read common/bot/bots/$bot[file].tin;
+            #var bot[noteleport] 0;
+        #read common/bot/bots/$bot[file].tin;
             update_xp start;
             .pre_bot_check;
             ..;
@@ -105,6 +108,7 @@
     };
 
     #macro {3} {
+        #var bot[noteleport] 0;
         #read common/bot/bots/%1.tin;
         update_xp start;
         .pre_bot_check;
@@ -128,6 +132,7 @@
     };
 
     #delay .2 {#if {$curvnum == $bot[start_vnum]} {
+        #var bot[noteleport] 0;
         #read common/bot/bots/$bot[file].tin;
         update_xp start;
         .pre_bot_check;
@@ -139,7 +144,8 @@
         #if $cycle {
             .bot_run_start;
             #delay {bot_start} {
-                #read common/bot/bots/$bot[file].tin;
+                #var bot[noteleport] 0;
+        #read common/bot/bots/$bot[file].tin;
                 update_xp start;
                 .pre_bot_check;
                 ..;
