@@ -82,9 +82,6 @@
     #action {^You attack Desecrator of Ptah%*} {_cable_atk_look {Desecrator of Ptah};(energy well} {3};
 };
 
-#NOP -- Sets pump_empty and prints the alert, the refill itself is the pumpfill strategy (tp.apump, common/guilds/psicorps/actions.tin). Same pattern as the guild file, so this replaces it.;
-#action {Your pump has run out of adrenaline and shuts down.} {psi_pump_empty} {4};
-
 #NOP ----------------------------------------------------------------------;
 #NOP -- Orrery and aegis runes have no 3kdb tracker. Same rolm flags: 0 on touch, 1 when the glows brightly line comes or rolm resets.;
 #NOP -- The time between the two is kept in cable_rune_cd so runestat can show the real cooldown.;

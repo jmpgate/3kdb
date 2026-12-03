@@ -29,37 +29,36 @@
 } {2};
 
 #action {You can't focus on folding while fighting.} {
-	#if {$pump_stage == 1} {
+	#if {$pump_stage == 1 && $pump_manual} {
+		psi_rpump_abort {the fold was refused while fighting};
+	};
+	#NOP -- Strategy run: the bot is pinned and cannot walk, so the killing blow's lagging combat flag is just a moment, not a state to wait for.;
+	#NOP -- psi_pump_fold retries blind every 3 s up to 5 times, then the run aborts and the next killing blow tries from a fresher room.;
+	#if {$pump_stage == 1 && !$pump_manual} {
 		#var reality_folded 0;
-		#if {$pump_manual} {
-			psi_rpump_abort {the fold was refused while fighting};
+		#undelay {pump_guard};
+		#if {$pump_fold_tries >= 5} {
+			psi_pump_abort {the fold kept being refused while fighting};
 		} {
-			#undelay {pump_guard};
-			#undelay {pump_settle};
-			#if {$pump_fight_retry} {
-				psi_pump_sleep_kill {still fighting, so the fold was refused twice};
-			} {
-				#var pump_fight_retry 1;
-				#undelay {pump_retry}; #delay {pump_retry} {psi_pump_start} {3};
-			};
+			#delay {pump_foldretry} {psi_pump_fold} {3};
 		};
 	};
-	#NOP -- The trip home refused (a dot from the kill still holds the fight): pump is full and armed, sleep the auto refill and retry the fold once after 3 s,;
-	#NOP -- resuming the bot (4 s) only after that retry answers.;
+	#NOP -- The trip home refused (a dot from the kill still holds the fight): the pump is full and armed, retry the fold back once after 3 s,;
+	#NOP -- resuming the bot only after that retry answers.;
 	#if {$pump_stage == 3} {
 		psi_pump_return_failed {still fighting, so the fold back was refused} {3.5};
 		#delay {pump_foldback} {fold reality} {3};
 	};
 };
 
-#NOP -- This area cannot fold at all (the whole area blocks it): not a retry case. The strategy sleeps (pump_wait_kill) and the next bot kill (psi_after_kill);
-#NOP -- or any successful refill (the Jim trigger, which is also where the apump $pumpat arming happens) wakes it back up.;
+#NOP -- This area cannot fold at all (the whole area blocks it): no retry will help here. The run aborts, the bot keeps farming, and the next;
+#NOP -- killing blow tries again from that room. A bot that lives in such an area should set bot[noteleport] 1 in its file.;
 #action {Reality is too strong to fold in this area.%*} {
 	#if {$pump_stage == 1} {
 		#if {$pump_manual} {
 			psi_rpump_abort {reality is too strong to fold in this area};
 		} {
-			psi_pump_sleep_kill {reality is too strong to fold in this area};
+			psi_pump_abort {reality is too strong to fold in this area, a bot that lives here should set bot[noteleport] 1};
 		};
 	};
 	#NOP -- Blocked on the trip home too: nothing automatic can fold out of this area, sleep and say how to get out (walk to a foldable room, or the dove rune).;
@@ -287,153 +286,100 @@
 #action {^Your flaming shroud has diminished} {#var mob[flaming_shroud] 0} {2};
 
 #NOP ======================================================================;
-#NOP ADRENALINE PUMP REFILL. Manual: rpump (one shot), rpumpstop, pump_status. Strategy pumpfill (tp.apump in the cable config) runs the old after kill path.;
-#NOP The pump is spotted from the MIP bar: psi_pump_watch (guild heartbeat) sees Ap leave the power bar (my[powers][Ap]) and sets pump_empty, the same bar signal the other;
-#NOP maintained powers use. The game line "Your pump has run out of adrenaline" and a probe finding 0 ml set it too. pump_empty prints an alert and arms the refill.;
-#NOP   RPUMP (manual): fold reality, the route, refill, e, fold reality back. No guard delays, no psi_pump_fail strategy change, works whether pump_empty is set or not.;
-#NOP   It never pauses or resumes a bot: it refuses while a bot runs unpaused (.pause first, .continue after), in an Abyss plane and while any run is going.;
-#NOP   A refused fold, a short of coins or a wrong room only echoes, clears the run and folds back when reality_folded is set. pump_manual 1 marks an rpump run.;
-#NOP   AFTER KILL (strategy pumpfill on): psi_after_kill (called from the BOT REGISTERED KILL action in common/bot/generic.tin, before the bot walks on);
-#NOP   re-checks for about 12 s until incombat clears, then the bot is paused, the run below goes, then the bot continues.;
-#NOP   AUTO (on while strategy pumpfill is on, only pumpauto off forces it off): a named #delay chain pump_auto starts the run once you have been out of;
-#NOP   combat for about 3 s (incombat 0 and no new MIP round), with or without a kill.;
-#NOP   pump_stage above 0 (any path) blocks every other start.;
-#NOP The strategy run:;
-#NOP   stage 1 fold reality to the guild (it only works in some rooms), stage 2 the route of refill_apump: bank, then Jim in the Implant Clinic ("refill"),;
-#NOP   one room east out of the clinic (no fold there), stage 3 fold reality back (the fold action above walks the map back to the room you left), then the bot continues.;
-#NOP A fold that gives no result in 10 seconds means this room does not allow it (or something else is wrong): the run is marked FAILED, the strategy is turned off;
-#NOP and the bot goes on. Turn it on again by hand (strategy pumpfill) once you stand in a good room. Failures at the refill or walk stage do the same.;
-#NOP "You can't focus on folding while fighting" and "Reality is too strong to fold in this area" (the whole area blocks folding) are not strategy;
-#NOP failures: the auto refill sleeps (pump_wait_kill, strategy off) until the next bot kill or any successful refill (the Jim trigger) wakes it back up.;
-#NOP Commands: rpump, rpumpstop, pumpauto on|off (unset default is ON with the strategy, only 0 forces it off, saved in toggles[pumpauto] with the other 3kdb toggles), pump_refill, pump_status.;
-#NOP Needs about 50000 coins in the bank (the route withdraws 50000 for the refill).;
-#NOP The bank comes first on every run. If Jim still says you are short of coins the bank is below the price: the strategy run fails at once (strategy off, fold back, bot goes on).;
+#NOP ADRENALINE PUMP REFILL (BOT ONLY). Manual: rpump (one shot), rpumpstop, pump_refill, pump_status. Strategy pumpfill (tp.apump) is the on switch.;
+#NOP The pump is spotted from the MIP bar: psi_pump_watch (guild heartbeat) sees Ap leave the bar (my[powers][Ap]), the same signal the other;
+#NOP maintained powers use. The game line "Your pump has run out of adrenaline" and a probe finding 0 ml set pump_empty too.;
+#NOP BOT ONLY: with no bot running the refill never fires, by hand use rpump (or refill_apump).;
+#NOP The flow: the empty signal pins the bot (psi_pump_pin: .pause plus the bot restart/resume delay cleanup). Every path that walks the bot;
+#NOP checks bot[paused], so a pinned bot cannot leave the room and a fold can never land mid a next fight.;
+#NOP   Fighting when pinned: the next BOT REGISTERED KILL (psi_after_kill, common/bot/generic.tin, synchronous inside the kill action, before the;
+#NOP   0.5 s bot_resume walk delay is even scheduled) starts the run from the room where the mob died.;
+#NOP   Out of combat when pinned: the run starts right there (a pinned idle bot produces no kills, waiting for one would hang the pin).;
+#NOP   The run: fold reality to the guild (stage 1), the route: bank withdraw 50000, Jim in the Implant Clinic ("refill", the Jim trigger sends;
+#NOP   apump $pumpat because the refill alone leaves the pump off), one room east out of the clinic, fold reality back (stage 3), .. resumes the bot.;
+#NOP   Folds are sent blind: the killing blow's combat flag lags about 4 s, a "You can't focus on folding while fighting" answer is retried 3 s;
+#NOP   later, 5 tries, then the run aborts. No incombat check anywhere (the old wait-for-combat machinery is gone).;
+#NOP   An abort (5 refusals, "Reality is too strong to fold in this area", a silent fold for 10 s) just unpins the bot: it keeps farming and the;
+#NOP   next killing blow pins and tries again from a fresher room. Short of coins, the walk ending outside the clinic or the 45 s refill timeout;
+#NOP   turn the strategy off instead: those need a person (pump_status shows all of this).;
+#NOP Bot files that set #var bot[noteleport] 1 (the abyss bots, folding there is refused) skip everything silently: no pin, no run, the bot goes;
+#NOP on with the empty pump. The flag is cleared on every bot load and on .stop, so it is per bot run.;
+#NOP Needs about 50000 coins in the bank. Strategy guard delays: fold 10 s, refill walk 45 s, fold back 12 s.;
 #NOP ======================================================================;
 #var pump_empty 0;
 #var pump_stage 0;
-#var pump_tries 0;
 #var pump_paused 0;
-#NOP -- pump_wait_kill: a refused fold (still fighting, or the area blocks folding) sleeps the auto refill with the strategy off. The next bot kill;
-#NOP -- (psi_after_kill) or any successful refill (the Jim trigger) wakes it. pump_fight_retry marks the one "still fighting" fold retry.;
-#var pump_wait_kill 0;
-#var pump_fight_retry 0;
-#var pump_kill_tries 0;
-#var pump_kill_round {};
+#var pump_fold_tries 0;
 #NOP -- pumpat: the game command "apump <number>" sent after every refill. The refill leaves the pump off without it. Change it with #var pumpat <number>.;
 #if {&{pumpat} == 0} {#var pumpat 3333};
 
 #alias {psi_pump_empty} {
+	#if {$pump_empty} {#return};
 	#var pump_empty 1;
-	#showme {<faa>!!! ADRENALINE PUMP IS EMPTY, filling it after the next kill (pump_status, rpump to do it now) !!!<088>};
-	#NOP -- The automatic out of combat start runs while the strategy is on (pumpauto off forces it off);
+	#showme {<faa>!!! ADRENALINE PUMP IS EMPTY, the running bot refills it after the next kill (rpump to do it now, pump_status) !!!<088>};
+	psi_pump_pin;
+};
+
+#NOP -- psi_pump_pin [now]: the one gate every automatic start runs through (the empty signal, every killing blow, every guild beat).;
+#NOP -- "now" starts the run straight away even though the killing blow's combat flag still lags (the kill path). Without it the run starts;
+#NOP -- out of combat the moment the pin lands, or waits for the next killing blow while the bot fights on to its death.;
+#alias {psi_pump_pin} {
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {$pump_on && "$toggles[pumpauto]" != "0"} {
-		#if {$pump_stage != 0} {
-			#showme {<178>pump: a refill run is already going (stage $pump_stage), no automatic start<088>};
-		} {
-			psi_pump_auto_arm;
-		};
+	#if {!$pump_empty || $pump_stage != 0} {#return};
+	#if {!$pump_on || "$bot[active]" != "1" || "$bot[noteleport]" == "1"} {#return};
+	#if {"$bot[paused]" == "1" && !$pump_paused} {#return};
+	psi_pump_pause;
+	#var pump_paused 1;
+	#if {"%1" == "now" || !$incombat} {psi_pump_start};
+};
+
+#NOP -- The pin must outlive the bot's own restart/resume delays (the sewerstone lesson: a plain .pause leaves them pending and a stale;
+#NOP -- resume unpauses mid run, which is how a fold used to get sent while the bot was still alive underneath).;
+#alias {psi_pump_pause} {
+	.pause;
+	#undelay {bot_restart};
+	#undelay {bot_kick};
+	#undelay {bot_resume};
+	#undelay {bot_bb_wait};
+	#undelay {sew_hold};
+	#var sew_holding 0;
+	#undelay {pump_resume};
+};
+
+#alias {psi_pump_unpin} {
+	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} {1.5}};
+};
+
+#alias {psi_pump_start} {
+	#var pump_stage 1;
+	#var pump_fold_tries 0;
+	#undelay {pump_guard};
+	#undelay {pump_foldretry};
+	psi_pump_fold;
+};
+
+#alias {psi_pump_fold} {
+	#if {$pump_stage != 1} {#NOP} {
+		#math pump_fold_tries {$pump_fold_tries + 1};
+		#undelay {pump_guard};
+		#undelay {pump_foldretry};
+		#if {$pump_fold_tries == 1} {#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};};
+		#delay {pump_guard} {psi_pump_abort {the fold gave no answer in 10 seconds}} {10};
+		fold reality;
 	};
 };
 
-#NOP -- AUTO START. psi_pump_auto_arm starts the one named delay chain pump_auto (undelay first, so there is never a second chain).;
-#NOP -- pump_auto_wait is 1 while a check is scheduled, so psi_pump_watch does not arm a second time. pump_auto_quiet counts checks out of combat in a row.;
-#var pump_auto_wait 0;
-#var pump_auto_quiet 0;
-#var pump_auto_said 0;
-#var pump_auto_round {};
-#alias {psi_pump_auto_arm} {
-	#var pump_auto_quiet 0;
-	#var pump_auto_said 0;
-	psi_pump_auto_next 0;
-};
-#alias {psi_pump_auto_next} {
-	#undelay {pump_auto};
-	#var pump_auto_wait 1;
-	#delay {pump_auto} {psi_pump_auto_check} {%1};
-};
-#alias {psi_pump_auto_stop} {
-	#undelay {pump_auto};
-	#var pump_auto_wait 0;
-	#var pump_auto_quiet 0;
-};
-#NOP -- One check. Stops quietly when the pump is no longer empty or a run started (the after kill path or pump_refill won the race).;
-#NOP -- Out of combat means incombat 0 and the MIP round number has not moved since the first quiet check (incombat is only updated every 4 s).;
-#NOP -- Checks 1.5 s apart while quiet, the third quiet check in a row (about 3 s) starts the run. Fighting resets the count and checks again in 2 s.;
-#alias {psi_pump_auto_check} {
-	#var pump_auto_wait 0;
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {!$pump_empty || $pump_stage != 0} {
-		psi_pump_auto_stop;
-	} {
-		#if {!$pump_on || "$toggles[pumpauto]" == "0"} {
-			psi_pump_auto_stop;
-			#showme {<178>pump: automatic refill stopped waiting (strategy pumpfill or pumpauto is off), the pump is still empty<088>};
-		} {
-			#var pump_abyss 0;
-			#regexp {$room[name]} {{Plane of (The )?Abyss}} {#var pump_abyss 1};
-			#if {$pump_abyss} {
-				#if {!$pump_auto_said} {
-					#var pump_auto_said 1;
-					#showme {<178>pump: no automatic refill in an Abyss plane, it starts once you are out of the Abyss and out of combat<088>};
-				};
-				#var pump_auto_quiet 0;
-				psi_pump_auto_next 30;
-			} {
-				#var pump_auto_fight $incombat;
-				#if {$pump_auto_quiet > 0 && "$mip[round]" != "$pump_auto_round" && "$mip[round]" != "0"} {#var pump_auto_fight 1};
-				#if {$pump_auto_fight} {
-					#var pump_auto_quiet 0;
-					psi_pump_auto_next 2;
-				} {
-					#if {$pump_auto_quiet == 0} {#var pump_auto_round {$mip[round]}};
-					#math pump_auto_quiet {$pump_auto_quiet + 1};
-					#if {$pump_auto_quiet >= 3} {psi_pump_auto_go} {psi_pump_auto_next 1.5};
-				};
-			};
-		};
-	};
-};
-#NOP -- Start the run. Only a running bot that is not paused gets paused (and later resumed by psi_pump_done with ..). No bot: nothing to pause or resume.;
-#alias {psi_pump_auto_go} {
-	psi_pump_auto_stop;
-	#var pump_tries 0;
-	#var pump_fight_retry 0;
-	#var pump_paused 0;
-	#if {"$bot[active]" == "1" && "$bot[paused]" != "1"} {
-		psi_pump_pause;
-		#var pump_paused 1;
-	};
-	#showme {<178>pump: out of combat, starting the automatic refill<088>};
-	psi_pump_start;
+#NOP -- psi_pump_abort <reason>: the fold would not take (refused 5 times, a blocked area, silent 10 s). Not a hard failure: the bot unpins;
+#NOP -- and keeps farming, pump_empty stays set, so the next killing blow pins and tries again from that room.;
+#alias {psi_pump_abort} {
+	#undelay {pump_guard};
+	#undelay {pump_foldretry};
+	#var pump_stage 0;
+	#showme {<faa>pump: %1. The bot goes on with the pump empty, the refill tries again on the next killing blow.<088>};
+	psi_pump_unpin;
 };
 
-#NOP -- pumpauto on|off: the automatic start (default OFF, only toggles[pumpauto] 1 is on). Off leaves the after kill path as before. Kept in toggles[pumpauto], which 3kdb saves with the other toggles.;
-#NOP -- pumpauto on|off: the out of combat automatic start. The default (unset) is ON while strategy pumpfill is on, only toggles[pumpauto] 0 forces it off.;
-#NOP -- Off leaves the after kill path as before. Kept in toggles[pumpauto], which 3kdb saves with the other toggles.;
-#alias {pumpauto} {
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#switch {"%1"} {
-		#case {"on"} {
-			#var toggles[pumpauto] 1;
-			#delay {pump_auto_export} {_variable_export} {1};
-			#if {$pump_empty && $pump_stage == 0 && $pump_on} {psi_pump_auto_arm};
-		};
-		#case {"off"} {
-			#var toggles[pumpauto] 0;
-			#delay {pump_auto_export} {_variable_export} {1};
-			psi_pump_auto_stop;
-		};
-	};
-	#if {"$toggles[pumpauto]" == "0"} {
-		#showme {<178>pumpauto: OFF (an empty pump is refilled only after a bot kill)<088>};
-	} {
-		#showme {<178>pumpauto: ON (an empty pump is refilled once you are out of combat for about 3 s, strategy pumpfill on, waiting $pump_auto_wait)<088>};
-	};
-};
 #action {Your pump has run out of adrenaline and shuts down.} {psi_pump_empty} {4};
 
 #NOP -- Pump probe. A pump that was already empty at login never prints the shut down message. psi_pump_watch arms the refill from the MIP bar (my[powers][Ap]) regardless;
@@ -463,19 +409,18 @@
 	};
 } {4};
 
-#NOP -- psi_pump_watch, once per guild beat (heartbeat.tin), the adrenaline pump kept like every other maintained power:;
+#NOP -- psi_pump_watch, once per guild beat (heartbeat.tin): the adrenaline pump kept like every other maintained power,;
 #NOP -- my[powers][Ap][active] is the MIP bar signal (hpbar.tin sets it while Ap is on the bar and drops it when it leaves).;
-#NOP -- Ap on the bar means the pump is armed with adrenaline. Ap off the bar is the due signal, but the maintenance action is not a;
-#NOP -- recast: psi_pump_empty arms the refill, which pauses the bot after the next registered kill and starts with the fold.;
-#NOP -- The arming is re-read from the bar every beat, so nothing one-shots it. The probe goes once per absence as a best-effort;
-#NOP -- correction only: a reply with ml left can disarm the arming, a dropped reply cannot undo it.;
-#NOP -- pump_absent keeps the arming and the probe to once per missing streak, cleared when Ap is back on the bar.;
+#NOP -- Ap off the bar is the due signal, the beat re-reads the bar so nothing one-shots it, the probe only corrects.;
+#NOP -- It also picks up what the moment missed: a strategy switched on later, a pin that was refused while the bot was paused.;
+#NOP -- Insurance for a live run: the whitelist (common/whitelist.tin) or deadman can unpause the pinned bot, so re-pin while a run is going.;
 #var pump_absent 0;
 #alias {psi_pump_watch} {
+	#if {$pump_stage != 0 && $pump_paused && "$bot[active]" == "1" && "$bot[paused]" != "1"} {psi_pump_pause};
+	#if {$pump_empty && $pump_stage == 0} {psi_pump_pin};
+	#if {!$pump_empty && $pump_paused && $pump_stage == 0 && "$bot[paused]" == "1"} {psi_pump_unpin};
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
-	#NOP -- Empty pump, no run and no auto check scheduled (the strategy or pumpauto was off for a while): arm the auto start again.;
-	#if {$pump_on && $pump_empty && $pump_stage == 0 && !$pump_auto_wait && "$toggles[pumpauto]" != "0"} {psi_pump_auto_arm};
 	#if {$pump_on && $pump_stage == 0} {
 		#if {$my[powers][Ap][active]} {
 			#var pump_absent 0;
@@ -489,109 +434,16 @@
 	};
 };
 
-#NOP -- Called by the bot after every registered kill. The kill is also the wake-up switch for a fold-refusal sleep (pump_wait_kill): strategy back on, try now.;
+#NOP -- Called by the bot after every registered kill (common/bot/generic.tin, synchronous inside the kill action, before the 0.5 s bot_resume walk;
+#NOP -- delay is even scheduled). An empty pump is a bot affair: pin here and fold right from the room where the mob died. The combat flag lags;
+#NOP -- about 4 s behind the killing blow, so psi_pump_pin {now} skips the out-of-combat question and the fold retries blind instead.;
 #alias {psi_after_kill} {
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {$pump_wait_kill && $pump_stage == 0 && "$bot[active]" == "1"} {
-		#var pump_wait_kill 0;
-		#var pump_fight_retry 0;
-		#if {!$pump_on} {
-			strategy pumpfill;
-			#showme {<178>pump: a killing blow woke the auto refill, tp.apump is back on<088>};
-		};
-		#var pump_on 1;
-	};
-	#if {$pump_on && $pump_empty && $pump_stage == 0 && "$bot[active]" == "1" && !$bot[paused]} {
-		#NOP -- Queue it as a follow-up action on the 3kdb action stack (aliases.tin): generic.tin runs do_action right after this call, then .bot 2 s later (a no-op once we paused the bot). Direct #list add, because add_action adds its row 0.2 s late, after do_action already ran.;
-		#list actionStack add {{{name} {psi_pump} {action} {psi_pump_kill} {priority} {3}}};
-		#var actions_stacked 1;
-	};
-};
-#alias {psi_pump_kill} {
-	#var pump_kill_tries 0;
-	#var pump_fight_retry 0;
-	#NOP -- The MIP round at the kill. incombat lags (4 s check), but a new fight always moves the round (about 2 s), so a round that moved since the kill;
-	#NOP -- means the bot already found the next mob even while incombat still reads 0. Same quiet rule as the auto path.;
-	#var pump_kill_round {$mip[round]};
-	psi_after_kill_late;
-};
-#alias {psi_after_kill_late} {
-	#var pump_kill_quiet 1;
-	#if {"$mip[round]" != "" && "$mip[round]" != "0" && "$mip[round]" != "$pump_kill_round"} {#var pump_kill_quiet 0};
-	#if {!$incombat && $pump_kill_quiet && $pump_stage == 0 && $pump_empty && "$bot[active]" == "1" && !$bot[paused]} {
-		psi_pump_pause;
-		#var pump_paused 1;
-		#var pump_tries 0;
-		psi_pump_start;
-	} {
-		#NOP -- Still fighting: incombat only clears on the 4 s check_combat tick (config.tin), so one fixed 1.5 s look usually missed the quiet beat after;
-		#NOP -- the kill and the refill never started. Re-check up to 8 times, 1.5 s apart (about 12 s): the first quiet beat (dot on the dead mob gone,;
-		#NOP -- incombat cleared) pauses the bot and folds. The next kill re-arms the count through psi_pump_kill. Said out loud on the first deferral only.;
-		#if {$pump_empty && $pump_stage == 0 && "$bot[active]" == "1" && !$bot[paused] && $pump_kill_tries < 8} {
-			#math pump_kill_tries {$pump_kill_tries + 1};
-			#if {$pump_kill_tries == 1} {#showme {<178>pump: refill armed, waiting for the fight to clear after this kill<088>};};
-			#undelay {pump_check};
-			#delay {pump_check} {psi_after_kill_late} {1.5};
-		};
-	};
-};
-
-#NOP -- psi_pump_pause: the sewerstone pause pattern (_sewstone_pause in chars/cable/sewerstone.tin): a plain .pause leaves the bot's own;;
-#NOP -- restart/kick/slip-hold delays pending and a stale pump_resume could unpause mid run, which is how a fold used to get sent while the;
-#NOP -- bot was still alive underneath. Cancel them all before the run.;
-#alias {psi_pump_pause} {
-	.pause;
-	#undelay {bot_restart};
-	#undelay {bot_kick};
-	#undelay {sew_hold};
-	#var sew_holding 0;
-	#undelay {pump_resume};
-};
-
-#alias {psi_pump_start} {
-	#math pump_tries {$pump_tries + 1};
-	#if {$pump_tries > 3} {
-		psi_pump_sleep_kill {the fold was refused three times};
-	} {
-		#var pump_stage 1;
-		#undelay {pump_guard};
-		#undelay {pump_settle};
-		#if {$pump_paused} {
-			#NOP -- The pause came from the bot path: incombat lags 4 s and the bot has its own .bot kick 2 s after a kill, so the fight can;
-			#NOP -- pick back up right after the pause. Give it a second, and only fold once the room is truly quiet. If it did not settle,;
-			#NOP -- sleep the run (it wakes on the next kill) instead of folding mid combat and burning the strategy.;
-			#showme {<178>pump: bot paused, making sure the fight is really over before folding<088>};
-			#delay {pump_settle} {psi_pump_settle} {1};
-		} {
-			psi_pump_fold;
-		};
-	};
-};
-
-#alias {psi_pump_settle} {
-	#if {$pump_stage != 1} {#NOP} {
-		#if {$incombat || "$bot[walk]" == "1"} {
-			psi_pump_sleep_kill {combat picked back up right after the pause};
-		} {
-			psi_pump_fold;
-		};
-	};
-};
-
-#alias {psi_pump_fold} {
-	#if {$pump_stage != 1} {#NOP} {
-		#undelay {pump_settle};
-		#undelay {pump_guard};
-		#showme {<178>pump: folding to the guild to refill the adrenaline pump<088>};
-		#delay {pump_guard} {psi_pump_fail {fold reality gave no result in 10 seconds, this room probably does not allow it}} {10};
-		fold reality;
-	};
+	psi_pump_pin {now};
 };
 
 #alias {psi_pump_arrived} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
+	#undelay {pump_foldretry};
 	#var pump_stage 2;
 	#if {!$pump_manual} {#delay {pump_guard} {psi_pump_fail {the walk and refill took more than 45 seconds}} {45}};
 	d;n;e;e;e;ne;e;withdraw 50000;w;sw;w;w;w;w;w;w;refill;
@@ -601,20 +453,11 @@
 	#var pump_empty 0;
 	#var pump_absent 0;
 	apump $pumpat;
-	#NOP -- Any refill that went through is the rearm switch for a fold-refusal sleep: it wakes strategy pumpfill back up.;
-	#if {$pump_wait_kill} {
-		#var pump_wait_kill 0;
-		#var pump_fight_retry 0;
-		#var pump_on 0;
-		checkStrategy {pumpfill} {#var pump_on 1};
-		#if {!$pump_on} {
-			strategy pumpfill;
-			#showme {<178>pump: refilled and armed (apump $pumpat), auto refill (tp.apump) is back on<088>};
-		};
-	};
+	#NOP -- Any refill that went through releases a pin that waits for a killing blow (a refill by hand while the run was idle).;
+	#if {$pump_stage == 0 && $pump_paused} {psi_pump_unpin};
 	#if {$pump_stage == 2} {
 		#undelay {pump_guard};
-		#undelay {pump_settle};
+		#undelay {pump_foldretry};
 		#var pump_stage 3;
 		#if {!$pump_manual} {#delay {pump_guard} {psi_pump_fail {fold reality back gave no result in 10 seconds}} {12}};
 		e;fold reality;
@@ -632,7 +475,8 @@
 
 #alias {psi_pump_done} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
+	#undelay {pump_foldretry};
+	#undelay {pump_foldback};
 	#var pump_stage 0;
 	#if {$pump_manual} {
 		#var pump_manual 0;
@@ -643,51 +487,28 @@
 	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} {1.5}};
 };
 
-#NOP -- psi_pump_sleep_kill <reason>: a fold was refused (still fighting, or the area blocks folding) on a strategy run. Not a hard failure like psi_pump_fail:;
-#NOP -- the strategy goes off and pump_wait_kill arms the wake-up: the next bot kill (psi_after_kill) turns it back on and tries again, so does any successful;
-#NOP -- refill (the Jim trigger). The bot goes on now.;
-#alias {psi_pump_sleep_kill} {
-	#undelay {pump_guard};
-	#undelay {pump_settle};
-	#undelay {pump_retry};
-	psi_pump_auto_stop;
-	#var pump_stage 0;
-	#var pump_wait_kill 1;
-	#var pump_fight_retry 0;
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {$pump_on} {strategy pumpfill};
-	#showme {<faa>pump: %0. Auto refill (tp.apump) sleeps until the next killing blow or a manual refill (rpump). The pump stays empty and the bot goes on.<088>};
-	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} {1.5}};
-};
-
 #NOP -- psi_pump_return_failed <reason> [resume delay]: the refill went through and the pump is armed (apump $pumpat), only the trip home was refused.;
-#NOP -- Same sleep as psi_pump_sleep_kill, but with the pump full the next kill only re-arms the strategy. %2 (default 1.5) delays the bot resume so a pending;
-#NOP -- pump_foldback fold retry answers first.;
+#NOP -- The bot resumes after %2 (default 1.5 s) so a pending pump_foldback fold retry answers first. The pump is full, so nothing re-fires:;
+#NOP -- getting home is on a person (walk to a foldable room and fold reality, or the dove rune).;
 #alias {psi_pump_return_failed} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
-	#undelay {pump_retry};
+	#undelay {pump_foldretry};
 	#var pump_stage 0;
-	#var pump_wait_kill 1;
-	#var pump_fight_retry 0;
-	#var pump_on 0;
-	checkStrategy {pumpfill} {#var pump_on 1};
-	#if {$pump_on} {strategy pumpfill};
-	#showme {<faa>pump: refilled and armed (apump $pumpat), but the fold back was refused: %1. Auto refill (tp.apump) sleeps until the next killing blow. If the character is still in the guild, walk to a foldable room and fold reality (or the dove rune).<088>};
+	#showme {<faa>pump: refilled and armed (apump $pumpat), but the fold back was refused: %1. The bot goes on. Walk to a foldable room and fold reality (or the dove rune) to get back.<088>};
 	#local {pump_resume_delay};
 	#if {"%2" == ""} {#var pump_resume_delay 1.5} {#var pump_resume_delay %2};
 	#if {$pump_paused} {#var pump_paused 0; #delay {pump_resume} {..} $pump_resume_delay};
 };
 
-#NOP -- psi_pump_fail <reason>: turn the strategy off, fold back when in the guild, let the bot go on;
+#NOP -- psi_pump_fail <reason>: the run went wrong in a way a person must fix (no coins, wrong room, the refill walk or the fold home silent).;
+#NOP -- Strategy off, fold home when in the guild fold state, resume the bot.;
 #alias {psi_pump_fail} {
-	#if {$pump_manual} {psi_rpump_abort %0} {psi_pump_fail_strategy %0};
+	#if {$pump_manual} {psi_rpump_abort %1} {psi_pump_fail_strategy %1};
 };
 #alias {psi_pump_fail_strategy} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
-	#showme {<faa>pump refill FAILED: %0. Auto refill is OFF now, strategy pumpfill turns it on again. The pump stays empty (pump_refill or refill_apump).<088>};
+	#undelay {pump_foldretry};
+	#showme {<faa>pump refill FAILED: %1. Auto refill is OFF now, strategy pumpfill turns it on again. The pump stays empty (pump_refill or refill_apump).<088>};
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
 	#if {$pump_on} {strategy pumpfill};
@@ -710,13 +531,12 @@
 			#if {$pump_abyss} {
 				#showme {<118>rpump: not inside an Abyss plane, nothing sent<088>};
 			} {
-				psi_pump_auto_stop;
 				#undelay {pump_guard};
-				#undelay {pump_settle};
-				#undelay {pump_retry};
+				#undelay {pump_foldretry};
+				#undelay {pump_foldback};
 				#var pump_manual 1;
-				#var pump_paused 0;
 				#var pump_stage 1;
+				#var pump_fold_tries 0;
 				#showme {<178>rpump: folding to the guild to refill the adrenaline pump<088>};
 				fold reality;
 			};
@@ -726,23 +546,20 @@
 #NOP -- rpumpstop: forget the run (any path), cancel its delays. Sends nothing, the character stays where it is.;
 #alias {rpumpstop} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
-	#undelay {pump_retry};
-	#undelay {pump_check};
+	#undelay {pump_foldretry};
 	#undelay {pump_foldback};
 	#if {$pump_paused} {
 		#showme {<178>rpumpstop: run cancelled at stage $pump_stage, the bot stays paused (.. or .continue to go on)<088>};
 	} {
-		#showme {<178>rpumpstop: run cancelled at stage $pump_stage, nothing sent<088>};
+		#showme {<118>rpumpstop: run cancelled at stage $pump_stage, nothing sent<088>};
 	};
 	#var pump_stage 0;
 	#var pump_manual 0;
-	#var pump_paused 0;
 };
 #NOP -- psi_rpump_abort <reason>: an rpump run went wrong. Echo, clear the run, fold back when in the guild fold state. The strategy stays as it is.;
 #alias {psi_rpump_abort} {
 	#undelay {pump_guard};
-	#undelay {pump_settle};
+	#undelay {pump_foldretry};
 	#showme {<faa>rpump: stopped, %1 (room: $room[name]). The strategy is unchanged.<088>};
 	#var pump_stage 0;
 	#var pump_manual 0;
@@ -756,9 +573,6 @@
 		#if {$incombat} {
 			#showme {<118>pump_refill: not while fighting<088>};
 		} {
-			#var pump_tries 0;
-			#var pump_fight_retry 0;
-			#var pump_paused 0;
 			psi_pump_start;
 		};
 	};
@@ -767,8 +581,7 @@
 #alias {pump_status} {
 	#var pump_on 0;
 	checkStrategy {pumpfill} {#var pump_on 1};
-	#showme {<178>pump: auto refill (pumpfill) $pump_on, empty flag $pump_empty, stage $pump_stage (0 idle, 1 folding to the guild, 2 refilling, 3 folding back), sleeping until next kill $pump_wait_kill, off the bar $pump_absent<088>};
-	pumpauto;
+	#showme {<178>pump: auto refill (pumpfill, bot only) $pump_on, empty $pump_empty, pinned $pump_paused, stage $pump_stage (0 idle, 1 folding, 2 refilling, 3 folding back), fold tries $pump_fold_tries, off the bar $pump_absent, bot noteleport $bot[noteleport], armed at $pumpat<088>};
 };
 
 #class {guild_actions} {close}
