@@ -1,0 +1,265 @@
+#NOP ======================================================================;
+#NOP -- Ring of Hearts skill bonus scanner (chars/cable/rohscan.tin, read from config.tin).;
+#NOP --;
+#NOP -- rohscan strips every ring, reads skills as a no-ring baseline, then for Ring of Hearts number;
+#NOP -- 1..N wears only that ring, reads skills again and keeps the lines that moved. Ends with every;
+#NOP -- ring removed and one line per ring: ring 1 : Metaphysical +2, Critical hit +2, Fleecing +2.;
+#NOP -- Rings carrying +2 on all of Metaphysical, Critical hit and Fleecing get a star and a summary line.;
+#NOP --;
+#NOP -- Flow (each step is sent when the previous game answer is complete, nothing can run away):;
+#NOP --   remove ring x5 and keep all ring: the keep reply lines count the Rings of Hearts.;
+#NOP --   skills: baseline snapshot. The list ends at the Saving crafting status. line (twice seen in logs).;
+#NOP --   per ring i: wear ring of hearts i, skills, diff cur values against baseline, then remove ring.;
+#NOP -- Watchdogs: 10 s for the keep reply, 15 s per skills step, 3 s quiet closes a stalled list early.;
+#NOP -- rohhalt stops a running scan at any time. Unexpected answers abort with the rows collected so far.;
+#NOP --;
+#NOP -- Notes: chained game commands cost a little hustle stamina, accepted (same call as [ea in commands.tin).;
+#NOP -- The skills parse only eats indented name : cur/max lines, so combat and chat noise inside a window is;
+#NOP -- ignored. A periodic Saving crafting status. mid list (rare) closes a window early and the ring row;
+#NOP -- says the count moved instead of three. keep all ring marks the rings kept, harmless;
+#NOP -- and what you keep by hand anyway. Max values are ignored, only the current number can move.;
+#NOP -- The RECEIVED LINE event is shared with cmc.tin: rohscan refuses while a cmc scan or swap is running,;
+#NOP -- and a CMC swap that starts mid scan wins the event (rohscan then aborts on its watchdog).;
+#NOP ======================================================================;
+
+#class {roh_mod} {kill};
+#class {roh_mod} {open};
+
+#NOP -- fresh state at read time so a reload never resumes a dead scan;
+#var roh_run 0;
+#var roh_watching 0;
+#var roh_note {};
+#var roh_buf {};
+#var roh_rows {};
+
+#NOP -- keep the temporary RECEIVED LINE event in step with roh_run (same trick as cmc.tin, %%1 lands the line in roh_ln);
+#alias {_roh_watch} {
+    #if {$roh_run && !$roh_watching} {
+        #var roh_watching 1;
+        #event {RECEIVED LINE} {#var roh_ln {%%1};_roh_line};
+    };
+    #if {!$roh_run && $roh_watching} {
+        #var roh_watching 0;
+        #unevent {RECEIVED LINE};
+    };
+};
+
+#alias {rohscan} {
+    #if {$roh_run} {
+        #showme {<179>rohscan<088>: a scan is already running (rohhalt to stop it)};
+    } {
+        #if {&{cmc_watching} && $cmc_watching == 1} {
+            #showme {<179>rohscan<088>: a CMC scan or swap is running, try again in a second};
+        } {
+            #var roh_run 1;
+            #var roh_phase {keep};
+            #var roh_i 0;
+            #var roh_cnt 0;
+            #var roh_keep_open 0;
+            #var roh_sw 0;
+            #var roh_sparsed 0;
+            #var roh_trunc 0;
+            #var roh_parent {};
+            #var roh_note {};
+            #var roh_jacks {};
+            #list roh_buf clear;
+            #list roh_rows clear;
+            _roh_watch;
+            #showme {<179>rohscan<129>: stripping all rings and testing every Ring of Hearts, do not type while it runs<088>};
+            remove ring;
+            remove ring;
+            remove ring;
+            remove ring;
+            remove ring;
+            keep all ring;
+            #delay {roh_keep} {_roh_timeout} {10};
+        };
+    };
+};
+
+#alias {rohhalt} {
+    #if {!$roh_run} {
+        #showme {<179>rohhalt<088>: no scan is running};
+    } {
+        #var roh_note {halted by rohhalt};
+        _roh_abort;
+    };
+};
+
+#alias {_roh_line} {
+    #if {$roh_run} {
+        #if {"$roh_phase" == "keep"} {_roh_keep_line};
+        #if {"$roh_phase" == "base"} {_roh_skills_line};
+        #if {"$roh_phase" == "ring"} {_roh_skills_line};
+    };
+};
+
+#NOP -- keep window: opens on the header, counts Ring of Hearts lines, closes 2 s after the last keep line;
+#alias {_roh_keep_line} {
+    #var roh_m 0;
+    #regexp {$roh_ln} {^You keep all your rings\.$} {#var roh_m 1;#var roh_keep_open 1;#delay {roh_q} {_roh_keep_done} {2}};
+    #if {!$roh_m && $roh_keep_open} {
+        #regexp {$roh_ln} {^You keep %*Ring of Hearts%*} {#math roh_cnt {$roh_cnt + 1};#delay {roh_q} {_roh_keep_done} {2}};
+    };
+};
+
+#alias {_roh_keep_done} {
+    #if {$roh_run && "$roh_phase" == "keep"} {
+        #undelay {roh_keep};
+        #if {$roh_cnt < 1} {
+            #var roh_note {keep all ring printed no Ring of Hearts};
+            _roh_abort;
+        } {
+            #var roh_phase {base};
+            #showme {<179>rohscan<088>: <119>$roh_cnt<088> Ring of Hearts found, reading the no-ring baseline};
+            skills;
+            #delay {roh_hard} {_roh_timeout} {15};
+        };
+    };
+};
+
+#NOP -- skills window (baseline and every ring pass): opens on the banner, eats indented skill lines,;
+#NOP -- closes on Saving crafting status. (only after at least one skill line) or 3 s of skill silence;
+#alias {_roh_skills_line} {
+    #if {!$roh_sw} {
+        #regexp {$roh_ln} {Available Skills} {
+            #var roh_sw 1;
+            #var roh_sparsed 0;
+            #var roh_trunc 0;
+            #var roh_parent {};
+            #undelay {roh_hard};
+            #list roh_buf clear;
+            #delay {roh_q} {_roh_skills_quiet} {3};
+        };
+    };
+    #if {$roh_sw} {
+        #regexp {$roh_ln} {^Saving crafting status\.$} {
+            #if {$roh_sparsed} {
+                #var roh_trunc 0;
+                _roh_skills_done;
+            };
+        };
+        #if {$roh_sw} {
+            #regexp {$roh_ln} {{^ +}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *}{[0-9]+}/{[0-9]+}} {
+                #var roh_key {$roh_parent&2};
+                #list roh_buf add {{{k}{$roh_key}{n}{&2}{c}{&4}}};
+                #var roh_sparsed 1;
+                #delay {roh_q} {_roh_skills_quiet} {3};
+            };
+        };
+        #if {$roh_sw} {
+            #regexp {$roh_ln} {{^ {2,}}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *$}} {#var roh_parent {&2>};#delay {roh_q} {_roh_skills_quiet} {3}};
+        };
+    };
+};
+
+#alias {_roh_skills_quiet} {
+    #if {$roh_run && $roh_sw} {
+        #var roh_trunc 1;
+        _roh_skills_done;
+    };
+};
+
+#alias {_roh_skills_done} {
+    #if {$roh_run && $roh_sw} {
+        #var roh_sw 0;
+        #undelay {roh_q};
+        #undelay {roh_hard};
+        #if {"$roh_phase" == "base"} {
+            #var roh_ref $roh_buf;
+            #var roh_i 1;
+            #var roh_phase {ring};
+            wear ring of hearts 1;
+            skills;
+            #delay {roh_hard} {_roh_timeout} {15};
+        } {
+            _roh_diff;
+            #if {$roh_i >= $roh_cnt} {
+                remove ring;
+                _roh_done;
+            } {
+                #math roh_i {$roh_i + 1};
+                remove ring;
+                wear ring of hearts $roh_i;
+                skills;
+                #delay {roh_hard} {_roh_timeout} {15};
+            };
+        };
+    };
+};
+
+#NOP -- positional diff against the baseline snapshot (same list both passes), builds one row per ring;
+#alias {_roh_diff} {
+    #var roh_delta {};
+    #var roh_n &roh_ref[];
+    #if {&roh_buf[] < $roh_n} {#var roh_n &roh_buf[]};
+    #var roh_moved 0;
+    #var roh_skew 0;
+    #var roh_f1 0;
+    #var roh_f2 0;
+    #var roh_f3 0;
+    #if {$roh_n > 0} {
+        #loop 1 $roh_n roh_p {
+            #if {"$roh_ref[$roh_p][k]" == "$roh_buf[$roh_p][k]"} {
+                #if {$roh_buf[$roh_p][c] != $roh_ref[$roh_p][c]} {
+                    #math roh_d {$roh_buf[$roh_p][c] - $roh_ref[$roh_p][c]};
+                    #if {$roh_d > 0} {#var roh_ds {+$roh_d}} {#var roh_ds {$roh_d}};
+                    #if {$roh_moved > 0} {#var roh_delta {$roh_delta, }};
+                    #var roh_delta {$roh_delta$roh_ref[$roh_p][n] $roh_ds};
+                    #math roh_moved {$roh_moved + 1};
+                    #if {$roh_d == 2 && "$roh_ref[$roh_p][n]" == "Metaphysical"} {#var roh_f1 1};
+                    #if {$roh_d == 2 && "$roh_ref[$roh_p][n]" == "Critical hit"} {#var roh_f2 1};
+                    #if {$roh_d == 2 && "$roh_ref[$roh_p][n]" == "Fleecing"} {#var roh_f3 1};
+                };
+            } {
+                #var roh_skew 1;
+            };
+        };
+    };
+    #if {$roh_skew} {#var roh_delta {list shape changed between reads, run rohhalt and retry}};
+    #if {"$roh_delta" == "" && $roh_trunc} {#var roh_delta {no change but the list arrived cut off}};
+    #if {"$roh_delta" == ""} {#var roh_delta {no skill change seen}};
+    #if {$roh_moved != 3} {#var roh_delta {$roh_delta  [$roh_moved skills moved]}};
+    #if {$roh_f1 && $roh_f2 && $roh_f3} {
+        #var roh_jacks {$roh_jacks$roh_i };
+        #list roh_rows add {<faa>★ ring $roh_i : $roh_delta<088>};
+    } {
+        #list roh_rows add {  ring $roh_i : $roh_delta};
+    };
+};
+
+#alias {_roh_done} {
+    #undelay {roh_keep};
+    #undelay {roh_q};
+    #undelay {roh_hard};
+    #var roh_run 0;
+    _roh_watch;
+    #showme {<179>rohscan<119> done, all rings are back off<088>};
+    #loop 1 &roh_rows[] roh_r {#showme {$roh_rows[$roh_r]}};
+    #if {"$roh_jacks" != ""} {
+        #showme {<faa>rohscan: RING $roh_jacks carries +2 Metaphysical, +2 Critical hit and +2 Fleecing<088>};
+    };
+};
+
+#alias {_roh_timeout} {
+    #if {$roh_run} {
+        #var roh_note {no usable skills answer in the $roh_phase step};
+        _roh_abort;
+    };
+};
+
+#alias {_roh_abort} {
+    #undelay {roh_keep};
+    #undelay {roh_q};
+    #undelay {roh_hard};
+    #var roh_run 0;
+    #var roh_sw 0;
+    _roh_watch;
+    #showme {<179>rohscan <111>aborted<088>: $roh_note};
+    #if {&roh_rows[] > 0} {
+        #showme {<179>rohscan<088>: partial results};
+        #loop 1 &roh_rows[] roh_r {#showme {$roh_rows[$roh_r]}};
+    };
+};
+
+#class {roh_mod} {close};
