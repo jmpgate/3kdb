@@ -13,6 +13,8 @@
 #gag {Recalculating carried weight...};
 #NOP -- The clan who report ends low and joke entries with "Real Life, yea, right". Was a cable only gag;
 #gag {Real Life,};
+#NOP -- The same report puts "Linkdead Room (login)" in the location column for linkdead clan members;
+#gag {Linkdead Room};
 
 #NOP -- Gag blank lines;
 #action {^$} {

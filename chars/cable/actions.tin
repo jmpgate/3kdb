@@ -5,9 +5,6 @@
 #NOP -- Almost everything that used to be a trigger here is in react.tin now, see the notes at the top of that file.;
 #NOP -- tt++ runs only one trigger per line, so a personal trigger hides 3kdb's or is hidden by it.;
 
-#NOP -- Gags;
-#gag {Linkdead Room};
-
 #NOP -- The maintained power list is my[implants], saved across sessions because my is exported with the rest of the state.;
 #NOP -- 3kdb rebuilds that list from gs every time the implants power up and empties it at shutdown. These two triggers;
 #NOP -- use the same pattern and priority as 3kdb's, so they replace them on purpose: the list you set with addp, remp, keepp and;
