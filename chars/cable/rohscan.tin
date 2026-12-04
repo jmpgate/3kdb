@@ -20,6 +20,10 @@
 #NOP -- and what you keep by hand anyway. Max values are ignored, only the current number can move.;
 #NOP -- The RECEIVED LINE event is shared with cmc.tin: rohscan refuses while a cmc scan or swap is running,;
 #NOP -- and a CMC swap that starts mid scan wins the event (rohscan then aborts on its watchdog).;
+#NOP -- While a scan runs the skills flood is hidden with a gag group (rebuilt on start, killed on done,;
+#NOP -- abort and disconnect). Rig verified: gags only hide display, triggers and RECEIVED LINE still see;
+#NOP -- every line, so the parser is untouched. One line per window may slip through: the short list of;
+#NOP -- extra subcategories (Solarpeak, Slime style) printed under the banner.;
 #NOP ======================================================================;
 
 #class {roh_mod} {kill};
@@ -44,6 +48,24 @@
     };
 };
 
+#NOP -- skills flood gags, rebuilt fresh per scan and killed on done/abort/disconnect (cg group trick from gags.tin);
+#NOP -- only %-wildcard forms bite in #gag, %w and %d patterns silently do not (rig probed 2026-12-04);
+#alias {_roh_gags_on} {
+    #class {roh_gags} {kill};
+    #class {roh_gags} {open};
+    #gag {%*Available Skills%*};
+    #gag {%* ******************************************************%*};
+    #gag {Saving crafting status.};
+    #gag {You have %* points left to spend.};
+    #gag {%* : %*/%*};
+    #gag {%*:};
+    #class {roh_gags} {close};
+};
+
+#alias {_roh_gags_off} {
+    #class {roh_gags} {kill};
+};
+
 #alias {rohscan} {
     #if {$roh_run} {
         #showme {<179>rohscan<088>: a scan is already running (rohhalt to stop it)};
@@ -65,6 +87,7 @@
             #list roh_buf clear;
             #list roh_rows clear;
             _roh_watch;
+            _roh_gags_on;
             #showme {<179>rohscan<129>: stripping all rings and testing every Ring of Hearts, do not type while it runs<088>};
             remove ring;
             remove ring;
@@ -232,6 +255,7 @@
     #undelay {roh_keep};
     #undelay {roh_q};
     #undelay {roh_hard};
+    _roh_gags_off;
     #var roh_run 0;
     _roh_watch;
     #showme {<179>rohscan<119> done, all rings are back off<088>};
@@ -252,6 +276,7 @@
     #undelay {roh_keep};
     #undelay {roh_q};
     #undelay {roh_hard};
+    _roh_gags_off;
     #var roh_run 0;
     #var roh_sw 0;
     _roh_watch;
