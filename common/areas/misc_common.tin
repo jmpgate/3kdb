@@ -70,7 +70,7 @@
 #NOP -- full craft: 3 cycles, 11+11+1 lint = the 23 the machine wants, then the red button;
 #NOP -- unkeep first because kept lint will not go into the machine (fuzz bot keeps it);
 #alias charge_hat {
-    unkeep all lint;
+    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
@@ -80,7 +80,7 @@
     pull lever;
     push green button;
     look at display;
-    unkeep all lint;
+    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
@@ -90,7 +90,7 @@
     pull lever;
     push green button;
     look at display;
-    unkeep all lint;
+    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
