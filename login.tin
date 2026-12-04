@@ -11,8 +11,10 @@
 #var player4 tick;
 #var player5 ix;
 
-#NOP -- When you disconnect, these options will again display to log back in;
+#NOP -- When you disconnect, these options will again display to log back in. While a 00 tour runs the list is;
+#NOP -- suppressed so no menu prints between hops (cosmetic only, nothing waits on this event);
 #event {SESSION DEACTIVATED} {
+    #if {"$ra_on" == "1"} {#return};
     #echo {1: $player1};
     #echo {2: $player2};
     #echo {3: $player3};
@@ -65,6 +67,91 @@
     };
 };
 
+#NOP -- 00 (refreshall): the linkdeath refresh tour, in the spirit of karvec's start menu, on swt rails.;
+#NOP -- A brief login re-stamps that character's linkdeath clock, so touring every character with a short;
+#NOP -- dwell refreshes the whole roster in one pass. No come home: the tour ends on the last character;
+#NOP -- toured and the others sit linkdead with fresh clocks. The queue rides as command words: a landing's;
+#NOP -- welcome arms `#zap` then `refresh_step $ra_q`, and after the zap the tail runs in the startup session;
+#NOP -- (rig 2026-12-03 e1/e2, the tinix switchto trick). tt++ 2.02.61 cannot word-index a plain string;
+#NOP -- (rig p1: $x[1] is empty and #foreach over a string is one whole element), so the queue travels as;
+#NOP -- %1..%5 (the list holds five names) and is never re-parsed. No gts-scheduled #delays anywhere: they;
+#NOP -- fire in a phantom "gts" session without the tour state, and touching missing lists there crashes;
+#NOP -- tt++ (rig t4/t5, syserr_fatal). The first hop is a normal swt so the played character is saved;
+#NOP -- and dropped as always, the rest are plain charlogins of linkdead characters (nothing of theirs to;
+#NOP -- save client-side). config.tin skips the login boot for tour landings, ra_on rides on the;
+#NOP -- menu_refresh_on check there. A landing that connects but does not welcome within ra_wd_secs is;
+#NOP -- zapped and the tour ends cleanly in the startup session (the watchdog is landing-local because;
+#NOP -- startup cannot see the clock while the landing holds the screen). Handoff tickets are left alone:;
+#NOP -- landings zap ~2 s before .handoff_check runs, so no job fires and no ticket is consumed, but a;
+#NOP -- tour longer than 90 s ages out a waiting ticket.;
+#var ra_wd_secs 90;
+#var ra_dwell 0.5;
+#alias {00} {refreshall};
+#alias {refreshall} {
+    #var ra_h {};
+    #var ra_o {};
+    #var ra_x {};
+    #if {"$sessionActive" == "1"} {#var ra_x {$user}};
+    #if {"$player1" != "" && "$player1" != "$ra_x"} {
+        #if {"$ra_h" == ""} {#var ra_h {$player1}} {#if {"$ra_o" == ""} {#var ra_o {$player1}} {#var ra_o {$ra_o $player1}}};
+    };
+    #if {"$player2" != "" && "$player2" != "$ra_x"} {
+        #if {"$ra_h" == ""} {#var ra_h {$player2}} {#if {"$ra_o" == ""} {#var ra_o {$player2}} {#var ra_o {$ra_o $player2}}};
+    };
+    #if {"$player3" != "" && "$player3" != "$ra_x"} {
+        #if {"$ra_h" == ""} {#var ra_h {$player3}} {#if {"$ra_o" == ""} {#var ra_o {$player3}} {#var ra_o {$ra_o $player3}}};
+    };
+    #if {"$player4" != "" && "$player4" != "$ra_x"} {
+        #if {"$ra_h" == ""} {#var ra_h {$player4}} {#if {"$ra_o" == ""} {#var ra_o {$player4}} {#var ra_o {$ra_o $player4}}};
+    };
+    #if {"$player5" != "" && "$player5" != "$ra_x"} {
+        #if {"$ra_h" == ""} {#var ra_h {$player5}} {#if {"$ra_o" == ""} {#var ra_o {$player5}} {#var ra_o {$ra_o $player5}}};
+    };
+    #if {"$ra_h" == ""} {
+        #showme {<179>00<119> no other character on the list to refresh};
+        #return;
+    };
+    #if {"$sessionActive" == "1"} {
+        #gts {#var ra_on 1;#var ra_q {$ra_o}};
+        #showme {<179>00<129> linkdeath refresh: leaving $user, first landing $ra_h};
+        swt $ra_h;
+    } {
+        #var ra_on 1;
+        #showme {<179>00<129> linkdeath refresh starting from the prompt};
+        refresh_step $ra_h $ra_o;
+    };
+};
+
+#NOP -- Landing confirm. While a tour runs (the ra_on test makes every normal login a no-op) this cancels;
+#NOP -- the watchdog and re-arms the self-zap: ra_dwell later the session zaps and the line behind the zap;
+#NOP -- hands the queue tail to the startup session, which logs on to it. A landing that sends both welcome;
+#NOP -- lines just re-arms the same single zap.;
+#action {^3Kingdoms welcomes you%*} {
+    #if {"$ra_on" == "1"} {
+        #undelay {ra_wd};
+        #undelay {ra_zap};
+        #if {"$ra_q" == ""} {
+            #delay {ra_zap} {#zap; refresh_step} {$ra_dwell};
+        } {
+            #delay {ra_zap} {#zap; refresh_step $ra_q} {$ra_dwell};
+        };
+    };
+};
+
+#NOP -- The advance step, runs in the startup session via the zap continuation: %1..%5 are the names left.;
+#NOP -- Log on to the first, the rest ride along in that session's copy. An empty list ends the tour clean.;
+#alias {refresh_step} {
+    #if {"%1" == ""} {
+        #unvar ra_on;
+        #var ra_q {};
+        #showme {<179>00<129> linkdeath refresh done};
+        #return;
+    };
+    #var ra_on 1;
+    #var ra_q {%2 %3 %4 %5};
+    charlogin %1;
+};
+
 #NOP -- Automatic login. The moment the session connects, send the character name and then the saved password as one burst.;
 #NOP -- Nothing else is sent in between, so the splash screen that waits for an Enter never appears. The old Password: action is gone;
 #NOP -- on purpose, the password is sent in this one place only and cannot be sent twice. Revert with git if the game wants a pause.;
@@ -72,6 +159,7 @@
 #NOP -- No file means only the name is sent and you type the password. This runs on every connect, also a manual reconnect.;
 #event {SESSION CONNECTED} {
     #script {pw_check} {test -f chars/$user/private/password && echo yes || echo no};
+    #if {"$ra_on" == "1"} {#delay {ra_wd} {#showme {<179>00<119> refresh stopped: $user sent no welcome}; #zap; refresh_step} {$ra_wd_secs}};
     #send {$user};
     #if {"$pw_check[1]" == "yes"} {#textin chars/$user/private/password};
 };
