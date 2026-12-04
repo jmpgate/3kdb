@@ -22,8 +22,10 @@
 #NOP -- and a CMC swap that starts mid scan wins the event (rohscan then aborts on its watchdog).;
 #NOP -- While a scan runs the skills flood is hidden with a gag group (rebuilt on start, killed on done,;
 #NOP -- abort and disconnect). Rig verified: gags only hide display, triggers and RECEIVED LINE still see;
-#NOP -- every line, so the parser is untouched. One line per window may slip through: the short list of;
-#NOP -- extra subcategories (Solarpeak, Slime style) printed under the banner.;
+#NOP -- every line, so the parser is untouched. A #gag also hides the client's own #showme text (rig hit;
+#NOP -- that is why the header gag is %* : and not %*:), so rohscan's own messages never carry " :". One;
+#NOP -- line per window may slip through: the extra-subcategories list (Solarpeak, Slime style),;
+#NOP -- which has no stable shape to gag on.;
 #NOP ======================================================================;
 
 #class {roh_mod} {kill};
@@ -57,8 +59,9 @@
     #gag {%* ******************************************************%*};
     #gag {Saving crafting status.};
     #gag {You have %* points left to spend.};
+    #gag {You have skills for the following subcategories as well:};
     #gag {%* : %*/%*};
-    #gag {%*:};
+    #gag {%* :};
     #class {roh_gags} {close};
 };
 
