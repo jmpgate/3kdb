@@ -68,32 +68,30 @@
 
 #NOP -- WITCHY HAT;
 #NOP -- full craft: 3 cycles, 11+11+1 lint = the 23 the machine wants, then the red button;
-#NOP -- unkeep first because kept lint will not go into the machine (fuzz bot keeps it);
+#NOP -- unkeep pairs with every insert: kept lint releases one item per unkeep;
 #alias charge_hat {
-    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
-    #11 {insert lint};
+    #11 {unkeep lint;insert lint};
     close lid;
     load capacitor;
     pull lever;
     push green button;
     look at display;
-    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
-    #11 {insert lint};
+    #11 {unkeep lint;insert lint};
     close lid;
     load capacitor;
     pull lever;
     push green button;
     look at display;
-    unkeep lint;
     pull lever;
     get capacitor;
     open lid;
+    unkeep lint;
     insert lint;
     close lid;
     load capacitor;
