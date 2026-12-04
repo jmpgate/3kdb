@@ -7,7 +7,6 @@
 
 #NOP -- Gags;
 #gag {Linkdead Room};
-#gag {Real Life,};
 
 #NOP -- The maintained power list is my[implants], saved across sessions because my is exported with the rest of the state.;
 #NOP -- 3kdb rebuilds that list from gs every time the implants power up and empties it at shutdown. These two triggers;

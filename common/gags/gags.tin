@@ -11,6 +11,8 @@
 #NOP -- Always gag empty prompt;
 #gag {^>$};
 #gag {Recalculating carried weight...};
+#NOP -- The clan who report ends low and joke entries with "Real Life, yea, right". Was a cable only gag;
+#gag {Real Life,};
 
 #NOP -- Gag blank lines;
 #action {^$} {
