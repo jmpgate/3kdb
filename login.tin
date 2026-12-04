@@ -39,7 +39,9 @@
 
 #NOP -- swt <number or name> saves, drops this session and logs in as another character, e.g. swt 2 or swt ythazz. The same character is allowed, swt cable is a full reload.;
 #NOP -- Same steps as ld and then charlogin, which is what the number keys run. The login happens in the global session;
-#NOP -- 0.8 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
+#NOP -- 0.3 seconds later, after the zap, so nothing is left over to quit tt++. With no argument it shows the list.;
+#NOP -- The 0.8 was the upstream default. Karvec's start menu hands off ~0.1 s after the zap and the old tinix;
+#NOP -- reconnected with no gap at all, so 0.3 keeps a safe margin and still halves the switch.;
 #NOP -- Rig 2026-12-01 (~/3k/rig zap5): the delayed zap kills a live session on time, SESSION DISCONNECTED still;
 #NOP -- runs there (so _variable_export and the char save land, game sends from it are refused), global delays;
 #NOP -- survive the zap and a zap on an already dead session is a no-op. If the game ever needs longer to notice the;
@@ -57,7 +59,7 @@
             #var swt_cmd {charlogin $char_pick};
             #showme {<179>swt <129>switching to $char_pick};
             _variable_export;
-            #gts {#delay {swt_go} {$swt_cmd} {0.8}};
+            #gts {#delay {swt_go} {$swt_cmd} {0.3}};
             #delay 0.2 {#zap};
         };
     };
