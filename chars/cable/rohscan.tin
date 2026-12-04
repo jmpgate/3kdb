@@ -23,9 +23,10 @@
 #NOP -- While a scan runs the skills flood is hidden with a gag group (rebuilt on start, killed on done,;
 #NOP -- abort and disconnect). Rig verified: gags only hide display, triggers and RECEIVED LINE still see;
 #NOP -- every line, so the parser is untouched. A #gag also hides the client's own #showme text (rig hit;
-#NOP -- that is why the header gag is %* : and not %*:), so rohscan's own messages never carry " :". One;
-#NOP -- line per window may slip through: the extra-subcategories list (Solarpeak, Slime style),;
-#NOP -- which has no stable shape to gag on.;
+#NOP -- that is why the header gag is %* : and not %*:), so rohscan's own messages never carry " :". The;
+#NOP -- extra-subcategories list line is gagged by the ^ anchored space-list gag (#gag honors ^, rig hit;
+#NOP -- %w forms there matched nothing (rig hit), and the old unindented capture form may still leak;
+#NOP -- and one progress line per ring (scanning ring 2 of 3 style) shows where the scan has gotten.;
 #NOP ======================================================================;
 
 #class {roh_mod} {kill};
@@ -60,6 +61,7 @@
     #gag {Saving crafting status.};
     #gag {You have %* points left to spend.};
     #gag {You have skills for the following subcategories as well:};
+    #gag {^ %*, %*};
     #gag {%* : %*/%*};
     #gag {%* :};
     #class {roh_gags} {close};
@@ -195,6 +197,7 @@
             #var roh_ref $roh_buf;
             #var roh_i 1;
             #var roh_phase {ring};
+            #showme {<179>rohscan<088>: <119>scanning ring 1 of $roh_cnt<088>};
             wear ring of hearts 1;
             skills;
             #delay {roh_hard} {_roh_timeout} {15};
@@ -205,6 +208,7 @@
                 _roh_done;
             } {
                 #math roh_i {$roh_i + 1};
+                #showme {<179>rohscan<088>: <119>scanning ring $roh_i of $roh_cnt<088>};
                 remove ring;
                 wear ring of hearts $roh_i;
                 skills;
