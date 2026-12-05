@@ -48,64 +48,143 @@
     };
     #list strategyList find {metaphysical} cable_mwi;
     #if {!$cable_mwi} {
-        #list strategyList add {{{guild} {psicorps} {name} {metaphysical} {active} {0} {description} {Cable: recast metaphysical weapon on your weapons when one of them loses it (tp.mw)}}};
+        #list strategyList add {{{guild} {psicorps} {name} {metaphysical} {active} {0} {description} {Cable: switching it on runs an equipment scan and recasts metaphysical weapon on everything wielded, mw runs a scan by hand (tp.mw)}}};
         #list strategyList indexate name;
     };
 };
 
 #NOP ======================================================================;
-#NOP -- Metaphysical weapon auto refresh: tp.mw, strategy metaphysical.;
-#NOP -- The power marks one weapon (look shows "This weapon has: metaphysical weapon", the inventory tag is (psi-enhanced)).;
-#NOP -- When it falls the game only says "Your understanding of the metaphysical wanes.", and that line does not say WHICH weapon;
-#NOP -- fell. So any of them queues a recast on everything tracked. The weapons that still have it answer "This weapon has;
-#NOP -- already been metaphysically modified.", so hitting them all is what keeps them in sync. Tracked: the main wield;
-#NOP -- ($wielded, kept by common/eq/general.tin) and the psi wielded weapons 1 to 4 (cable_psiwield, filled from a run of;
-#NOP -- eq Psiwielded lines, one second after the last one. Only one action runs per line and a repeated pattern replaces the;
-#NOP -- first one, so this stays off the eq Wielded line that common/eq/general.tin owns. One cast per beat, the game only allows;
-#NOP -- one power a round. Two things to watch on the first refresh: a name that matches four weapons (four Aurothon Shards) may;
-#NOP -- only ever reach the first one, and unpsiwielding everything leaves the last cable_psiwield list behind.;
+#NOP -- Metaphysical weapon: tp.mw, strategy metaphysical, and the mw alias.;
+#NOP -- The power marks the weapons on you (look shows "This weapon has: metaphysical weapon", inventory tags them;
+#NOP -- (psi-enhanced)). Nothing useful says on the wire when one falls, and the end emote is still unknown, so a refresh;
+#NOP -- is a scan you start: switching the strategy on (tp.mw) runs one, mw runs one by hand. A scan sends eq, reads the;
+#NOP -- Psiwielded lines plus the Wielded line common/eq/general.tin already keeps in $wielded, then sends [mw <word>;
+#NOP -- once a round for every weapon found, main wield first then the psi slots. eq is a long dump, so its lines are;
+#NOP -- gagged for the second or two a scan needs (class cable_metaph_gags, dropped on the Resistances line that ends eq;
+#NOP -- or 6 s later). Gags only hide the screen, actions still see every line, and no gag matches an mw status line.;
+#NOP -- The game wants a short word ([mw dagger), so cable_metaph_name maps the last word eq prints to the word to send.;
+#NOP -- An unmapped weapon sends its own last word, so new gear works before you name it. Rows are added with;
+#NOP -- #list cable_metaph_name add {{{tail}{Word eq prints}{send}{word the game wants}}};
 #NOP ======================================================================;
-#if {&{cable_psiwield} == 0} {#list cable_psiwield clear};
+#if {&{cable_metaph_name} == 0} {
+    #list cable_metaph_name clear;
+    #list cable_metaph_name add {{{tail} {Runesword} {send} {runesword}}};
+    #list cable_metaph_name add {{{tail} {Shard} {send} {shard}}};
+};
 #list cable_psiw_new clear;
 #list cable_metaph_q clear;
-#action {^Psiwielded: %*} {#format cable_psiw_t {%p} {%1}; #list cable_psiw_new add {$cable_psiw_t}; #delay {cable_psiw_commit} {_cable_psiw_commit} {1}} {2};
-#action {understanding of the metaphysical wanes} {
-    _cable_strategy_on {metaphysical};
-    #if {$cable_strat_on} {
-        #list cable_metaph_q clear;
-        #if {&{wielded}} {_cable_metaph_add {$wielded}};
-        #loop 1 &cable_psiwield[] cable_metaph_i {_cable_metaph_add {$cable_psiwield[$cable_metaph_i]}};
-        #if {&cable_metaph_q[] > 0} {
-            #var cable_metaph_msg {};
-            #loop 1 &cable_metaph_q[] cable_metaph_n {#cat cable_metaph_msg {$cable_metaph_q[$cable_metaph_n], }};
-            #showme {<179>mw <129>a metaphysical weapon fell<088>, recast queued: $cable_metaph_msg};
-            _cable_metaph_drain;
-        };
-    };
-} {3};
+#if {&{cable_psiwield} == 0} {#list cable_psiwield clear};
+#var cable_metaph_busy 0;
+#var cable_metaph_armed 0;
 
-#alias {_cable_psiw_commit} {
+#action {^Psiwielded: %*} {#format cable_psiw_t {%p} {%1}; #list cable_psiw_new add {$cable_psiw_t}} {2};
+#action {^Resistances:} {#delay {cable_metaph_gagoff} {_cable_metaph_gags_off} {0.2}} {2};
+
+#NOP -- mw alone runs a scan, mw <word> is the power on one weapon.;
+#alias {mw} {
+    #if {"%0" == ""} {_cable_metaph_run} {#send {[mw %*}};
+};
+
+#alias {_cable_metaph_run} {
+    #if {$cable_metaph_busy} {
+        #showme {<179>mw <129>a scan is already running};
+    } {
+        #var cable_metaph_busy 1;
+        #list cable_psiw_new clear;
+        #list cable_metaph_q clear;
+        _cable_metaph_gags_on;
+        #send {eq};
+        #delay {cable_metaph_scan} {_cable_metaph_scan} {2};
+        #delay {cable_metaph_gagcap} {_cable_metaph_gags_off} {6};
+    };
+};
+
+#NOP -- What the eq delay calls once the equipment list is in: commit the psi slots, queue the words, start sending.;
+#alias {_cable_metaph_scan} {
+    _cable_metaph_gags_off;
     #list cable_psiwield clear;
     #loop 1 &cable_psiw_new[] cable_psiw_i {#if {$cable_psiw_i <= 4} {#list cable_psiwield add {$cable_psiw_new[$cable_psiw_i]}}};
     #list cable_psiw_new clear;
+    #var cable_metaph_msg {};
+    #if {&{wielded}} {_cable_metaph_add {$wielded}};
+    #loop 1 &cable_psiwield[] cable_metaph_i {_cable_metaph_add {$cable_psiwield[$cable_metaph_i]}};
+    #if {&cable_metaph_q[] > 0} {
+        #showme {<179>mw <129>&cable_metaph_q[]<088> weapons queued, one a round: $cable_metaph_msg};
+        _cable_metaph_drain;
+    } {
+        #showme {<179>mw <129>nothing wielded to cast on};
+        #var cable_metaph_busy 0;
+    };
 };
 
-#NOP -- _cable_metaph_add <weapon name> queues one recast, skipping what is not known or Wielded: none.;
+#NOP -- _cable_metaph_add <eq weapon name> queues the word to send for it. Blank names and Wielded: none are skipped.;
 #alias {_cable_metaph_add} {
-    #if {"%1" != "" && "%1" != "none"} {#list cable_metaph_q add {%1}};
+    #var cable_metaph_word {};
+    #var cable_metaph_tail {};
+    #regexp {%1} {{^[^[]*}} {#var cable_metaph_base {&1}};
+    #regexp {$cable_metaph_base} {{([^ ]+) *$}} {#var cable_metaph_tail {&2}};
+    #if {"%1" != "" && "%1" != "none" && "$cable_metaph_tail" != ""} {
+        #foreach $cable_metaph_name[%*] cable_metaph_row {
+            #if {"$cable_metaph_tail" == "$cable_metaph_row[tail]"} {#var cable_metaph_word {$cable_metaph_row[send]}};
+        };
+        #if {"$cable_metaph_word" == ""} {#var cable_metaph_word {$cable_metaph_tail}};
+        #if {&cable_metaph_q[] > 0} {#cat cable_metaph_msg {, }};
+        #list cable_metaph_q add {$cable_metaph_word};
+        #cat cable_metaph_msg {$cable_metaph_word};
+    };
 };
 
-#NOP -- One queued recast per beat (called from _cable_beat, and once straight away when the wanes line arrives).;
+#NOP -- One queued cast per call: the first goes out with the scan, the rest one per beat. Blank or none names never get here.;
 #alias {_cable_metaph_drain} {
     #if {&cable_metaph_q[] > 0} {
-        _cable_strategy_on {metaphysical};
-        #if {!$cable_strat_on} {#list cable_metaph_q clear} {
-            #var cable_metaph_t {$cable_metaph_q[1]};
-            #list cable_metaph_q delete 1;
-            metaphysical weapon $cable_metaph_t;
-            #var action_round $mip[round];
-        };
+        #var cable_metaph_t {$cable_metaph_q[1]};
+        #list cable_metaph_q delete 1;
+        #if {&cable_metaph_q[] == 0} {#var cable_metaph_busy 0};
+        #send {[mw $cable_metaph_t};
+        #var action_round $mip[round];
     };
+};
+
+#NOP -- From _cable_beat: the strategy switching on runs one scan (so a login with tp.mw saved on primes too), switching it;
+#NOP -- off only disarms, a scan already running finishes its queue.;
+#alias {_cable_metaph_beat} {
+    _cable_strategy_on {metaphysical};
+    #if {$cable_strat_on} {
+        #if {!$cable_metaph_armed} {
+            #var cable_metaph_armed 1;
+            _cable_metaph_run;
+        };
+    } {
+        #var cable_metaph_armed 0;
+    };
+    _cable_metaph_drain;
+};
+
+#NOP -- eq dump gags, one class so a scan puts them up and takes them down as a group (the rohscan gag trick).;
+#alias {_cable_metaph_gags_on} {
+    #class {cable_metaph_gags} {kill};
+    #class {cable_metaph_gags} {open};
+    #gag {^Psiwielded:%*};
+    #gag {^Wielded:%*};
+    #gag {^Held:%*};
+    #gag {^Head:%*};
+    #gag {^Around neck:%*};
+    #gag {^Upper body:%*};
+    #gag {^Light body:%*};
+    #gag {^On legs:%*};
+    #gag {^Hands:%*};
+    #gag {^Feet:%*};
+    #gag {^On fingers:%*};
+    #gag {^Shield:%*};
+    #gag {^Other:%*};
+    #gag {^Unknown:%*};
+    #gag {^Resistances:%*};
+    #gag {^              %*};
+    #class {cable_metaph_gags} {close};
+};
+
+#alias {_cable_metaph_gags_off} {
+    #class {cable_metaph_gags} {kill};
 };
 
 #NOP ======================================================================;
@@ -353,7 +432,7 @@
     _caption_data_powers;
     _cable_ap_watch;
     _cable_pp_beat;
-    _cable_metaph_drain;
+    _cable_metaph_beat;
     #NOP -- Blank lines are gagged by default. Once per login, so gag- blanks still turns it off for the rest of the session.;
     #if {!$cable_blanks_done} {
         #var cable_blanks_done 1;

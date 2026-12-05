@@ -226,7 +226,7 @@
 #list cable_tp_map add {{{name} {apump} {kind} {strategy} {key} {} {strategy} {pumpfill} {desc} {adrenaline pump refill, bot only: when the pump runs empty the running bot pauses itself and, on the next killing blow, folds reality to the guild, refills at the clinic, folds back and continues. Bots that set bot[noteleport] (abyss) are skipped. Turns itself off if the refill needs a person}}};
 #list cable_tp_map add {{{name} {ecto} {kind} {strategy} {key} {} {strategy} {ecto} {desc} {ecto: answer a whitelisted player's tell ecto armor with a made, checked and sent ectoplasmic piece (ecto help, ecto whitelist name)}}};
 #list cable_tp_map add {{{name} {scx} {kind} {strategy} {key} {} {strategy} {scx} {desc} {scx: extra soul crush up to the action cap (same as scx on|off, settings with the scx command), saved across ld}}};
-#list cable_tp_map add {{{name} {mw} {kind} {strategy} {key} {} {strategy} {metaphysical} {desc} {metaphysical weapon auto refresh: the game line that one fell does not say which weapon, so it recasts on the main wield and the psi wielded weapons 1 to 4 (combat.tin)}}};
+#list cable_tp_map add {{{name} {mw} {kind} {strategy} {key} {} {strategy} {metaphysical} {desc} {metaphysical weapon: switching it on scans eq and recasts metaphysical weapon on every wielded and psi wielded weapon, one a round (mw runs a scan by hand, combat.tin)}}};
 #list cable_tp_map add {{{name} {pp} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
 #list cable_tp_map indexate name;
 
