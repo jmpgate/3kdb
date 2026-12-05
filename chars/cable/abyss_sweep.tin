@@ -1322,8 +1322,9 @@
     #NOP -- the other lines about the Abyss go to the candidate list (abyss angry shows them);
     #action {^The Abyss%*} {_abyss_sw_cand {The Abyss} {%%1}} {1};
     #action {^The abyss%*} {_abyss_sw_cand {The abyss} {%%1}} {1};
-    #action {^You %*abyss%*} {_abyss_sw_cand {You %%1abyss} {%%2}} {1};
-    #action {^You %*Abyss%*} {_abyss_sw_cand {You %%1Abyss} {%%2}} {1};
+    #NOP -- the You variants are silent (s): fight verbs about abyss mobs are You lines too (You drive your attack past ...);
+    #action {^You %*abyss%*} {_abyss_sw_cand {You %%1abyss} {%%2} s} {1};
+    #action {^You %*Abyss%*} {_abyss_sw_cand {You %%1Abyss} {%%2} s} {1};
     #class {abyss_sw_watch} {close};
     #if {$abyss_sw_fast} {#var abyss_sw_fm {fast mode on}} {#var abyss_sw_fm {fast mode off, full tracking}};
     _abyss_sw_say {started: cap $abyss_sw_cap levels, a level is known after $abyss_sw_need matching visits, $abyss_sw_fm. abyssmapstop or .stop to stop};
@@ -1370,6 +1371,7 @@
 
 #NOP ---------------------------------------------------------------- angry exit;
 #NOP -- %1 %2 = the line about the Abyss, rebuilt from the captures of the watch action (the fixed prefix part first);
+#NOP -- %3 = s: silent mode, a line without the angry word is neither logged nor shown (the You variants use it);
 #alias {_abyss_sw_cand} {
     #if {"$abyss_sw[on]" == "1"} {
         #var abyss_sw_cd {%1%2};
@@ -1386,10 +1388,12 @@
         #if {$abyss_sw_ch} {
             _abyss_sw_angry {$abyss_sw_cd};
         } {
-            #if {!&{abyss_angry_sight[]}} {#list abyss_angry_sight clear};
-            #list abyss_angry_sight add {$abyss_sw_cd};
-            #if {&abyss_angry_sight[] > 20} {#list abyss_angry_sight delete 1};
-            _abyss_sw_say {Abyss line (no angry word, kept as a candidate, abyss angry shows them): $abyss_sw_cd};
+            #if {"%3" != "s"} {
+                #if {!&{abyss_angry_sight[]}} {#list abyss_angry_sight clear};
+                #list abyss_angry_sight add {$abyss_sw_cd};
+                #if {&abyss_angry_sight[] > 20} {#list abyss_angry_sight delete 1};
+                _abyss_sw_say {Abyss line (no angry word, kept as a candidate, abyss angry shows them): $abyss_sw_cd};
+            };
         };
     };
 };
