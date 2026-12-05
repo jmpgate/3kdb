@@ -40,6 +40,8 @@
 #alias {defaults_on} {
     #echo {<fff> CONNECTED TO 3KDB -- UPDATING SCREEN IN 3 seconds...};
     _variable_import;
+    #NOP -- Blank lines are gagged for every character, on at login. gag- blanks still turns them back on for the session.;
+    #var gags[blanks] 1;
     .sessionlog_login;
     .roundlog_login;
     _init_deadman;
