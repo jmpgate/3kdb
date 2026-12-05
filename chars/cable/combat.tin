@@ -46,6 +46,66 @@
         #list strategyList add {{{guild} {psicorps} {name} {bblast} {active} {0} {description} {Psicorps: Brilliant Blast once per fight, after demoralize}}};
         #list strategyList indexate name;
     };
+    #list strategyList find {metaphysical} cable_mwi;
+    #if {!$cable_mwi} {
+        #list strategyList add {{{guild} {psicorps} {name} {metaphysical} {active} {0} {description} {Cable: recast metaphysical weapon on your weapons when one of them loses it (tp.mw)}}};
+        #list strategyList indexate name;
+    };
+};
+
+#NOP ======================================================================;
+#NOP -- Metaphysical weapon auto refresh: tp.mw, strategy metaphysical.;
+#NOP -- The power marks one weapon (look shows "This weapon has: metaphysical weapon", the inventory tag is (psi-enhanced)).;
+#NOP -- When it falls the game only says "Your understanding of the metaphysical wanes.", and that line does not say WHICH weapon;
+#NOP -- fell. So any of them queues a recast on everything tracked. The weapons that still have it answer "This weapon has;
+#NOP -- already been metaphysically modified.", so hitting them all is what keeps them in sync. Tracked: the main wield;
+#NOP -- ($wielded, kept by common/eq/general.tin) and the psi wielded weapons 1 to 4 (cable_psiwield, filled from a run of;
+#NOP -- eq Psiwielded lines, one second after the last one. Only one action runs per line and a repeated pattern replaces the;
+#NOP -- first one, so this stays off the eq Wielded line that common/eq/general.tin owns. One cast per beat, the game only allows;
+#NOP -- one power a round. Two things to watch on the first refresh: a name that matches four weapons (four Aurothon Shards) may;
+#NOP -- only ever reach the first one, and unpsiwielding everything leaves the last cable_psiwield list behind.;
+#NOP ======================================================================;
+#if {&{cable_psiwield} == 0} {#list cable_psiwield clear};
+#list cable_psiw_new clear;
+#list cable_metaph_q clear;
+#action {^Psiwielded: %*} {#format cable_psiw_t {%p} {%1}; #list cable_psiw_new add {$cable_psiw_t}; #delay {cable_psiw_commit} {_cable_psiw_commit} {1}} {2};
+#action {understanding of the metaphysical wanes} {
+    _cable_strategy_on {metaphysical};
+    #if {$cable_strat_on} {
+        #list cable_metaph_q clear;
+        #if {&{wielded}} {_cable_metaph_add {$wielded}};
+        #loop 1 &cable_psiwield[] cable_metaph_i {_cable_metaph_add {$cable_psiwield[$cable_metaph_i]}};
+        #if {&cable_metaph_q[] > 0} {
+            #var cable_metaph_msg {};
+            #loop 1 &cable_metaph_q[] cable_metaph_n {#cat cable_metaph_msg {$cable_metaph_q[$cable_metaph_n], }};
+            #showme {<179>mw <129>a metaphysical weapon fell<088>, recast queued: $cable_metaph_msg};
+            _cable_metaph_drain;
+        };
+    };
+} {3};
+
+#alias {_cable_psiw_commit} {
+    #list cable_psiwield clear;
+    #loop 1 &cable_psiw_new[] cable_psiw_i {#if {$cable_psiw_i <= 4} {#list cable_psiwield add {$cable_psiw_new[$cable_psiw_i]}}};
+    #list cable_psiw_new clear;
+};
+
+#NOP -- _cable_metaph_add <weapon name> queues one recast, skipping what is not known or Wielded: none.;
+#alias {_cable_metaph_add} {
+    #if {"%1" != "" && "%1" != "none"} {#list cable_metaph_q add {%1}};
+};
+
+#NOP -- One queued recast per beat (called from _cable_beat, and once straight away when the wanes line arrives).;
+#alias {_cable_metaph_drain} {
+    #if {&cable_metaph_q[] > 0} {
+        _cable_strategy_on {metaphysical};
+        #if {!$cable_strat_on} {#list cable_metaph_q clear} {
+            #var cable_metaph_t {$cable_metaph_q[1]};
+            #list cable_metaph_q delete 1;
+            metaphysical weapon $cable_metaph_t;
+            #var action_round $mip[round];
+        };
+    };
 };
 
 #NOP ======================================================================;
@@ -293,6 +353,7 @@
     _caption_data_powers;
     _cable_ap_watch;
     _cable_pp_beat;
+    _cable_metaph_drain;
     #NOP -- Blank lines are gagged by default. Once per login, so gag- blanks still turns it off for the rest of the session.;
     #if {!$cable_blanks_done} {
         #var cable_blanks_done 1;
