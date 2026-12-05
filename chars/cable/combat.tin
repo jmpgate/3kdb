@@ -120,7 +120,7 @@
 };
 
 #NOP -- _cable_metaph_add <eq weapon name> queues the word to send for it. Blank names and Wielded: none are skipped.;
-#NOP -- A word already queued gets a number, so four same-named shards send shard, shard 2, shard 3, shard 4.;
+#NOP -- Every word gets its place in a tally of same-named weapons, so four shards send shard 1 to shard 4.;
 #alias {_cable_metaph_add} {
     #var cable_metaph_word {};
     #var cable_metaph_tail {};
@@ -131,10 +131,10 @@
             #if {"$cable_metaph_tail" == "$cable_metaph_row[tail]"} {#var cable_metaph_word {$cable_metaph_row[send]}};
         };
         #if {"$cable_metaph_word" == ""} {#var cable_metaph_word {$cable_metaph_tail}};
-        #var cable_metaph_n 0;
+        #var cable_metaph_n 1;
         #foreach $cable_metaph_w[%*] cable_metaph_old {#if {"$cable_metaph_old" == "$cable_metaph_word"} {#math cable_metaph_n {$cable_metaph_n + 1}}};
         #list cable_metaph_w add {$cable_metaph_word};
-        #if {$cable_metaph_n > 0} {#math cable_metaph_n {$cable_metaph_n + 1}; #var cable_metaph_word {$cable_metaph_word $cable_metaph_n}};
+        #cat cable_metaph_word { $cable_metaph_n};
         #if {&cable_metaph_q[] > 0} {#cat cable_metaph_msg {, }};
         #list cable_metaph_q add {$cable_metaph_word};
         #cat cable_metaph_msg {$cable_metaph_word};
