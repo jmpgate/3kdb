@@ -69,7 +69,7 @@
 
 #NOP -- ecto: make and send ectoplasmic armor to whitelisted players who tell you ecto <type> (tp.ecto, ecto help);
 #read chars/cable/ecto.tin;
-#NOP -- rohscan: strips every ring and reports the skill bonus of each Ring of Hearts (rohscan, rohhalt);
+#NOP -- rohscan: strips every ring and reports the skill bonus of each Ring of Hearts (rohscan, rohs fast, rohhalt);
 #read chars/cable/rohscan.tin;
 #NOP -- TEMPORARY fight logger (fightlog on|off|status|clear, fightmark). Remove this line and chars/cable/fightlog.tin to uninstall;
 #line quiet #read chars/cable/fightlog.tin;
