@@ -46,6 +46,15 @@
 #NOP --;
 #NOP -- Not verified in the live game: arrival in the center after d, the exit list in the room line, the wall text,;
 #NOP -- the fire kick and legs run away lines and where they leave you. Built from common/bot/bots/abyss.tin and old cable logs.;
+#NOP --;
+#NOP -- ANGRY EXIT: the exact angry game line is not known yet, so any sweep line about the Abyss is checked:;
+#NOP -- lines matching ^The Abyss / ^The abyss / ^You with abyss in them that also say angry (or anger) start the exit,;
+#NOP -- the others are logged as candidates (abyss angry). The exit phase walks to the center (the room with u,;
+#NOP -- the tracked route, else the level is probed for it, else the portal exit if this room lists one) and sends;
+#NOP -- one u per arrival until the room is no longer a plane. Then the map pointer is put on the Abyssmal Portal;
+#NOP -- (5159) when the maphelper.tin action did not, and with a bcy+ cycle set nextarea starts the next area.;
+#NOP -- The game line is checked in the live run: the first real angry line confirms the wording, abyss angry add;
+#NOP -- <pattern> adds one for the session (patterns are #regexp dialect on the joined line, not saved across reloads).;
 #NOP ======================================================================;
 
 #class {abyss_sw} {kill};
@@ -598,8 +607,15 @@
         #if {$abyss_sw_r[lv] == 0} {
             #var bot[foundmob] 0;
             #var bot[foundplayer] 0;
-            _abyss_sw_halt {not in an Abyss plane (room: $abyss_sw_r[name])};
-            #delay {abyss_sw_stopbot} {#if {"$bot[active]" == "1"} {.stop}} {0};
+            #if {"$abyss_sw[angry]" == "1"} {
+                #NOP -- the u climb ended outside the Abyss: maphelper.tin puts the pointer on 5159 on this room line;
+                _abyss_sw_halt {abyss angry: out of the Abyss (room: $abyss_sw_r[name])};
+                #delay {abyss_sw_stopbot} {#if {"$bot[active]" == "1"} {.stop}} {0};
+                #delay {abyss_sw_out} {_abyss_sw_out2} {2};
+            } {
+                _abyss_sw_halt {not in an Abyss plane (room: $abyss_sw_r[name])};
+                #delay {abyss_sw_stopbot} {#if {"$bot[active]" == "1"} {.stop}} {0};
+            };
         } {
             _abyss_sw_arrive2;
             #NOP -- a listed mob means the engine fights now: watch for the end of the fight;
@@ -624,6 +640,11 @@
                 #math abyss_sw[y] {$abyss_sw[y] + $abyss_sw_dy[$abyss_sw_mv1]};
                 #if {"$abyss_sw[moves]" == ""} {#var abyss_sw[moves] {$abyss_sw_mv1}} {#cat abyss_sw[moves] {;$abyss_sw_mv1}};
             };
+        };
+        #if {"$abyss_sw[angry]" == "1"} {
+            #NOP -- angry exit mode: every room line drives the climb, no level bookkeeping, no learning;
+            #if {!$abyss_sw[settle]} {_abyss_sw_uparr};
+            #return;
         };
         #if {"$abyss_sw[phase]" == "start"} {
             _abyss_sw_level {start};
@@ -676,6 +697,7 @@
             #case {"return"} {_abyss_sw_return};
             #case {"known"} {_abyss_sw_known};
             #case {"route"} {_abyss_sw_route};
+            #case {"out"} {_abyss_sw_outstep};
             #case {"down"} {
                 #math abyss_sw[dfails] {$abyss_sw[dfails] + 1};
                 #if {$abyss_sw[dfails] > 3} {_abyss_sw_end {d did not take you down after 3 tries}} {_abyss_sw_go d};
@@ -766,6 +788,11 @@
 #NOP -- In the center with the level done: learn, then the cap or d;
 #NOP -- The center is the room with u or d. No d there means the last level: learned, then the sweep ends.;
 #alias {_abyss_sw_center} {
+    #if {"$abyss_sw[angry]" == "1"} {
+        #var abyss_sw[phase] {out};
+        _abyss_sw_outstep;
+        #return;
+    };
     #if {!$abyss_sw_r[d] && !$abyss_sw_r[u]} {
         #var abyss_sw[lost] {the tracked center has no u or d exit};
         _abyss_sw_say {the room at the tracked center has no u or d exit, probing again from here};
@@ -1270,7 +1297,7 @@
 
 #NOP -- Start (called by the bot file after generic.tin), stop, end;
 #alias {_abyss_sw_start} {
-    #var abyss_sw {{on}{1}{phase}{start}{mode}{probe}{lv}{0}{x}{$abyss_sw_o}{y}{$abyss_sw_o}{done}{0}{hold}{0}{holdwhy}{}{settle}{0}{kicks}{0}{fails}{0}{dfails}{0}{blocks}{0}{rescues}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{swept}{0}{probe}{0}{reframes}{0}{ck}{}{cy0}{0}{moves}{}{kidx}{1}{why}{}{conf0}{0}{nwx}{}{nwy}{}{fwm}{0}{fwq}{0}{fwn}{0}{posm}{0}{post}{0}{loot}{0}};
+    #var abyss_sw {{on}{1}{phase}{start}{mode}{probe}{lv}{0}{x}{$abyss_sw_o}{y}{$abyss_sw_o}{done}{0}{hold}{0}{holdwhy}{}{settle}{0}{kicks}{0}{fails}{0}{dfails}{0}{blocks}{0}{rescues}{0}{lost}{}{nmoves}{0}{lvmoves}{0}{swept}{0}{probe}{0}{reframes}{0}{ck}{}{cy0}{0}{moves}{}{kidx}{1}{why}{}{conf0}{0}{nwx}{}{nwy}{}{fwm}{0}{fwq}{0}{fwn}{0}{posm}{0}{post}{0}{loot}{0}{angry}{0}};
     #format abyss_sw_now {%t} {%Y-%m-%d %H:%M:%S};
     #var abyss_sw_run {{seq}{0}{id}{}{start}{$abyss_sw_now}{end}{}{status}{running}{why}{}{cap}{$abyss_sw_cap}{lv}{}};
     #list abyss_sw_pq clear;
@@ -1291,6 +1318,12 @@
     #action {^Your legs run away with you!%*} {_abyss_sw_legs {}} {1};
     #action {Demon arrives%*} {_abyss_sw_demon} {1};
     #action {The entire area seems to shudder and rumble%*} {_abyss_sw_end {the Abyss is resetting (shudder and rumble line)}} {1};
+    #NOP -- angry candidate lines (the exact game line is not pinned down yet): a match that says angry starts the exit,;
+    #NOP -- the other lines about the Abyss go to the candidate list (abyss angry shows them);
+    #action {^The Abyss%*} {_abyss_sw_cand {The Abyss} {%%1}} {1};
+    #action {^The abyss%*} {_abyss_sw_cand {The abyss} {%%1}} {1};
+    #action {^You %*abyss%*} {_abyss_sw_cand {You %%1abyss} {%%2}} {1};
+    #action {^You %*Abyss%*} {_abyss_sw_cand {You %%1Abyss} {%%2}} {1};
     #class {abyss_sw_watch} {close};
     #if {$abyss_sw_fast} {#var abyss_sw_fm {fast mode on}} {#var abyss_sw_fm {fast mode off, full tracking}};
     _abyss_sw_say {started: cap $abyss_sw_cap levels, a level is known after $abyss_sw_need matching visits, $abyss_sw_fm. abyssmapstop or .stop to stop};
@@ -1333,6 +1366,139 @@
 #alias {_abyss_sw_end} {
     _abyss_sw_halt {%1};
     #if {"$bot[active]" == "1"} {.stop};
+};
+
+#NOP ---------------------------------------------------------------- angry exit;
+#NOP -- %1 %2 = the line about the Abyss, rebuilt from the captures of the watch action (the fixed prefix part first);
+#alias {_abyss_sw_cand} {
+    #if {"$abyss_sw[on]" == "1"} {
+        #var abyss_sw_cd {%1%2};
+        #var abyss_sw_ch 0;
+        #regexp {$abyss_sw_cd} {anger} {#var abyss_sw_ch 1};
+        #regexp {$abyss_sw_cd} {Anger} {#var abyss_sw_ch 1};
+        #regexp {$abyss_sw_cd} {angry} {#var abyss_sw_ch 1};
+        #regexp {$abyss_sw_cd} {Angry} {#var abyss_sw_ch 1};
+        #var abyss_sw_ci 1;
+        #while {$abyss_sw_ci <= &abyss_angry[]} {
+            #regexp {$abyss_sw_cd} {{$abyss_angry[$abyss_sw_ci]}} {#var abyss_sw_ch 1};
+            #math abyss_sw_ci {$abyss_sw_ci + 1};
+        };
+        #if {$abyss_sw_ch} {
+            _abyss_sw_angry {$abyss_sw_cd};
+        } {
+            #if {!&{abyss_angry_sight[]}} {#list abyss_angry_sight clear};
+            #list abyss_angry_sight add {$abyss_sw_cd};
+            #if {&abyss_angry_sight[] > 20} {#list abyss_angry_sight delete 1};
+            _abyss_sw_say {Abyss line (no angry word, kept as a candidate, abyss angry shows them): $abyss_sw_cd};
+        };
+    };
+};
+
+#alias {_abyss_sw_angry} {
+    #if {"$abyss_sw[on]" == "1" && "$abyss_sw[angry]" != "1"} {
+        #var abyss_sw[angry] 1;
+        _abyss_sw_loud {the Abyss is angry: %1. Going up to the portal room};
+        #if {"$abyss_sw[ck]" != "" && "$abyss_sw[lost]" == ""} {#var abyss_sw[phase] {out}};
+        _abyss_sw_step;
+    };
+};
+
+#NOP -- angry exit step (phase out, from _abyss_sw_step): a room with u is the stairs, send one u (the engine);
+#NOP -- kills whatever blocks first). Else the tracked route to the tracked center, else _abyss_sw_outnomove.;
+#alias {_abyss_sw_outstep} {
+    #if {$abyss_sw_r[u]} {
+        _abyss_sw_go u;
+    } {
+        #if {"$abyss_sw[ck]" != "" && "$abyss_sw[lost]" == ""} {
+            _abyss_sw_cpath k {} {$abyss_sw[ck]};
+            #if {"$abyss_sw_bres" != ""} {
+                #list abyss_sw_bl create {$abyss_sw_bres};
+                _abyss_sw_go $abyss_sw_bl[1];
+            } {
+                _abyss_sw_outnomove;
+            };
+        } {
+            _abyss_sw_outnomove;
+        };
+    };
+};
+
+#NOP -- no stairs here and no known way to the center: portal when this room lists it, else probe this level for the center;
+#alias {_abyss_sw_outnomove} {
+    #var abyss_sw_pex 0;
+    #if {&{abyss_sw_r[ex]}} {#regexp {$abyss_sw_r[ex]} {portal} {#var abyss_sw_pex 1}};
+    #if {$abyss_sw_pex} {
+        _abyss_sw_say {no known way to the center, taking the portal exit listed in this room};
+        #delay {abyss_sw_mv} {_abyss_sw_noroom} {8};
+        portal;
+    } {
+        #if {"$abyss_sw[phase]" == "out"} {
+            _abyss_sw_say {no known way to the center from here, probing this level for it};
+            #var abyss_sw[lost] {angry exit, probing for the center};
+            _abyss_sw_reframe;
+        } {
+            _abyss_sw_step;
+        };
+    };
+};
+
+#NOP -- every room line while the angry exit runs (from _abyss_sw_arrive2): a lower level says the u went through,;
+#NOP -- then _abyss_sw_step drives the next move (outstep). The position moves are tracked by the queue pop in arrive2.;
+#alias {_abyss_sw_uparr} {
+    #if {$abyss_sw_r[lv] > 0 && ($abyss_sw_r[lv] < $abyss_sw[lv] || $abyss_sw[lv] == 0)} {
+        _abyss_sw_say {climbing: level $abyss_sw[lv] -> $abyss_sw_r[lv]};
+        #var abyss_sw[lv] $abyss_sw_r[lv];
+    };
+    #var abyss_sw[phase] {out};
+    _abyss_sw_step;
+};
+
+#NOP -- 2 s after the angry exit came out: the map pointer must be on the Abyssmal Portal room (maphelper.tin put it);
+#NOP -- there on the room line, else move it now), then the bcy cycle: nextarea starts the queued next area from here.;
+#alias {_abyss_sw_out2} {
+    #map get roomvnum abyss_sw_sv;
+    #if {"$abyss_sw_sv" == "5159"} {
+        _abyss_sw_say {map synced: the pointer is on the Abyssmal Portal room (5159)};
+    } {
+        #map goto 5159;
+        _abyss_sw_say {the map was not on the portal room, the pointer is now on 5159};
+    };
+    #if {&{botcycle[]} > 0} {
+        #list botcycle get 1 abyss_sw_na;
+        _abyss_sw_loud {out of the Abyss, next area in the cycle: $abyss_sw_na};
+        nextarea;
+    } {
+        _abyss_sw_say {out of the Abyss. No next area set (bcy+ <bot alias> queues one), standing at the portal};
+    };
+};
+
+#alias {abyssangry} {
+    #if {"%1" == "add" && "%2" != ""} {
+        #if {!&{abyss_angry[]}} {#list abyss_angry clear};
+        #list abyss_angry add {%2};
+        _abyss_sw_say {pattern %2 added for this session (not saved across reloads)};
+    } {
+        #if {"%1" == "del" && "%2" == "%d" && %2 >= 1 && %2 <= &abyss_angry[]} {
+            #list abyss_angry delete %2;
+            _abyss_sw_say {pattern %2 deleted};
+        } {
+            #if {"%1" == "clear"} {
+                #list abyss_angry clear;
+                _abyss_sw_say {custom patterns cleared, the built-in angry check stays};
+            } {
+                _abyss_sw_say {built in: a line about the Abyss (^The Abyss, ^You with abyss) that says angry or anger starts the exit};
+                #if {&abyss_angry[]} {
+                    #loop 1 &abyss_angry[] abyss_angry_i {#showme {  $abyss_angry_i $abyss_angry[$abyss_angry_i]}};
+                } {
+                    _abyss_sw_say {no custom pattern (abyss angry add <pattern>, #regexp dialect on the line)};
+                };
+                #if {&abyss_angry_sight[]} {
+                    _abyss_sw_say {Abyss lines seen without the angry word (newest last):};
+                    #loop 1 &abyss_angry_sight[] abyss_angry_i {#showme {  $abyss_angry_i $abyss_angry_sight[$abyss_angry_i]}};
+                };
+            };
+        };
+    };
 };
 
 #NOP -- Run from the bot file before generic.tin is read. abyss_sw_ok 1 when the bot may start.;

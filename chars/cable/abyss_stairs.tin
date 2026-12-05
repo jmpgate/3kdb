@@ -780,6 +780,7 @@
     {12} {{sub}{cap}{run}{abyssmap}{args}{[n]}{desc}{level cap, counted from the level the sweep starts on}}
     {13} {{sub}{check}{run}{abyssmapcheck}{args}{}{desc}{what the sweep would do in this room, sends nothing}}
     {14} {{sub}{fast}{run}{abyssfast}{args}{[on|off]}{desc}{fast mode (default on): least work per room, abyss fast off = full tracking}}
+    {15} {{sub}{angry}{run}{abyssangry}{args}{[add <pattern>|del <n>|clear]}{desc}{angry exit: what counts as angry, the lines seen without it; add works for the session}}
 };
 
 #NOP -- reload keeps the live value of abyss_cmds (it is not in reload_fresh), so a sub added here is also handled by name in the alias;
@@ -789,6 +790,7 @@
     #var abyss_c_run {};
     #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "$abyss_c_sub"} {#var abyss_c_run {$abyss_cmds[$abyss_c_i][run]}}};
     #if {"$abyss_c_sub" == "fast"} {#var abyss_c_run {abyssfast}};
+    #if {"$abyss_c_sub" == "angry"} {#var abyss_c_run {abyssangry}};
     #if {"$abyss_c_run" == ""} {
         #if {"$abyss_c_sub" != "" && "$abyss_c_sub" != "help"} {_abyss_up_say {unknown: abyss $abyss_c_sub}};
         #showme {<139>abyss <sub> [args]<088>   (the old names abyssmap, abyssup, abyssdive, abyssruns ... keep working)};
@@ -800,6 +802,12 @@
         #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "fast"} {#var abyss_c_hasfast 1}};
         #if {!$abyss_c_hasfast} {
             #format abyss_c_ln {  abyss %-7s %-26s %s} {fast} {[on|off]} {fast mode (default on): least work per room, abyss fast off = full tracking};
+            #showme {$abyss_c_ln};
+        };
+        #var abyss_c_hasangry 0;
+        #foreach {*abyss_cmds[]} {abyss_c_i} {#if {"$abyss_cmds[$abyss_c_i][sub]" == "angry"} {#var abyss_c_hasangry 1}};
+        #if {!$abyss_c_hasangry} {
+            #format abyss_c_ln {  abyss %-7s %-26s %s} {angry} {[add <pattern>|del <n>|clear]} {angry exit: what counts as angry, the lines seen without it; add works for the session};
             #showme {$abyss_c_ln};
         };
         #showme {  e.g. abyss dive 100, abyss cap 10, abyss diff 4 3 5, abyss gather then abyss resume};
