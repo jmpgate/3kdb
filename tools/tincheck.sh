@@ -1,5 +1,5 @@
 #!/bin/bash
-# tincheck.sh -- mechanical .tin rules from ~/3k/CHECKER.md (rules 1, 2, 9, 16).
+# tincheck.sh -- mechanical .tin rules from ~/3k/CHECKER.md (rules 1, 2, 9, 16, 19).
 #
 # RULE 1: a #NOP line ends at the FIRST ';' and everything after it executes
 #         as a game command. Every added #NOP line must end in ';' and contain
@@ -8,6 +8,7 @@
 # RULE 2: brace balance must match per changed .tin file.
 # RULE 9: chars/cable/*.tin must be LF, not CRLF.
 # RULE 16: added #gag lines must not contain %w or %d (silent no-match in #gag).
+# RULE 19: added `#unvar name {}` lines are silent no-ops; use bare `#unvar name`.
 #
 # Usage (run from the repo root; the script cds there itself):
 #   tools/tincheck.sh --staged        check staged changes (pre-commit gate)
@@ -140,6 +141,33 @@ if [ "$mode" != files ]; then
   fi
 else
   echo "RULE 16 | SKIPPED | file mode has no diff context"
+fi
+
+# RULE 19 -- `#unvar name {}` is a SILENT NO-OP (2.02.61, rig probed 2026-12-06):
+#            the var keeps its value. Only bare `#unvar name` unsets. Flag added
+#            #unvar lines that carry a {} argument.
+if [ "$mode" != files ]; then
+  bad19=""
+  for f in $files; do
+    if [ "$mode" = staged ]; then
+      added=$(git diff --cached -U0 -- "$f" | grep -E '^\+[[:space:]]*#unvar' || true)
+    else
+      added=$(git diff "$ref" -U0 -- "$f" | grep -E '^\+[[:space:]]*#unvar' || true)
+    fi
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      if printf '%s' "$line" | grep -qE '#unvar[^;]*\{\}'; then
+        bad19+="$f: ${line#+}"$'\n'
+      fi
+    done <<< "$added"
+  done
+  if [ -n "$bad19" ]; then
+    finding 19 "$(printf '%s' "$bad19" | sed '/^$/d' | head -5 | tr '\n' ' ')"
+  else
+    echo "RULE 19 | OK"
+  fi
+else
+  echo "RULE 19 | SKIPPED | file mode has no diff context"
 fi
 
 exit $fail
