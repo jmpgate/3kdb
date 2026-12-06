@@ -48,7 +48,7 @@
     };
     #list strategyList find {metaphysical} cable_mwi;
     #if {!$cable_mwi} {
-        #list strategyList add {{{guild} {psicorps} {name} {metaphysical} {active} {0} {description} {Cable: switching it on runs an equipment scan and recasts metaphysical weapon on everything wielded, mw runs a scan by hand (tp.mw)}}};
+        #list strategyList add {{{guild} {psicorps} {name} {metaphysical} {active} {0} {description} {Cable: switching it on scans the inventory and recasts metaphysical weapon on wielded and psiwielded gear that lacks it, mw runs a scan by hand (tp.mw)}}};
         #list strategyList indexate name;
     };
 };
@@ -58,29 +58,38 @@
 #NOP -- The power marks the weapons on you (look shows "This weapon has: metaphysical weapon", inventory tags them;
 #NOP -- (psi-enhanced)). The game line "The psionic energy enveloping your weapon has expired." is what a;
 #NOP -- weapon running out prints, and while the strategy is on that line starts a refresh scan by itself.;
-#NOP -- Switching the strategy on (tp.mw) runs one too, mw runs one by hand. A scan sends eq, reads the;
-#NOP -- Psiwielded lines plus the Wielded line common/eq/general.tin already keeps in $wielded, then sends [mw <word>;
-#NOP -- once a round for every weapon found, main wield first then the psi slots. eq is a long dump, so its lines are;
-#NOP -- gagged for the second or two a scan needs (class cable_metaph_gags, dropped on the Resistances line that ends eq;
-#NOP -- or 6 s later). Gags only hide the screen, actions still see every line, and no gag matches an mw status line.;
-#NOP -- The game wants a short word ([mw dagger), so cable_metaph_name maps the last word eq prints to the word to send.;
-#NOP -- An unmapped weapon sends its own last word, so new gear works before you name it. Rows are added with;
-#NOP -- #list cable_metaph_name add {{{tail}{Word eq prints}{send}{word the game wants}}};
+#NOP -- Switching the strategy on (tp.mw) runs one too, mw runs one by hand. A scan sends i, and a standing action;
+#NOP -- watches the inventory lines but only acts while cable_metaph_watch is set (one to two seconds),;
+#NOP -- the life of a scan. An i you type yourself therefore never feeds the parser. Any inventory line holding;
+#NOP -- wielded) is a weapon on you ((wielded) and (psiwielded) both hit). A line tagged (psi-enhanced) already has;
+#NOP -- the power and its copies are skipped, no try-each-one probing. The line's count number is how many copies;
+#NOP -- that line holds: a four-shard psiwielded line queues shard 1 to shard 4. Enhanced copies;
+#NOP -- still consume index numbers (the game counts every same-named item), only the queue skips them.;
+#NOP -- The game wants a short word ([mw dagger), so cable_metaph_name maps the last word of the line to the word;
+#NOP -- to send, an unmapped weapon sends its own last word, so new gear works before you name it. Rows are;
+#NOP -- added with #list cable_metaph_name add {{{tail}{last word i prints}{send}{word the game wants}}};
 #NOP ======================================================================;
+#NOP -- Load-time sweep of the old eq-based scan so a reload cable cannot leave its state behind: its two lists, and;
+#NOP -- its gag class, which would otherwise outlive the code that used to drop it if a reload lands mid-scan.;
+#unvar cable_psiw_new;
+#unvar cable_psiwield;
+#class {cable_metaph_gags} {kill};
 #if {&{cable_metaph_name} == 0} {
     #list cable_metaph_name clear;
     #list cable_metaph_name add {{{tail} {Runesword} {send} {runesword}}};
     #list cable_metaph_name add {{{tail} {Shard} {send} {shard}}};
 };
-#list cable_psiw_new clear;
 #list cable_metaph_q clear;
 #list cable_metaph_w clear;
-#if {&{cable_psiwield} == 0} {#list cable_psiwield clear};
 #var cable_metaph_busy 0;
 #var cable_metaph_armed 0;
+#var cable_metaph_skip 0;
+#var cable_metaph_watch 0;
 
-#action {^Psiwielded: %*} {#format cable_psiw_t {%p} {%1}; #list cable_psiw_new add {$cable_psiw_t}} {2};
-#action {^Resistances:} {#delay {cable_metaph_gagoff} {_cable_metaph_gags_off} {0.2}} {2};
+#NOP -- The standing watcher. Does its whole job only while a scan runs (see _cable_metaph_run), the pattern;
+#NOP -- catches (wielded) and (psiwielded) lines alike.;
+#action {%*wielded)%*} {#if {$cable_metaph_watch} {_cable_metaph_item {%1} {%2}}} {2};
+
 #NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
 #NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
 #action {^The psionic energy enveloping your weapon has expired%*} {#if {$cable_strat_on && !$cable_metaph_busy} {_cable_metaph_run}} {2};
@@ -95,53 +104,63 @@
         #showme {<179>mw <129>a scan is already running};
     } {
         #var cable_metaph_busy 1;
-        #list cable_psiw_new clear;
+        #var cable_metaph_skip 0;
+        #var cable_metaph_msg {};
         #list cable_metaph_q clear;
         #list cable_metaph_w clear;
-        _cable_metaph_gags_on;
-        #send {eq};
+        #var cable_metaph_watch 1;
+        #send {i};
         #delay {cable_metaph_scan} {_cable_metaph_scan} {2};
-        #delay {cable_metaph_gagcap} {_cable_metaph_gags_off} {6};
     };
 };
 
-#NOP -- What the eq delay calls once the equipment list is in: commit the psi slots, queue the words, start sending.;
+#NOP -- What the i delay calls once the inventory is in: drop the watcher, report, start sending.;
 #alias {_cable_metaph_scan} {
-    _cable_metaph_gags_off;
-    #list cable_psiwield clear;
-    #loop 1 &cable_psiw_new[] cable_psiw_i {#if {$cable_psiw_i <= 4} {#list cable_psiwield add {$cable_psiw_new[$cable_psiw_i]}}};
-    #list cable_psiw_new clear;
-    #var cable_metaph_msg {};
-    #if {&{wielded}} {_cable_metaph_add {$wielded}};
-    #loop 1 &cable_psiwield[] cable_metaph_i {_cable_metaph_add {$cable_psiwield[$cable_metaph_i]}};
+    #var cable_metaph_watch 0;
     #if {&cable_metaph_q[] > 0} {
-        #showme {<179>mw <129>&cable_metaph_q[]<088> weapons queued, one a round: $cable_metaph_msg};
+        #showme {<179>mw <129>queued, one a round: $cable_metaph_msg};
+        #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>$cable_metaph_skip<088> already enhanced, skipped}};
         _cable_metaph_drain;
     } {
-        #showme {<179>mw <129>nothing wielded to cast on};
+        #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>nothing to cast, $cable_metaph_skip<088> already enhanced}};
         #var cable_metaph_busy 0;
     };
 };
 
-#NOP -- _cable_metaph_add <eq weapon name> queues the word to send for it. Blank names and Wielded: none are skipped.;
-#NOP -- Every word gets its place in a tally of same-named weapons, so four shards send shard 1 to shard 4.;
-#alias {_cable_metaph_add} {
-    #var cable_metaph_word {};
+#NOP -- _cable_metaph_item <text before wielded)> <text after it>: one inventory weapon line from the i dump.;
+#NOP -- (psi-enhanced) anywhere after the tag marks the line done and its copies only burn index numbers. Otherwise;
+#NOP -- the line count says how many copies: each one queues word 1 upward by its place among all same-named gear,;
+#NOP -- the same tally the numbered [mw words key on. Last word of the name (after dropping any [adornments]) picks;
+#NOP -- the word to send, mapped through cable_metaph_name.;
+#alias {_cable_metaph_item} {
+    #var cable_metaph_enh 0;
+    #regexp {%2} {{psi-enhanced}} {#var cable_metaph_enh 1};
+    #var cable_metaph_n 1;
+    #regexp {%1} {{^ *([0-9]+)}} {#var cable_metaph_n {&2}};
     #var cable_metaph_tail {};
-    #regexp {%1} {{^[^[]*}} {#var cable_metaph_base {&1}};
+    #regexp {%1} {{^[^([]*}} {#var cable_metaph_base {&1}};
     #regexp {$cable_metaph_base} {{([^ ]+) *$}} {#var cable_metaph_tail {&2}};
-    #if {"%1" != "" && "%1" != "none" && "$cable_metaph_tail" != ""} {
+    #if {"$cable_metaph_tail" != ""} {
+        #var cable_metaph_word {};
         #foreach $cable_metaph_name[%*] cable_metaph_row {
             #if {"$cable_metaph_tail" == "$cable_metaph_row[tail]"} {#var cable_metaph_word {$cable_metaph_row[send]}};
         };
         #if {"$cable_metaph_word" == ""} {#var cable_metaph_word {$cable_metaph_tail}};
-        #var cable_metaph_n 1;
-        #foreach $cable_metaph_w[%*] cable_metaph_old {#if {"$cable_metaph_old" == "$cable_metaph_word"} {#math cable_metaph_n {$cable_metaph_n + 1}}};
-        #list cable_metaph_w add {$cable_metaph_word};
-        #cat cable_metaph_word { $cable_metaph_n};
-        #if {&cable_metaph_q[] > 0} {#cat cable_metaph_msg {, }};
-        #list cable_metaph_q add {$cable_metaph_word};
-        #cat cable_metaph_msg {$cable_metaph_word};
+        #loop 1 $cable_metaph_n cable_metaph_k {
+            #var cable_metaph_c 0;
+            #foreach $cable_metaph_w[%*] cable_metaph_old {#if {"$cable_metaph_old" == "$cable_metaph_word"} {#math cable_metaph_c {$cable_metaph_c + 1}}};
+            #math cable_metaph_c {$cable_metaph_c + 1};
+            #list cable_metaph_w add {$cable_metaph_word};
+            #if {$cable_metaph_enh} {
+                #math cable_metaph_skip {$cable_metaph_skip + 1};
+            } {
+                #var cable_metaph_idx {$cable_metaph_word};
+                #cat cable_metaph_idx { $cable_metaph_c};
+                #if {&cable_metaph_q[] > 0} {#cat cable_metaph_msg {, }};
+                #list cable_metaph_q add {$cable_metaph_idx};
+                #cat cable_metaph_msg {$cable_metaph_idx};
+            };
+        };
     };
 };
 
@@ -169,33 +188,6 @@
         #var cable_metaph_armed 0;
     };
     _cable_metaph_drain;
-};
-
-#NOP -- eq dump gags, one class so a scan puts them up and takes them down as a group (the rohscan gag trick).;
-#alias {_cable_metaph_gags_on} {
-    #class {cable_metaph_gags} {kill};
-    #class {cable_metaph_gags} {open};
-    #gag {^Psiwielded:%*};
-    #gag {^Wielded:%*};
-    #gag {^Held:%*};
-    #gag {^Head:%*};
-    #gag {^Around neck:%*};
-    #gag {^Upper body:%*};
-    #gag {^Light body:%*};
-    #gag {^On legs:%*};
-    #gag {^Hands:%*};
-    #gag {^Feet:%*};
-    #gag {^On fingers:%*};
-    #gag {^Shield:%*};
-    #gag {^Other:%*};
-    #gag {^Unknown:%*};
-    #gag {^Resistances:%*};
-    #gag {^              %*};
-    #class {cable_metaph_gags} {close};
-};
-
-#alias {_cable_metaph_gags_off} {
-    #class {cable_metaph_gags} {kill};
 };
 
 #NOP ======================================================================;
