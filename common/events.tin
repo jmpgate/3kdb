@@ -67,20 +67,8 @@
     
 };
 
-#NOP This will highlight your last input and any input other than enter will clear it.;
-#event {HISTORY UPDATE} {
-    #delay 0 #line ignore #showme {<ccf><FFF><788>%0<088>} {-1};
-    #var last_input {%0}
-};
-
-#event {PROCESSED KEYPRESS} {
-    #if {{%1} != {10} && {$last_input} !== {}} {
-        #var last_input {};
-        #line ignore #showme {} {-1};
-        #cursor end;
-        #history insert {}
-    }
-};
+#NOP -- The old ghost line (highlight the last input, clear it on the next keypress) is gone,;
+#NOP -- the sticky input line at the bottom of this file replaced it for every character.;
 
 #NOP -- This creates two input lines that can be switched between using the tab key;
 #macro {\t} {inputswitch};
@@ -100,3 +88,117 @@
 
 
 #CLASS common_events close;
+
+#NOP ------------------------------------------------------------------------;
+#NOP  Sticky input line (was chars/cable/input.tin, every character gets it now);
+#NOP -- After Enter the sent command stays in the real input buffer, so Backspace, the arrows,;
+#NOP -- Home/End/Delete and the ctrl keys edit it in place and Enter sends it again.;
+#NOP -- While the line is still untouched it counts as selected: the first printable character;
+#NOP -- typed replaces it. Any edit or cursor key ends the selected state, then typing inserts.;
+#NOP -- Up and Down scroll the history as usual, and from the selected line Up skips the line itself.;
+#NOP -- Down clears the line, unless Up has put a history entry in it and you are walking back down.;
+#NOP -- Safe to read again: the events replace the ones above by name, the aliases and macros too.;
+#NOP -- A character that binds \e[A or \e[B itself (chars/$user/numpad.tin, numon) keeps its own arrows.;
+#NOP -- sticky_sel: 1 while the restored line is untouched. sticky_line: the line that was sent.;
+#NOP -- sticky_typed: set when a character was inserted by this keypress (skips the generic clear).;
+#NOP -- sticky_esc: 0 plain, 1 after ESC, 2 inside a CSI or SS3 sequence (bytes arrive one by one).;
+#var sticky_sel 0;
+#var sticky_line {};
+#var sticky_typed 0;
+#var sticky_esc 0;
+#NOP -- sticky_walk: 1 while Up has put a history entry in the line, so Down keeps walking the history instead of clearing.;
+#var sticky_walk 0;
+
+#NOP -- Enter was processed. The raw buffer is read here (the event argument has its backslashes;
+#NOP -- interpreted). The buffer is cleared right after this event, so put the line;
+#NOP -- back on the next loop pass. Skipped if something is already being typed.;
+#event {HISTORY UPDATE} {
+    #cursor get {sticky_line};
+    #delay 0 {_sticky_restore}
+};
+
+#alias {_sticky_restore} {
+    #cursor get {sticky_cur};
+    #if {"$sticky_cur" == "" && "$sticky_line" != ""} {
+        #cursor set {$sticky_line};
+        #cursor end;
+        #var sticky_sel 1
+    }
+};
+
+#NOP -- A printable character was inserted into the buffer (UTF-8 aware, arrives once per character).;
+#NOP -- If the line was still selected, the character replaces it.;
+#event {RECEIVED INPUT CHARACTER} {
+    #var sticky_typed 1;
+    #var sticky_walk 0;
+    #if {$sticky_sel} {
+        #var sticky_sel 0;
+        #cursor clear;
+        #NOP -- a lone backslash would escape the closing brace, so it is passed as an escaped pair;
+        #if {%1 == 92} {#cursor set {\\}} {#cursor set {%0}};
+        #cursor end;
+        #NOP -- tt++ prints the typed char itself right after this event (second copy on screen), so repaint after it;
+        #delay 0 {#cursor redraw input}
+    }
+};
+
+#NOP -- Every other key (cursor, edit, ctrl, escape sequence) ends the selected state.;
+#NOP -- Enter does not, the restored line is selected again after it is sent.;
+#event {PROCESSED KEYPRESS} {
+    #if {$sticky_typed} {
+        #var sticky_typed 0
+    };
+    #elseif {$sticky_esc == 1} {
+        #if {%1 == 91 || %1 == 79} {#var sticky_esc 2} {#var sticky_esc 0; #var sticky_sel 0}
+    };
+    #elseif {$sticky_esc == 2} {
+        #if {%1 >= 64 && %1 <= 126 || %1 < 32 || %1 > 126} {
+            #var sticky_esc 0;
+            #var sticky_sel 0;
+            #if {%1 != 65 && %1 != 66} {#var sticky_walk 0}
+        }
+    };
+    #elseif {%1 == 27} {
+        #var sticky_esc 1
+    };
+    #elseif {%1 != 10 && %1 != 13} {
+        #var sticky_sel 0;
+        #var sticky_walk 0
+    }
+};
+
+#NOP -- The arrow macros run on the last byte of the sequence, before the generic clear above.;
+#macro {\e[A} {_sticky_up};
+#macro {\eOA} {_sticky_up};
+#macro {\e[B} {_sticky_down};
+#macro {\eOB} {_sticky_down};
+
+#alias {_sticky_up} {
+    #var sticky_walk 1;
+    #if {$sticky_sel} {
+        #var sticky_sel 0;
+        #cursor clear;
+        #cursor {history prev};
+        #loop 1 50 sticky_i {
+            #cursor get {sticky_cur};
+            #if {"$sticky_cur" == "$sticky_line"} {#cursor {history prev}} {#break}
+        };
+        #NOP -- nothing older than the sent line: leave it as it was;
+        #cursor get {sticky_cur};
+        #if {"$sticky_cur" == ""} {#cursor set {$sticky_line}; #cursor end}
+    };
+    #else {
+        #cursor up
+    }
+};
+
+#alias {_sticky_down} {
+    #if {$sticky_walk && !$sticky_sel} {
+        #cursor down
+    };
+    #else {
+        #var sticky_sel 0;
+        #var sticky_walk 0;
+        #cursor clear
+    }
+};

@@ -77,9 +77,7 @@
 #NOP -- turkey-party: Turkey Farm entrance auto-enter and follow-the-party bot runner (strategy turkey-party, turkeyparty);
 #read chars/cable/turkey_party.tin;
 
-#NOP -- Sticky input line: the sent command stays in the input buffer (replaces the ghost line in common/events.tin);
-#NOP -- Must be read after common/events.tin, which is true for this file;
-#read chars/cable/input.tin;
+#NOP -- Sticky input line (the sent command stays in the input buffer, Down clears it): now in common/events.tin for every character;
 
 #NOP -- Item collector (autocollect toggles it) on at startup;
 #var collector[items] 1;
