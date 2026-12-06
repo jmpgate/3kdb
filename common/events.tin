@@ -69,6 +69,8 @@
 
 #NOP -- The old ghost line (highlight the last input, clear it on the next keypress) is gone,;
 #NOP -- the sticky input line at the bottom of this file replaced it for every character.;
+#NOP -- its last_input variable has no reader left, dropping it so it stops being saved in vars.tin;
+#if {&{last_input}} {#unvar {last_input}};
 
 #NOP -- This creates two input lines that can be switched between using the tab key;
 #macro {\t} {inputswitch};
