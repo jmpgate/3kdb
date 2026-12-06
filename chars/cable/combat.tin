@@ -56,8 +56,9 @@
 #NOP ======================================================================;
 #NOP -- Metaphysical weapon: tp.mw, strategy metaphysical, and the mw alias.;
 #NOP -- The power marks the weapons on you (look shows "This weapon has: metaphysical weapon", inventory tags them;
-#NOP -- (psi-enhanced)). Nothing useful says on the wire when one falls, and the end emote is still unknown, so a refresh;
-#NOP -- is a scan you start: switching the strategy on (tp.mw) runs one, mw runs one by hand. A scan sends eq, reads the;
+#NOP -- (psi-enhanced)). The game line "The psionic energy enveloping your weapon has expired." is what a;
+#NOP -- weapon running out prints, and while the strategy is on that line starts a refresh scan by itself.;
+#NOP -- Switching the strategy on (tp.mw) runs one too, mw runs one by hand. A scan sends eq, reads the;
 #NOP -- Psiwielded lines plus the Wielded line common/eq/general.tin already keeps in $wielded, then sends [mw <word>;
 #NOP -- once a round for every weapon found, main wield first then the psi slots. eq is a long dump, so its lines are;
 #NOP -- gagged for the second or two a scan needs (class cable_metaph_gags, dropped on the Resistances line that ends eq;
@@ -80,6 +81,9 @@
 
 #action {^Psiwielded: %*} {#format cable_psiw_t {%p} {%1}; #list cable_psiw_new add {$cable_psiw_t}} {2};
 #action {^Resistances:} {#delay {cable_metaph_gagoff} {_cable_metaph_gags_off} {0.2}} {2};
+#NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
+#NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
+#action {^The psionic energy enveloping your weapon has expired%*} {#if {$cable_strat_on && !$cable_metaph_busy} {_cable_metaph_run}} {2};
 
 #NOP -- mw alone runs a scan, mw <word> is the power on one weapon.;
 #alias {mw} {
