@@ -1,0 +1,114 @@
+#NOP ======================================================================;
+#NOP -- Inventory capture module (chars/cable/invscan.tin, read from config.tin).;
+#NOP --;
+#NOP -- invscan runs a scan: it sends i, hides the dump behind a temp gag group, and records the ENTIRE;
+#NOP -- inventory line by line into #list inv_list, appending every captured line to;
+#NOP -- chars/cable/private/inv.log (gitignored) under a stamp header. Code calls;
+#NOP -- _invscan_start {line-alias} {done-alias} {report} instead: each captured line runs the line-alias;
+#NOP -- (no arguments, read $inv_ln there), and the done-alias runs when the window closes (1.5 s after the;
+#NOP -- last inventory line, or the 6 s cap when the answer is lost). $inv_cnt counts captured lines.;
+#NOP -- An inventory line is the # Item header, its -- rule, or a line starting with a count number. Long;
+#NOP -- names wrap, and a wrapped part matches none of those, so tags landing on a wrap are lost from the;
+#NOP -- capture, which for the mw scan means at worst one harmless recast.;
+#NOP -- Lines arrive through a RECEIVED LINE event armed only for the window (the rohscan pump): gags hide;
+#NOP -- the screen only, the event still sees everything, and at rest the module costs nothing.;
+#NOP -- Refuses while rohscan or the CMC module holds the RECEIVED LINE event (the cmc.tin etiquette).;
+#NOP ======================================================================;
+
+#var inv_on 0;
+#var inv_watching 0;
+#var inv_report 0;
+#var inv_line_cb {};
+#var inv_done_cb {};
+#var inv_ln {};
+#var inv_cnt 0;
+#var inv_time {};
+#var inv_file {chars/cable/private/inv.log};
+#list inv_list clear;
+#class {inv_gags} {kill};
+
+#NOP -- The temp gag group for the i dump: header, rule, and every count-prefixed item line. Regex forms in;
+#NOP -- {{...}} braces, the proven style of the score module quiet gags.;
+#alias {_inv_gags_on} {
+    #class {inv_gags} {kill};
+    #class {inv_gags} {open};
+    #gag {{^\s*# Item\s*$}};
+    #gag {{^-- -+\s*$}};
+    #gag {{^ *[0-9]+ .*}};
+    #class {inv_gags} {close};
+};
+
+#NOP -- keep the temporary RECEIVED LINE event in step with inv_on (the rohscan pump).;
+#alias {_inv_watch} {
+    #if {$inv_on && !$inv_watching} {
+        #var inv_watching 1;
+        #event {RECEIVED LINE} {#var inv_ln {%%1};_inv_line};
+    };
+    #if {!$inv_on && $inv_watching} {
+        #var inv_watching 0;
+        #unevent {RECEIVED LINE};
+    };
+};
+
+#NOP -- Manual entry, refusals are the RECEIVED LINE etiquette rohscan and cmc.tin use with each other.;
+#alias {invscan} {
+    #var inv_no {};
+    #if {$inv_on} {#var inv_no {a scan is already running}};
+    #if {"$inv_no" == "" && &{roh_run} && $roh_run == 1} {#var inv_no {rohscan is running, wait for it to finish}};
+    #if {"$inv_no" == "" && &{cmc_watching} && $cmc_watching == 1} {#var inv_no {a CMC scan or swap is running, try again in a moment}};
+    #if {"$inv_no" != ""} {
+        #showme {<179>invscan<088>: $inv_no};
+    } {
+        _invscan_start {} {} 1;
+    };
+};
+
+#alias {_invscan_start} {
+    #if {$inv_on} {
+        #showme {<179>invscan<088>: a scan is already running};
+    } {
+        #var inv_line_cb {%1};
+        #var inv_done_cb {%2};
+        #var inv_report {%3};
+        #var inv_cnt 0;
+        #list inv_list clear;
+        #format inv_time {%t} {%Y-%m-%d %H:%M:%S};
+        #line log {$inv_file} {== inventory $inv_time};
+        #var inv_on 1;
+        _inv_gags_on;
+        _inv_watch;
+        #send {i};
+        #delay {inv_cap} {_inv_stop} {6};
+    };
+};
+
+#NOP -- One line inside the window: header, rule, or a line whose first field is a count number. A captured;
+#NOP -- line goes to the list and the log, pushes the idle close out, and runs the caller's line-alias.;
+#alias {_inv_line} {
+    #if {$inv_on} {
+        #var inv_m 0;
+        #regexp {$inv_ln} {{^\s*# Item\s*$}} {#var inv_m 1};
+        #if {!$inv_m} {#regexp {$inv_ln} {{^-- -+}} {#var inv_m 1}};
+        #if {!$inv_m} {#regexp {$inv_ln} {{^ *[0-9]+ }} {#var inv_m 1}};
+        #if {$inv_m} {
+            #math inv_cnt {$inv_cnt + 1};
+            #list inv_list add {$inv_ln};
+            #line log {$inv_file} {$inv_ln};
+            #undelay {inv_q};
+            #delay {inv_q} {_inv_stop} {1.5};
+            #if {"$inv_line_cb" != ""} {$inv_line_cb};
+        };
+    };
+};
+
+#alias {_inv_stop} {
+    #if {$inv_on} {
+        #undelay {inv_q};
+        #undelay {inv_cap};
+        #class {inv_gags} {kill};
+        #var inv_on 0;
+        _inv_watch;
+        #if {$inv_report} {#showme {<179>invscan<119> done, $inv_cnt<088> lines (list inv_list, $inv_file)}};
+        #if {"$inv_done_cb" != ""} {$inv_done_cb};
+    };
+};

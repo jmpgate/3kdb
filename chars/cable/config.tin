@@ -29,6 +29,9 @@
 
 #NOP -- The maintained power list (saved), tp toggles, boostup, and the every-fight opener list;
 #read chars/cable/maintain.tin;
+#NOP -- Dump capture modules: eqscan fills eqs_list from eq, invscan fills inv_list and private/inv.log from i, both gagged, mw uses invscan;
+#read chars/cable/eqscan.tin;
+#read chars/cable/invscan.tin;
 #read chars/cable/combat.tin;
 #read chars/cable/react.tin;
 #NOP -- CMC-660 counting, rotation and heal harvest (cmc, cmcscan, cmcgo, cmcoff, cmcsafe);

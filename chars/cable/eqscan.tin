@@ -1,0 +1,163 @@
+#NOP ======================================================================;
+#NOP -- Equipment capture module (chars/cable/eqscan.tin, read from config.tin).;
+#NOP --;
+#NOP -- eqscan runs a scan: it sends eq, hides the dump behind the eq gag group the old mw eq scan used, and;
+#NOP -- fills #list eqs_list with one row per worn or carried item, holding its slot and its name. A row is;
+#NOP -- built as slot plus name pairs, e.g. slot Wielded name The Legendary Runesword [3 runes]. Four psi;
+#NOP -- slots holding the same shard are four rows, and a continuation line;
+#NOP -- (indented, like the extra rings under On fingers) is its own item. The raw dump is also appended to;
+#NOP -- chars/cable/private/eq.log (gitignored) under a stamp header. Code calls _eqscan_start {done-alias};
+#NOP -- instead: the alias runs when the dump is in, read $eqs_cnt and &eqs_list[] there. The dump ends on;
+#NOP -- the Resistances: line, or at the 6 s cap when the answer is lost.;
+#NOP -- Lines arrive through a RECEIVED LINE event armed only for the window (the rohscan pump): gags hide;
+#NOP -- the screen only, the event still sees everything, and at rest the module costs nothing.;
+#NOP -- Refuses while rohscan or the CMC module holds the RECEIVED LINE event (the cmc.tin etiquette).;
+#NOP ======================================================================;
+
+#var eqs_on 0;
+#var eqs_watching 0;
+#var eqs_cb {};
+#var eqs_ln {};
+#var eqs_slot {};
+#var eqs_tmp {};
+#var eqs_nm {};
+#var eqs_open 0;
+#var eqs_cnt 0;
+#var eqs_time {};
+#var eqs_file {chars/cable/private/eq.log};
+#list eqs_list clear;
+#class {eqs_gags} {kill};
+#if {&{eqs_slots} == 0} {
+    #list eqs_slots clear;
+    #list eqs_slots add {{{name} {Psiwielded}}};
+    #list eqs_slots add {{{name} {Wielded}}};
+    #list eqs_slots add {{{name} {Held}}};
+    #list eqs_slots add {{{name} {Head}}};
+    #list eqs_slots add {{{name} {Around neck}}};
+    #list eqs_slots add {{{name} {Upper body}}};
+    #list eqs_slots add {{{name} {Light body}}};
+    #list eqs_slots add {{{name} {On legs}}};
+    #list eqs_slots add {{{name} {Hands}}};
+    #list eqs_slots add {{{name} {Feet}}};
+    #list eqs_slots add {{{name} {On fingers}}};
+    #list eqs_slots add {{{name} {Shield}}};
+    #list eqs_slots add {{{name} {Other}}};
+    #list eqs_slots add {{{name} {Unknown}}};
+    #list eqs_slots indexate name;
+};
+
+#NOP -- The temp gag group, the exact pattern set the old mw eq scan shipped with (roh_gags trick: a gag;
+#NOP -- in a closed class bites, killing the class removes them all).;
+#alias {_eqs_gags_on} {
+    #class {eqs_gags} {kill};
+    #class {eqs_gags} {open};
+    #gag {^Psiwielded:%*};
+    #gag {^Wielded:%*};
+    #gag {^Held:%*};
+    #gag {^Head:%*};
+    #gag {^Around neck:%*};
+    #gag {^Upper body:%*};
+    #gag {^Light body:%*};
+    #gag {^On legs:%*};
+    #gag {^Hands:%*};
+    #gag {^Feet:%*};
+    #gag {^On fingers:%*};
+    #gag {^Shield:%*};
+    #gag {^Other:%*};
+    #gag {^Unknown:%*};
+    #gag {^Resistances:%*};
+    #gag {^              %*};
+    #class {eqs_gags} {close};
+};
+
+#NOP -- keep the temporary RECEIVED LINE event in step with eqs_on (same pump trick as rohscan, %%1 lands;
+#NOP -- the line in eqs_ln before _eqs_line runs).;
+#alias {_eqs_watch} {
+    #if {$eqs_on && !$eqs_watching} {
+        #var eqs_watching 1;
+        #event {RECEIVED LINE} {#var eqs_ln {%%1};_eqs_line};
+    };
+    #if {!$eqs_on && $eqs_watching} {
+        #var eqs_watching 0;
+        #unevent {RECEIVED LINE};
+    };
+};
+
+#NOP -- Manual entry. The refusals are the RECEIVED LINE etiquette: one line pump, last registration wins,;
+#NOP -- so two live captures at once would blind one of them (rohscan and cmc.tin refuse each other the same way).;
+#alias {eqscan} {
+    #var eqs_no {};
+    #if {$eqs_on} {#var eqs_no {a scan is already running}};
+    #if {"$eqs_no" == "" && &{roh_run} && $roh_run == 1} {#var eqs_no {rohscan is running, wait for it to finish}};
+    #if {"$eqs_no" == "" && &{cmc_watching} && $cmc_watching == 1} {#var eqs_no {a CMC scan or swap is running, try again in a moment}};
+    #if {"$eqs_no" != ""} {
+        #showme {<179>eqscan<088>: $eqs_no};
+    } {
+        _eqscan_start {};
+    };
+};
+
+#alias {_eqscan_start} {
+    #if {$eqs_on} {
+        #showme {<179>eqscan<088>: a scan is already running};
+    } {
+        #var eqs_cb {%1};
+        #var eqs_cnt 0;
+        #var eqs_open 0;
+        #var eqs_slot {};
+        #var eqs_nm {};
+        #list eqs_list clear;
+        #format eqs_time {%t} {%Y-%m-%d %H:%M:%S};
+        #line log {$eqs_file} {== equipment $eqs_time};
+        #var eqs_on 1;
+        _eqs_gags_on;
+        _eqs_watch;
+        #send {eq};
+        #delay {eqs_cap} {_eqs_stop} {6};
+    };
+};
+
+#NOP -- One line inside the window. Slot line: known slot name before the first colon, name text after it;
+#NOP -- (trim padded). Resistances: closes, 0.2 s grace so the last lines still land. While a slot is open an;
+#NOP -- indented line is the slot's next item (extra rings, extra Unknowns).;
+#alias {_eqs_line} {
+    #if {$eqs_on} {
+        #line log {$eqs_file} {$eqs_ln};
+        #var eqs_m 0;
+        #var eqs_tmp {};
+        #var eqs_nm {};
+        #regexp {$eqs_ln} {{^Resistances:}} {#var eqs_m 1;#var eqs_open 0;#delay {eqs_end} {_eqs_stop} {0.2}};
+        #if {!$eqs_m} {
+            #regexp {$eqs_ln} {{^([A-Za-z][A-Za-z ]*): *(.*[^ ])$}} {#var eqs_tmp {&2};#var eqs_nm {&3}};
+            #if {"$eqs_tmp" != ""} {
+                #list eqs_slots find {$eqs_tmp} eqs_ok;
+                #if {$eqs_ok} {
+                    #var eqs_slot {$eqs_tmp};
+                    #var eqs_m 1;
+                    #var eqs_open 1;
+                } {
+                    #var eqs_nm {};
+                };
+            };
+            #if {!$eqs_m && $eqs_open} {
+                #regexp {$eqs_ln} {{^ +([^ ].*[^ ])$}} {#var eqs_nm {&2};#var eqs_m 1};
+            };
+            #if {$eqs_m} {
+                #math eqs_cnt {$eqs_cnt + 1};
+                #list eqs_list add {{{slot}{$eqs_slot}{name}{$eqs_nm}}};
+            };
+        };
+    };
+};
+
+#alias {_eqs_stop} {
+    #if {$eqs_on} {
+        #undelay {eqs_end};
+        #undelay {eqs_cap};
+        #class {eqs_gags} {kill};
+        #var eqs_on 0;
+        _eqs_watch;
+        #showme {<179>eqscan<119> done, $eqs_cnt<088> items (list eqs_list, $eqs_file)};
+        #if {"$eqs_cb" != ""} {$eqs_cb};
+    };
+};
