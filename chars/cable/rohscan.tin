@@ -8,25 +8,24 @@
 #NOP --;
 #NOP -- Flow (each step is sent when the previous game answer is complete, nothing can run away):;
 #NOP --   remove ring x5 and keep all ring: the keep reply lines count the Rings of Hearts.;
-#NOP --   skills: baseline snapshot. The list ends at the Saving crafting status. line (twice seen in logs).;
-#NOP --   per ring i: wear ring of hearts i, skills, diff cur values against baseline, then remove ring.;
-#NOP -- Watchdogs: 10 s for the keep reply, 15 s per skills step, 3 s quiet closes a stalled list early.;
+#NOP --   skills: baseline snapshot through the skillscan module (chars/cable/skillscan.tin).;
+#NOP --   per ring i: wear ring of hearts i, skills again, diff cur values against baseline, remove.;
+#NOP -- Watchdogs: 10 s for the keep reply. The skillscan window caps at 15 s and its 3 s quiet;
+#NOP -- fallback marks the cut-off list the rows report.;
 #NOP -- rohhalt stops a running scan at any time. Unexpected answers abort with the rows collected so far.;
 #NOP --;
 #NOP -- Notes: chained game commands cost a little hustle stamina, accepted (same call as [ea in commands.tin).;
-#NOP -- The skills parse only eats indented name : cur/max lines, so combat and chat noise inside a window is;
-#NOP -- ignored. A periodic Saving crafting status. mid list (rare) closes a window early and the ring row;
-#NOP -- says the count moved instead of three. keep all ring marks the rings kept, harmless;
+#NOP -- The skillscan module eats only indented name : cur/max lines, so combat and chat noise inside a;
+#NOP -- window is ignored. A periodic Saving crafting status. mid list (rare) closes a window early and the;
+#NOP -- ring row says the count moved instead of three. keep all ring marks the rings kept, harmless;
 #NOP -- and what you keep by hand anyway. Max values are ignored, only the current number can move.;
-#NOP -- The RECEIVED LINE event is shared with cmc.tin: rohscan refuses while a cmc scan or swap is running,;
-#NOP -- and a CMC swap that starts mid scan wins the event (rohscan then aborts on its watchdog).;
-#NOP -- While a scan runs the skills flood is hidden with a gag group (rebuilt on start, killed on done,;
-#NOP -- abort and disconnect). Rig verified: gags only hide display, triggers and RECEIVED LINE still see;
-#NOP -- every line, so the parser is untouched. A #gag also hides the client's own #showme text (rig hit;
-#NOP -- that is why the header gag is %* : and not %*:), so rohscan's own messages never carry " :". The;
-#NOP -- extra-subcategories list line is gagged by the ^ anchored space-list gag (#gag honors ^, rig hit;
-#NOP -- %w forms there matched nothing (rig hit), and the old unindented capture form may still leak;
-#NOP -- and one progress line per ring (scanning ring 2 of 3 style) shows where the scan has gotten.;
+#NOP -- The RECEIVED LINE event is shared with cmc.tin (eqscan and invscan refuse alongside): rohscan;
+#NOP -- refuses while a cmc scan or swap is running, and a CMC swap that starts mid scan wins the event;
+#NOP -- (rohscan then aborts on its watchdog). The skillscan module owns the pump for each list window;
+#NOP -- and hands it back between windows with no unwatched gap (stop, done alias and re-arm all run;
+#NOP -- while one game line is being handled). The flood gags live on the module side, one gag group;
+#NOP -- per window. A #gag also hides the client's own #showme text (rig hit), so rohscan's status lines;
+#NOP -- and the per-ring progress lines (scanning ring 2 of 3 style) are crafted to never match them.;
 #NOP --;
 #NOP -- rohs is the fast variant: after the baseline the whole wear/skills/remove run is queued in;
 #NOP -- one burst (the server executes your command queue in order), and the parser walks the lists;
@@ -42,10 +41,18 @@
 #var roh_run 0;
 #var roh_watching 0;
 #var roh_note {};
-#var roh_buf {};
 #var roh_rows {};
 #var roh_fast 0;
 #var roh_tag {rohscan};
+
+#NOP -- the skills read and its gag group moved to skillscan.tin: sweep the retired pieces on reload.;
+#NOP -- bare #unvar unsets (the name {} form is a silent no-op, rule 19).;
+#class {roh_gags} {kill};
+#if {&{roh_buf}} {#unvar roh_buf};
+#if {&{roh_sw}} {#unvar roh_sw};
+#if {&{roh_sparsed}} {#unvar roh_sparsed};
+#if {&{roh_trunc}} {#unvar roh_trunc};
+#if {&{roh_parent}} {#unvar roh_parent};
 
 #NOP -- keep the temporary RECEIVED LINE event in step with roh_run (same trick as cmc.tin, %%1 lands the line in roh_ln);
 #alias {_roh_watch} {
@@ -59,24 +66,11 @@
     };
 };
 
-#NOP -- skills flood gags, rebuilt fresh per scan and killed on done/abort/disconnect (cg group trick from gags.tin);
-#NOP -- only %-wildcard forms bite in #gag, %w and %d patterns silently do not (rig probed 2026-12-04);
-#alias {_roh_gags_on} {
-    #class {roh_gags} {kill};
-    #class {roh_gags} {open};
-    #gag {%*Available Skills%*};
-    #gag {%* ******************************************************%*};
-    #gag {Saving crafting status.};
-    #gag {You have %* points left to spend.};
-    #gag {You have skills for the following subcategories as well:};
-    #gag {^ %*, %*};
-    #gag {%* : %*/%*};
-    #gag {%* :};
-    #class {roh_gags} {close};
-};
-
-#alias {_roh_gags_off} {
-    #class {roh_gags} {kill};
+#NOP -- hand the single RECEIVED LINE pump over to skillscan. The module's stop unevels its own;
+#NOP -- pump before running the done alias, and _roh_step re-arms it by handing over again;
+#alias {_roh_release_pump} {
+    #var roh_watching 0;
+    #unevent {RECEIVED LINE};
 };
 
 #alias {_roh_start} {
@@ -91,16 +85,10 @@
             #var roh_i 0;
             #var roh_cnt 0;
             #var roh_keep_open 0;
-            #var roh_sw 0;
-            #var roh_sparsed 0;
-            #var roh_trunc 0;
-            #var roh_parent {};
             #var roh_note {};
             #var roh_jacks {};
-            #list roh_buf clear;
             #list roh_rows clear;
             _roh_watch;
-            _roh_gags_on;
             #showme {<179>$roh_tag<129>: stripping all rings and testing every Ring of Hearts, do not type while it runs<088>};
             remove ring;
             remove ring;
@@ -139,8 +127,6 @@
 #alias {_roh_line} {
     #if {$roh_run} {
         #if {"$roh_phase" == "keep"} {_roh_keep_line};
-        #if {"$roh_phase" == "base"} {_roh_skills_line};
-        #if {"$roh_phase" == "ring"} {_roh_skills_line};
     };
 };
 
@@ -162,86 +148,55 @@
         } {
             #var roh_phase {base};
             #showme {<179>$roh_tag<088>: <119>$roh_cnt<088> Ring of Hearts found, reading the no-ring baseline};
-            #if {$roh_fast} {_roh_burst} {skills;};
-            #delay {roh_hard} {_roh_timeout} {15};
-        };
-    };
-};
-
-#NOP -- skills window (baseline and every ring pass): opens on the banner, eats indented skill lines,;
-#NOP -- closes on Saving crafting status. (only after at least one skill line) or 3 s of skill silence;
-#alias {_roh_skills_line} {
-    #if {!$roh_sw} {
-        #regexp {$roh_ln} {Available Skills} {
-            #var roh_sw 1;
-            #var roh_sparsed 0;
-            #var roh_trunc 0;
-            #var roh_parent {};
-            #undelay {roh_hard};
-            #list roh_buf clear;
-            #delay {roh_q} {_roh_skills_quiet} {3};
-        };
-    };
-    #if {$roh_sw} {
-        #regexp {$roh_ln} {^Saving crafting status\.$} {
-            #if {$roh_sparsed} {
-                #var roh_trunc 0;
-                _roh_skills_done;
-            };
-        };
-        #if {$roh_sw} {
-            #regexp {$roh_ln} {{^ +}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *}{[0-9]+}/{[0-9]+}} {
-                #var roh_key {$roh_parent&2};
-                #list roh_buf add {{{k}{$roh_key}{n}{&2}{c}{&4}}};
-                #var roh_sparsed 1;
-                #delay {roh_q} {_roh_skills_quiet} {3};
-            };
-        };
-        #if {$roh_sw} {
-            #regexp {$roh_ln} {{^ {2,}}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *$}} {#var roh_parent {&2>};#delay {roh_q} {_roh_skills_quiet} {3}};
-        };
-    };
-};
-
-#alias {_roh_skills_quiet} {
-    #if {$roh_run && $roh_sw} {
-        #var roh_trunc 1;
-        _roh_skills_done;
-    };
-};
-
-#alias {_roh_skills_done} {
-    #if {$roh_run && $roh_sw} {
-        #var roh_sw 0;
-        #undelay {roh_q};
-        #undelay {roh_hard};
-        #if {"$roh_phase" == "base"} {
-            #var roh_ref $roh_buf;
-            #var roh_i 1;
-            #var roh_phase {ring};
-            #showme {<179>$roh_tag<088>: <119>scanning ring 1 of $roh_cnt<088>};
-            #if {!$roh_fast} {wear ring of hearts 1;skills;};
-            #delay {roh_hard} {_roh_timeout} {15};
-        } {
-            _roh_diff;
-            #if {$roh_i >= $roh_cnt} {
-                #if {!$roh_fast} {remove ring;};
-                _roh_done;
+            #if {$roh_fast} {
+                _roh_burst;
+                _roh_release_pump;
+                _sks_window {_roh_step};
             } {
-                #math roh_i {$roh_i + 1};
-                #showme {<179>$roh_tag<088>: <119>scanning ring $roh_i of $roh_cnt<088>};
-                #if {!$roh_fast} {remove ring;wear ring of hearts $roh_i;skills;};
-                #delay {roh_hard} {_roh_timeout} {15};
+                _roh_release_pump;
+                _skillscan_start {_roh_step};
             };
         };
     };
 };
 
-#NOP -- positional diff against the baseline snapshot (same list both passes), builds one row per ring;
+#NOP -- skillscan done callback (baseline or a ring pass). In fast mode the pump stays inside the;
+#NOP -- module: this alias re-arms the next window through _sks_window before the next list line is;
+#NOP -- handled, so back-to-back lists never reach an unwatched gap. In chain mode the module gave the;
+#NOP -- pump back and the _skillscan_start call here takes it again. An empty list means the answer;
+#NOP -- was lost (the module cap fired) and aborts like the old hard watchdog did;
+#alias {_roh_step} {
+    #if {$roh_run} {
+        #if {&sks_list[] < 1} {
+            #var roh_note {no usable skills answer in the $roh_phase step};
+            _roh_abort;
+        } {
+            #if {"$roh_phase" == "base"} {
+                #var roh_ref $sks_list;
+                #var roh_i 1;
+                #var roh_phase {ring};
+                #showme {<179>$roh_tag<088>: <119>scanning ring 1 of $roh_cnt<088>};
+                #if {!$roh_fast} {wear ring of hearts 1;_skillscan_start {_roh_step};} {_sks_window {_roh_step};};
+            } {
+                _roh_diff;
+                #if {$roh_i >= $roh_cnt} {
+                    #if {!$roh_fast} {remove ring;};
+                    _roh_done;
+                } {
+                    #math roh_i {$roh_i + 1};
+                    #showme {<179>$roh_tag<088>: <119>scanning ring $roh_i of $roh_cnt<088>};
+                    #if {!$roh_fast} {remove ring;wear ring of hearts $roh_i;_skillscan_start {_roh_step};} {_sks_window {_roh_step};};
+                };
+            };
+        };
+    };
+};
+
+#NOP -- positional diff of the skillscan list against the baseline snapshot, one row per ring;
 #alias {_roh_diff} {
     #var roh_delta {};
     #var roh_n &roh_ref[];
-    #if {&roh_buf[] < $roh_n} {#var roh_n &roh_buf[]};
+    #if {&sks_list[] < $roh_n} {#var roh_n &sks_list[]};
     #var roh_moved 0;
     #var roh_skew 0;
     #var roh_f1 0;
@@ -249,9 +204,9 @@
     #var roh_f3 0;
     #if {$roh_n > 0} {
         #loop 1 $roh_n roh_p {
-            #if {"$roh_ref[$roh_p][k]" == "$roh_buf[$roh_p][k]"} {
-                #if {$roh_buf[$roh_p][c] != $roh_ref[$roh_p][c]} {
-                    #math roh_d {$roh_buf[$roh_p][c] - $roh_ref[$roh_p][c]};
+            #if {"$roh_ref[$roh_p][k]" == "$sks_list[$roh_p][k]"} {
+                #if {$sks_list[$roh_p][c] != $roh_ref[$roh_p][c]} {
+                    #math roh_d {$sks_list[$roh_p][c] - $roh_ref[$roh_p][c]};
                     #if {$roh_d > 0} {#var roh_ds {+$roh_d}} {#var roh_ds {$roh_d}};
                     #if {$roh_moved > 0} {#var roh_delta {$roh_delta, }};
                     #var roh_delta {$roh_delta$roh_ref[$roh_p][n] $roh_ds};
@@ -266,7 +221,7 @@
         };
     };
     #if {$roh_skew} {#var roh_delta {list shape changed between reads, run rohhalt and retry}};
-    #if {"$roh_delta" == "" && $roh_trunc} {#var roh_delta {no change but the list arrived cut off}};
+    #if {"$roh_delta" == "" && $sks_trunc} {#var roh_delta {no change but the list arrived cut off}};
     #if {"$roh_delta" == ""} {#var roh_delta {no skill change seen}};
     #if {$roh_moved != 3} {#var roh_delta {$roh_delta  [$roh_moved skills moved]}};
     #if {$roh_f1 && $roh_f2 && $roh_f3} {
@@ -280,8 +235,6 @@
 #alias {_roh_done} {
     #undelay {roh_keep};
     #undelay {roh_q};
-    #undelay {roh_hard};
-    _roh_gags_off;
     #var roh_run 0;
     _roh_watch;
     #showme {<179>$roh_tag<119> done, all rings are back off<088>};
@@ -301,11 +254,9 @@
 #alias {_roh_abort} {
     #undelay {roh_keep};
     #undelay {roh_q};
-    #undelay {roh_hard};
-    _roh_gags_off;
     #var roh_run 0;
-    #var roh_sw 0;
     _roh_watch;
+    #if {&{sks_on} && $sks_on == 1} {_sks_stop};
     #showme {<179>$roh_tag <111>aborted<088>: $roh_note};
     #if {$roh_fast} {#showme {<179>$roh_tag<088>: the game still drains its queued commands, a few skill lists will scroll by while the rings come off};};
     #if {&roh_rows[] > 0} {
