@@ -100,8 +100,12 @@
 };
 
 #alias {_skillscan_start} {
-    _sks_window {%1};
-    #if {$sks_on} {#send {skills};};
+    #if {$sks_on} {
+        #showme {<179>skillscan<088>: a skills capture is already running};
+    } {
+        _sks_window {%1};
+        #send {skills};
+    };
 };
 
 #NOP -- One line inside the window: the banner opens it, indented name : cur/max rows are eaten;
