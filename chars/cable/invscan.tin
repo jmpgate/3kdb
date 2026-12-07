@@ -56,6 +56,7 @@
     #if {$inv_on} {#var inv_no {a scan is already running}};
     #if {"$inv_no" == "" && &{roh_run} && $roh_run == 1} {#var inv_no {rohscan is running, wait for it to finish}};
     #if {"$inv_no" == "" && &{cmc_watching} && $cmc_watching == 1} {#var inv_no {a CMC scan or swap is running, try again in a moment}};
+    #if {"$inv_no" == "" && &{sks_on} && $sks_on == 1} {#var inv_no {a skills capture is running, try again in a moment}};
     #if {"$inv_no" != ""} {
         #showme {<179>invscan<088>: $inv_no};
     } {

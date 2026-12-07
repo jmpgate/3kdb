@@ -1,0 +1,160 @@
+#NOP ======================================================================;
+#NOP -- Skills list capture module (chars/cable/skillscan.tin, read from config.tin).;
+#NOP --;
+#NOP -- skillscan sends skills, hides the flood behind a temp gag group, and fills #list sks_list with;
+#NOP -- one row per indented skill line, holding parent>name and the current value. Max is ignored.;
+#NOP -- A row is {k}{parent>name}{n}{name}{c}{cur}. The window opens on the Available Skills banner and;
+#NOP -- closes on the Saving crafting status. line (once a row landed) or at 3 s without rows, which;
+#NOP -- sets sks_trunc. A 15 s cap closes a window whose answer was lost with an empty list.;
+#NOP -- Code calls _skillscan_start {done-alias} instead: the alias runs when the list closes, read;
+#NOP -- &sks_list[] and $sks_trunc there. _sks_window {done-alias} is the same capture without the;
+#NOP -- send, for callers that already queued the skills command (rohs queues its whole run up front).;
+#NOP -- Lines arrive through a RECEIVED LINE event armed only for the window (the rohscan pump): gags;
+#NOP -- hide the screen only, the event still sees everything, and at rest the module costs nothing.;
+#NOP -- The manual entry refuses while rohscan, the CMC module, eqscan or invscan holds the pump.;
+#NOP ======================================================================;
+
+#var sks_on 0;
+#var sks_watching 0;
+#var sks_trunc 0;
+#var sks_sw 0;
+#var sks_sparsed 0;
+#var sks_parent {};
+#var sks_cb {};
+#var sks_ln {};
+#list sks_list clear;
+#class {sks_gags} {kill};
+
+#NOP -- skills flood gags, rebuilt fresh per window and killed when the window closes (the roh_gags;
+#NOP -- trick: a gag in a closed class bites, killing the class removes them all);
+#NOP -- only %-wildcard forms bite in #gag, %w and %d patterns silently do not (rig probed 2026-12-04);
+#NOP -- and a #gag also hides the client's own #showme text, so caller status lines must not match these.;
+#alias {_sks_gags_on} {
+    #class {sks_gags} {kill};
+    #class {sks_gags} {open};
+    #gag {%*Available Skills%*};
+    #gag {%* ******************************************************%*};
+    #gag {Saving crafting status.};
+    #gag {You have %* points left to spend.};
+    #gag {You have skills for the following subcategories as well:};
+    #gag {^ %*, %*};
+    #gag {%* : %*/%*};
+    #gag {%* :};
+    #class {sks_gags} {close};
+};
+
+#NOP -- keep the temporary RECEIVED LINE event in step with sks_on (the rohscan pump, %%1 lands;
+#NOP -- the line in sks_ln before _sks_line runs).;
+#alias {_sks_watch} {
+    #if {$sks_on && !$sks_watching} {
+        #var sks_watching 1;
+        #event {RECEIVED LINE} {#var sks_ln {%%1};_sks_line};
+    };
+    #if {!$sks_on && $sks_watching} {
+        #var sks_watching 0;
+        #unevent {RECEIVED LINE};
+    };
+};
+
+#NOP -- Manual entry: one skills read, prints the row count. The refusals are the RECEIVED LINE;
+#NOP -- etiquette: one pump, so two live captures at once would blind one of them.;
+#alias {skillscan} {
+    #var sks_no {};
+    #if {$sks_on} {#var sks_no {a skills capture is already running}};
+    #if {"$sks_no" == "" && &{roh_run} && $roh_run == 1} {#var sks_no {rohscan is running, wait for it to finish}};
+    #if {"$sks_no" == "" && &{cmc_watching} && $cmc_watching == 1} {#var sks_no {a CMC scan or swap is running, try again in a moment}};
+    #if {"$sks_no" == "" && &{eqs_on} && $eqs_on == 1} {#var sks_no {an eq scan is running, try again in a moment}};
+    #if {"$sks_no" == "" && &{inv_on} && $inv_on == 1} {#var sks_no {an inventory scan is running, try again in a moment}};
+    #if {"$sks_no" != ""} {
+        #showme {<179>skillscan<088>: $sks_no};
+    } {
+        _skillscan_start {_sks_manual_done};
+    };
+};
+
+#alias {_sks_manual_done} {
+    #if {$sks_trunc} {
+        #showme {<179>skillscan<088>: <119>&sks_list[]<088> skills read, the list arrived cut off};
+    } {
+        #showme {<179>skillscan<088>: <119>&sks_list[]<088> skills read};
+    };
+};
+
+#NOP -- The capture itself: arm pump and gags, clear the list, start the cap. _skillscan_start sends;
+#NOP -- skills first, _sks_window assumes the caller already queued the command;
+#alias {_sks_window} {
+    #if {$sks_on} {
+        #showme {<179>skillscan<088>: a skills capture is already running};
+    } {
+        #var sks_cb {%1};
+        #var sks_sw 0;
+        #var sks_sparsed 0;
+        #var sks_trunc 0;
+        #var sks_parent {};
+        #list sks_list clear;
+        #var sks_on 1;
+        _sks_gags_on;
+        _sks_watch;
+        #delay {sks_cap} {_sks_stop} {15};
+    };
+};
+
+#alias {_skillscan_start} {
+    _sks_window {%1};
+    #if {$sks_on} {#send {skills};};
+};
+
+#NOP -- One line inside the window: the banner opens it, indented name : cur/max rows are eaten;
+#NOP -- (their category header prefixes the key), Saving crafting status. closes after the first row.;
+#alias {_sks_line} {
+    #if {$sks_on} {
+        #if {!$sks_sw} {
+            #regexp {$sks_ln} {Available Skills} {
+                #var sks_sw 1;
+                #var sks_sparsed 0;
+                #var sks_trunc 0;
+                #var sks_parent {};
+                #list sks_list clear;
+                #delay {sks_q} {_sks_quiet} {3};
+            };
+        };
+        #if {$sks_sw} {
+            #regexp {$sks_ln} {^Saving crafting status\.$} {
+                #if {$sks_sparsed} {
+                    #var sks_trunc 0;
+                    _sks_stop;
+                };
+            };
+            #if {$sks_sw} {
+                #regexp {$sks_ln} {{^ +}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *}{[0-9]+}/{[0-9]+}} {
+                    #var sks_key {$sks_parent&2};
+                    #list sks_list add {{{k}{$sks_key}{n}{&2}{c}{&4}}};
+                    #var sks_sparsed 1;
+                    #delay {sks_q} {_sks_quiet} {3};
+                };
+            };
+            #if {$sks_sw} {
+                #regexp {$sks_ln} {{^ {2,}}{[A-Za-z][^:]*[A-Za-z0-9]}{ *: *$}} {#var sks_parent {&2>};#delay {sks_q} {_sks_quiet} {3}};
+            };
+        };
+    };
+};
+
+#alias {_sks_quiet} {
+    #if {$sks_on && $sks_sw} {
+        #var sks_trunc 1;
+        _sks_stop;
+    };
+};
+
+#NOP -- terminal: kills gags and the pump, then runs the caller's done alias ({$cb} call idiom);
+#alias {_sks_stop} {
+    #if {$sks_on} {
+        #undelay {sks_q};
+        #undelay {sks_cap};
+        #class {sks_gags} {kill};
+        #var sks_on 0;
+        _sks_watch;
+        #if {"$sks_cb" != ""} {$sks_cb};
+    };
+};

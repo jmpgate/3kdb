@@ -90,6 +90,7 @@
     #if {$eqs_on} {#var eqs_no {a scan is already running}};
     #if {"$eqs_no" == "" && &{roh_run} && $roh_run == 1} {#var eqs_no {rohscan is running, wait for it to finish}};
     #if {"$eqs_no" == "" && &{cmc_watching} && $cmc_watching == 1} {#var eqs_no {a CMC scan or swap is running, try again in a moment}};
+    #if {"$eqs_no" == "" && &{sks_on} && $sks_on == 1} {#var eqs_no {a skills capture is running, try again in a moment}};
     #if {"$eqs_no" != ""} {
         #showme {<179>eqscan<088>: $eqs_no};
     } {
