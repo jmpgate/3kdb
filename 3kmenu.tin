@@ -1,0 +1,8 @@
+#NOP -- Launch file: the arrow character menu (startmenu.tin) on top of the login.tin rails.;
+#NOP -- login.tin goes first because it is what defines player1 to player5, and a tree with no;
+#NOP -- chars/startmenu_data.tin yet builds its list from those, so reading startmenu.tin alone draws;
+#NOP -- an empty list. It also brings 00 (the linkdeath refresh tour), swt and charlogin, which only;
+#NOP -- exist once login.tin has been read, and startmenu.tin does not read it.;
+#NOP -- Start from the repo folder so the relative reads resolve: tt++ 3kmenu.tin;
+#read login.tin;
+#read startmenu.tin;
