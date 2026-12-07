@@ -58,9 +58,9 @@
 #NOP -- The power marks the weapons on you (look shows "This weapon has: metaphysical weapon", inventory tags them;
 #NOP -- (psi-enhanced)). The game line "The psionic energy enveloping your weapon has expired." is what a;
 #NOP -- weapon running out prints, and while the strategy is on that line starts a refresh scan by itself.;
-#NOP -- Switching the strategy on (tp.mw) runs one too, mw runs one by hand. A scan sends i, and a standing action;
-#NOP -- watches the inventory lines but only acts while cable_metaph_watch is set (one to two seconds),;
-#NOP -- the life of a scan. An i you type yourself therefore never feeds the parser. Any inventory line holding;
+#NOP -- Switching the strategy on (tp.mw) runs one too, mw runs one by hand. A scan runs the invscan module;
+#NOP -- (invscan.tin): it sends i, gags the dump for the second or two it takes, and hands every inventory;
+#NOP -- line to _cable_metaph_line. An i you type yourself therefore never feeds the parser. Any line holding;
 #NOP -- wielded) is a weapon on you ((wielded) and (psiwielded) both hit). A line tagged (psi-enhanced) already has;
 #NOP -- the power and its copies are skipped, no try-each-one probing. The line's count number is how many copies;
 #NOP -- that line holds: a four-shard psiwielded line queues shard 1 to shard 4. Enhanced copies;
@@ -69,10 +69,13 @@
 #NOP -- to send, an unmapped weapon sends its own last word, so new gear works before you name it. Rows are;
 #NOP -- added with #list cable_metaph_name add {{{tail}{last word i prints}{send}{word the game wants}}};
 #NOP ======================================================================;
-#NOP -- Load-time sweep of the old eq-based scan so a reload cable cannot leave its state behind: its two lists, and;
-#NOP -- its gag class, which would otherwise outlive the code that used to drop it if a reload lands mid-scan.;
+#NOP -- Load-time sweep of retired scan state so a reload cable cannot leave it behind: the old eq scan's two;
+#NOP -- lists and gag class (the class would outlive the code that dropped it if a reload lands mid scan), and;
+#NOP -- the standing wielded) watcher the first i-based scan used, now replaced by the invscan module.;
 #unvar cable_psiw_new;
 #unvar cable_psiwield;
+#unvar cable_metaph_watch;
+#unaction {%*wielded)%*};
 #class {cable_metaph_gags} {kill};
 #if {&{cable_metaph_name} == 0} {
     #list cable_metaph_name clear;
@@ -84,11 +87,6 @@
 #var cable_metaph_busy 0;
 #var cable_metaph_armed 0;
 #var cable_metaph_skip 0;
-#var cable_metaph_watch 0;
-
-#NOP -- The standing watcher. Does its whole job only while a scan runs (see _cable_metaph_run), the pattern;
-#NOP -- catches (wielded) and (psiwielded) lines alike.;
-#action {%*wielded)%*} {#if {$cable_metaph_watch} {_cable_metaph_item {%1} {%2}}} {2};
 
 #NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
 #NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
@@ -108,15 +106,22 @@
         #var cable_metaph_msg {};
         #list cable_metaph_q clear;
         #list cable_metaph_w clear;
-        #var cable_metaph_watch 1;
-        #send {i};
-        #delay {cable_metaph_scan} {_cable_metaph_scan} {2};
+        _invscan_start {_cable_metaph_line} {_cable_metaph_scan} {0};
     };
 };
 
-#NOP -- What the i delay calls once the inventory is in: drop the watcher, report, start sending.;
+#NOP -- invscan's per-line callback: the line sits in $inv_ln. Split on the last wielded) and hand the two;
+#NOP -- halves to _cable_metaph_item, the same before/after shape the retired watcher passed.;
+#alias {_cable_metaph_line} {
+    #regexp {$inv_ln} {{(.*)wielded\)(.*)}} {
+        #var cable_metaph_pre {&2};
+        #var cable_metaph_post {&3};
+        _cable_metaph_item {$cable_metaph_pre} {$cable_metaph_post};
+    };
+};
+
+#NOP -- What invscan calls when the dump closes: report, start sending.;
 #alias {_cable_metaph_scan} {
-    #var cable_metaph_watch 0;
     #if {&cable_metaph_q[] > 0} {
         #showme {<179>mw <129>queued, one a round: $cable_metaph_msg};
         #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>$cable_metaph_skip<088> already enhanced, skipped}};
