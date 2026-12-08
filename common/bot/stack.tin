@@ -4,7 +4,7 @@
 #NOP A missing file is harmless: .determineBotAction only calls .stack_action when stack_loaded is 1.;
 #NOP Commands: stackmode on|off|status|ww <pct>. A bot file may also set  #var bot[stack] 1  itself.;
 #NOP Idea: count the valid mobs in the room. With 2 or more, target the LAST valid mob, hit the room with ww every;
-#NOP round (stamina above bot[stack_ww] percent, default 33) and send tt off once. With 1 or 0, send tt once and let;
+#NOP round (stamina above bot[stack_ww] percent, default 20) and send tt off once. With 1 or 0, send tt once and let;
 #NOP the normal bot flow do the rest (kill and the mud side [sc reflex).;
 #NOP A valid mob is a room[mobs] entry matching the bot's own target list (bot[mobs], same regexp as room.tin).;
 #NOP Mobs not on the list (Lost Souls, players) are never counted or targeted.;
@@ -27,7 +27,7 @@
 #NOP -- Fill in missing settings (also after a #unvar bot);
 #alias {.stack_defaults} {
     #if {"$bot[stack_ww]" == ""} {
-        #if {"$botstack_wwpref" == ""} {#var bot[stack_ww] 33} {#var bot[stack_ww] $botstack_wwpref};
+        #if {"$botstack_wwpref" == ""} {#var bot[stack_ww] 20} {#var bot[stack_ww] $botstack_wwpref};
     };
 };
 
