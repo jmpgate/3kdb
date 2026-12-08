@@ -72,10 +72,9 @@
     };
 };
 
-#NOP -- Glance/room attacking-mob lines, the live mid-fight hp source. Verified on the gate rig 2026-12-07:;
-#NOP -- {{POSIX regex}} actions give %1 = whole match, groups from %2. POSIX longest match forces the;
-#NOP -- tag group to exclude % so the [NN%] group survives. No leaked interior semicolons in this block.;
-#NOP -- a missing percent means undamaged (100). Tag vocab is closed: wounded, scratched, dying, dm, fuzz.;
+#NOP -- Attacking-mob lines, the live mid-fight hp source: A <name> (fuzz) [tag] [NN%] attacking you!. A missing;
+#NOP -- percent means undamaged (100). Tag vocab is closed: wounded, scratched, dying, dm, fuzz. Parsed by the;
+#NOP -- RECEIVED LINE event below into the szx_gln and szx_glp buffers, consumed by .szx_glapply each calc.;
 #alias {.szx_gl} {
     #if {"$szx_fight" == "1"} {
         #math szx_glcount {$szx_glcount + 1};
@@ -87,7 +86,7 @@
 #NOP -- live session (even {attacking you!} did not), while the RECEIVED LINE event sees them. So parse in the event.;
 #NOP -- #regexp dialect: captures are {..} groups, not parens, and &1 is the capture. Rig-proven (pb9) on tagged, fuzz+dm, bare lines.;
 #event {RECEIVED LINE} {
-    #if {"$szx_fight" == "1"} {
+    #if {"$szx_fight" == "1" && "$szx_active" == "1"} {
         #NOP -- flat regexps only: a regexp nested in another regexp body has the outer &1 substituted into it.;
         #var szx_gtmp 100;
         #var szx_gnm {};
