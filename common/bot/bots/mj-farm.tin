@@ -166,10 +166,38 @@
 #action {%* is immune to your suggestion!} {
     #if {"$mjw_pm" != ""} {_mjw_done {immune}};
 } {5};
-#NOP -- End of the path: the farm is done, the mobs stay stacked where they landed.;
+#NOP -- End of the path: decide from the tally whether another sweep is worth it. Each lone mob (a room with 1) has a chance that one random push lands next to a room that already holds a mob: neighbours with 1 or more mobs divided by exits.;
+#NOP -- The chances add up to the expected number of lone mobs that join a stack. Loop again while that is at least mjw_minexp percent (100 = one mob) and fewer than mjw_maxloops sweeps ran. The sweep starts again at step 1, the arrival in 1900 takes it.;
+#var mjw_loops 1;
+#var mjw_maxloops 3;
+#var mjw_minexp 100;
+#alias {_mjw_decide} {
+    #var mjw_lone 0;
+    #var mjw_exp 0;
+    #foreach {*mjw_loc[]} {mjw_k} {
+        #if {$mjw_loc[$mjw_k] == 1} {
+            #math mjw_lone {$mjw_lone + 1};
+            #var mjw_d 0;
+            #var mjw_j 0;
+            #foreach {*mjw_ex[$mjw_k][]} {mjw_w} {
+                #math mjw_d {$mjw_d + 1};
+                #var mjw_nb {$mjw_ex[$mjw_k][$mjw_w]};
+                #if {&mjw_loc[$mjw_nb] > 0} {#if {$mjw_loc[$mjw_nb] >= 1} {#math mjw_j {$mjw_j + 1}}};
+            };
+            #if {$mjw_d > 0} {#math mjw_exp {$mjw_exp + 100 * $mjw_j / $mjw_d}};
+        };
+    };
+};
 #alias {.botComplete} {
-    #echo {<dfa>MJ FARM: done, start mj-ww to fight<088>};
-    .stop;
+    _mjw_decide;
+    #if {$mjw_loops < $mjw_maxloops && $mjw_lone > 0 && $mjw_exp >= $mjw_minexp} {
+        #math mjw_loops {$mjw_loops + 1};
+        #var bot[step] 1;
+        #echo {<dfa>MJ FARM: $mjw_lone lone mobs, expected joins $mjw_exp percent of one mob, sweep $mjw_loops<088>};
+    } {
+        #echo {<dfa>MJ FARM: done after $mjw_loops sweeps, $mjw_lone lone mobs left, expected joins $mjw_exp percent. Start mj-ww to fight<088>};
+        .stop;
+    };
 };
 #NOP -- generic .stop does not know the mjw timers, they only run guarded code so a late one does nothing.;
 #class {bot} {close};
