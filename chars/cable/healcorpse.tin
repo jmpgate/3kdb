@@ -4,7 +4,7 @@
 #NOP Gates, all must pass or nothing is sent:;
 #NOP   the coffin holds at least one corpse (otherwise the send would waste the round on nothing);
 #NOP   stamina is above 20 percent (the same gp2 read scx.tin uses);
-#NOP   in combat: only on even MIP rounds and never twice in one round - the every-other-round gate;
+#NOP   in combat: a send blocks its own round and the next one, so the next send needs a round number at least 2 higher than the last send's (a new fight counts down from 1 and passes at once);
 #NOP   always: 4 s (two 2 s rounds) between two sends, which also covers out of combat where the client sees no round ticks and keeps the game's own "You cannot send another item so quickly." off the wire.;
 #NOP A skipped request is dropped, not queued. Skips and sends print one line (hc prefix). No toggle, no strategy.;
 #NOP To remove: delete this file and the #read line in config.tin.;
@@ -35,8 +35,7 @@
     };
     #format {hc_now} {%T};
     #if {"$hc_why" == "" && $hc_now < $hc_next} {#math hc_left {$hc_next - $hc_now};#var hc_why {cooldown, $hc_left s left}};
-    #if {"$hc_why" == "" && $incombat && $mip[round] > 0 && $mip[round] == $hc_fire_round} {#var hc_why {already sent this round}};
-    #if {"$hc_why" == "" && $incombat && $mip[round] > 0 && $mip[round] % 2 == 1} {#var hc_why {odd round $mip[round]}};
+    #if {"$hc_why" == "" && $incombat && $mip[round] > 0 && $mip[round] >= $hc_fire_round && $mip[round] <= $hc_fire_round + 1} {#var hc_why {round $mip[round], last send round $hc_fire_round}};
     #if {"$hc_why" != ""} {
         _hc_skip {%1} {$hc_why};
         #return;
