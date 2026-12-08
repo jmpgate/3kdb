@@ -20,6 +20,8 @@
 #NOP -- every afww_skmax skipped zombie rooms stop and let the hunters catch up;
 #var afww_skmax 5;
 #var afww_sk 0;
+#var afww_gvn 0;
+#var afww_gvr 0;
 #var botstack_fight 0;
 #NOP -- afww_robotson 0 (default): the bot ends after level 5, level 6 is all robots. 1: it goes on into level 6, hits the robots (no cocoon there) and the stack counts them too. Set before starting the bot.;
 #if {&{afww_robotson} == 0} {#var afww_robotson 0};
@@ -208,6 +210,15 @@ touch angel rune;
         #send {kill %0};
     } {
         #NOP -- a room with 1 or 2 zombies we walk past. The zombies stand still until they notice us and then trickle in a few seconds later, so every afww_skmax skipped rooms we stop and fight the local one for afww_gt seconds, the hunters catch up, the glance counts the pile. afww_cap skipped rooms in a row with no stack fight pause the bot for you.;
+        #NOP -- the pile in this room grew since the last stop here (and is at least 3): hunters are still arriving, stop again instead of walking on;
+        #if {"$afww_gw" != "1" && "$afww_gvr" == "$bot[curVnum]" && $botstack_vn > $afww_gvn && $botstack_vn >= 3} {
+            #var afww_gvn $botstack_vn;
+            #var afww_gw 1;
+            _afww_log gather-grow;
+            .pause;
+            #send {kill zombie};
+            #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
+        } {
         #math afww_sk {$afww_sk + 1};
         #if {$afww_sk >= $afww_cap} {
             #var afww_sk 0;
@@ -218,6 +229,8 @@ touch angel rune;
             #math afww_skm {$afww_sk % $afww_skmax};
             #if {$afww_skm == 0 && "$afww_gw" != "1"} {
                 #var afww_gw 1;
+                #var afww_gvn $botstack_vn;
+                #var afww_gvr $bot[curVnum];
                 _afww_log gather-pause;
                 .pause;
                 #send {kill zombie};
@@ -225,6 +238,7 @@ touch angel rune;
             } {
                 .skip;
             };
+        };
         };
     };
 };
