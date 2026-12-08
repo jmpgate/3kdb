@@ -1,6 +1,6 @@
 #NOP -- dmgtype: learns what damage type each mob does from the color of its melee hit verb (Winged Horse obliterated you.). Generic module.;
 #NOP -- dmgtype on or off arms or removes the RECEIVED LINE event, the same shared slot as carto, cmc, rohscan and skillscan so run one at a time.;
-#NOP -- Every mob hit line is counted per mob name and color code and appended to dt_file as name, code, verb. dtcolor <code> <type> (the code, 37 for white) teaches a color code a damage type;
+#NOP -- Every mob hit line is counted per mob name and color code and appended to dt_file as name, code, verb. dtcolor <code> <type> (code as b or n plus the number, b37 is bold white, n36 is plain cyan) teaches a color code a damage type;
 #NOP -- (blunt edged fire ice acid electric mind energy poison radiation), saved in dt_colfile. A mob gets its type from its most seen color once that color is known.;
 #NOP -- dt_mob[name in lower case with underscores for spaces] holds the type, saved in dt_mobfile. dt shows the chart. dtroom sets _adapt_body to the type most mobs in the room have.;
 #if {"$dt_file" == ""} {#var dt_file {logs/dmgtype.log}};
@@ -10,12 +10,13 @@
 #NOP -- the tables must exist before a key is tested with the amp operator, an unset table makes it print as text;
 #var dt_mob {};
 #var dt_seen {};
-#var dt_col[c37] {blunt};
+#var dt_col[b37] {blunt};
+#var dt_col[n37] {blunt};
 #script {dt_chk1} {test -f chars/cable/private/dmgcolors.tin && echo yes || echo no};
 #if {"$dt_chk1[1]" == "yes"} {#read chars/cable/private/dmgcolors.tin};
 #script {dt_chk2} {test -f chars/cable/private/dmgmobs.tin && echo yes || echo no};
 #if {"$dt_chk2[1]" == "yes"} {#read chars/cable/private/dmgmobs.tin};
-#NOP -- white is blunt (user, 2026-12-08), the rest is learned with dtcolor;
+#NOP -- white is blunt (user, 2026-12-08), bold or plain, the rest is learned with dtcolor;
 #alias {dmgtype} {
     #if {"%1" == "on"} {
         #if {!$dt_on} {#var dt_on 1;#event {RECEIVED LINE} {#var dt_ln {%%1};#var dt_rw {%%0};_dt_line}};
@@ -27,13 +28,16 @@
     };
 };
 #alias {_dt_line} {
+    #NOP -- two shapes seen live. Bold verb color: bold red name then a color code then the verb, key b plus the code (b37). Reset verb color: the name, a reset, a color code, the verb, key n plus the code (n36).;
     #var dt_t {$dt_rw};
     #replace {dt_t} {\e} {~};
+    #replace {dt_t} {~[0m} {R};
+    #replace {dt_t} {~[1m} {B};
     #var dt_nm {};
-    #regexp {$dt_t} {~[1m~[31m%* ~[%*m%*~[31m you.%*} {#var dt_nm {&1};#var dt_cd {&2};#var dt_vb {&3}};
+    #var dt_cd {};
+    #regexp {$dt_t} {B~[31m%* R~[%*m%*you.%*} {#var dt_nm {&1};#var dt_cd {n&2};#var dt_vb {&3}};
+    #if {"$dt_nm" == ""} {#regexp {$dt_t} {B~[31m%* ~[%*m%*you.%*} {#var dt_nm {&1};#var dt_cd {b&2};#var dt_vb {&3}}};
     #if {"$dt_nm" != ""} {
-        #replace {dt_cd} {1;} {};
-        #var dt_cd {c$dt_cd};
         #format dt_key {%l} {$dt_nm};
         #replace {dt_key} { } {_};
         #if {&dt_seen[$dt_key][$dt_cd] == 0} {#var dt_seen[$dt_key][$dt_cd] 0};
@@ -47,13 +51,13 @@
     };
 };
 #alias {dtcolor} {
-    #var dt_col[c%1] {%2};
-    #line log {$dt_colfile} {#var dt_col[c%1] {%2}};
+    #var dt_col[%1] {%2};
+    #line log {$dt_colfile} {#var dt_col[%1] {%2}};
     #showme dmgtype: color %1 is %2;
     #NOP -- mobs already seen with this color get the type now;
     #foreach {*dt_seen[]} {dt_k} {
         #foreach {*dt_seen[$dt_k][]} {dt_c} {
-            #if {"$dt_c" == "c%1" && &dt_mob[$dt_k] == 0} {
+            #if {"$dt_c" == "%1" && &dt_mob[$dt_k] == 0} {
                 #var dt_mob[$dt_k] {%2};
                 #line log {$dt_mobfile} {#var dt_mob[$dt_k] {%2}};
             };
