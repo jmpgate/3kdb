@@ -1,0 +1,53 @@
+#NOP ======================================================================;
+#NOP healcorpse: answer the "From afar, X politely asks you for a heal." emote (from anyone) by sending that player a corpse from the coffin. Private to cable.;
+#NOP The send is the psicorps power:  unwrap 1  then  get corpse  then  [send corpse to <name> . The name goes out lowercase (ecto lesson: the game answers "Send what to whom?" to a capitalised name).;
+#NOP Gates, all must pass or nothing is sent:;
+#NOP   the coffin holds at least one corpse (otherwise the send would waste the round on nothing);
+#NOP   stamina is above 20 percent (the same gp2 read scx.tin uses);
+#NOP   in combat: only on even MIP rounds and never twice in one round - the every-other-round gate;
+#NOP   always: 4 s (two 2 s rounds) between two sends, which also covers out of combat where the client sees no round ticks and keeps the game's own "You cannot send another item so quickly." off the wire.;
+#NOP A skipped request is dropped, not queued. Skips and sends print one line (hc prefix). No toggle, no strategy.;
+#NOP To remove: delete this file and the #read line in config.tin.;
+#NOP ======================================================================;
+
+#NOP -- State (outside the class so a reload keeps it);
+#if {&{hc_next} == 0} {#var hc_next 0};
+#if {&{hc_fire_round} == 0} {#var hc_fire_round -1};
+
+#class {healcorpse_mod} {kill};
+#class {healcorpse_mod} {open};
+
+#action {^From afar, %w politely asks you for a heal.$} {
+    _hc_fire {%1}
+} {2};
+
+#alias {_hc_skip} {
+    #showme {<178>healcorpse: %1 asked for a heal, skipped (%2)<088>};
+};
+
+#alias {_hc_fire} {
+    #var hc_why {};
+    #if {$corpses[coffin] < 1} {#var hc_why {coffin empty}};
+    #if {"$hc_why" == ""} {
+        #var hc_pct 0;
+        #if {$my[gp2][max] > 0} {#math hc_pct {$my[gp2][current] * 100 / $my[gp2][max]}};
+        #if {$hc_pct <= 20} {#var hc_why {stam $hc_pct percent}};
+    };
+    #format {hc_now} {%T};
+    #if {"$hc_why" == "" && $hc_now < $hc_next} {#math hc_left {$hc_next - $hc_now};#var hc_why {cooldown, $hc_left s left}};
+    #if {"$hc_why" == "" && $incombat && $mip[round] > 0 && $mip[round] == $hc_fire_round} {#var hc_why {already sent this round}};
+    #if {"$hc_why" == "" && $incombat && $mip[round] > 0 && $mip[round] % 2 == 1} {#var hc_why {odd round $mip[round]}};
+    #if {"$hc_why" != ""} {
+        _hc_skip {%1} {$hc_why};
+        #return;
+    };
+    #var hc_fire_round $mip[round];
+    #math hc_next {$hc_now + 4};
+    #format {hc_name} {%l} {%1};
+    #showme {<179>healcorpse: %1 asked for a heal, sending a corpse (coffin $corpses[coffin], stam $hc_pct)<088>};
+    unwrap 1;
+    get corpse;
+    [send corpse to $hc_name;
+};
+
+#class {healcorpse_mod} {close};

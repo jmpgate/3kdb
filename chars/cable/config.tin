@@ -82,6 +82,9 @@
 #NOP -- turkey-party: Turkey Farm entrance auto-enter and follow-the-party bot runner (strategy turkey-party, turkeyparty);
 #read chars/cable/turkey_party.tin;
 
+#NOP -- healcorpse: answer "From afar, X politely asks you for a heal." by [send-ing that player a corpse from the coffin (gates: coffin, stam, every other round);
+#read chars/cable/healcorpse.tin;
+
 #NOP -- Sticky input line (the sent command stays in the input buffer, Down clears it): now in common/events.tin for every character;
 
 #NOP -- Item collector (autocollect toggles it) on at startup;
