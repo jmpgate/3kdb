@@ -335,10 +335,17 @@
         };
     };
     #var szx_go 0;
-    #if {"$szx_rule" == "v2"} {
-        #if {$szx_ss <= 1} {#var szx_go 1};
+    #NOP -- v3 (default): keep every mob level. Swap the focus to the mob with the most hp as soon as it has szx_margin points more than the focus, so no mob dies early and the ww hits all of them to the end. ss in the log is that hp gap.;
+    #if {$szx_v3 == 1} {
+        #var szx_rule {v3};
+        #math szx_ss {$szx_oh - $szx_fh};
+        #if {$szx_ss >= $szx_margin} {#var szx_go 1};
     } {
-        #if {$szx_fh <= $szx_swap} {#var szx_go 1};
+        #if {"$szx_rule" == "v2"} {
+            #if {$szx_ss <= 1} {#var szx_go 1};
+        } {
+            #if {$szx_fh <= $szx_swap} {#var szx_go 1};
+        };
     };
     #if {$szx_go == 1} {
         #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
@@ -418,6 +425,8 @@
 #if {&{szx_swap} == 0} {#var szx_swap {50}};
 #if {&{szx_v2} == 0} {#var szx_v2 {1}};
 #if {&{szx_glance} == 0} {#var szx_glance {1}};
+#if {&{szx_v3} == 0} {#var szx_v3 {1}};
+#if {&{szx_margin} == 0} {#var szx_margin {4}};
 #if {&{szx_aggro} == 0} {#var szx_aggro {1}};
 #if {&{szx_fight} == 0} {#var szx_fight 0};
 #if {&{szx_foc} == 0} {#var szx_foc {}};
