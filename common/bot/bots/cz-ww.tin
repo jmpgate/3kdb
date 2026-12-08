@@ -1,6 +1,8 @@
 #NOP -- cz-ww: same as czodiacs plus whirlwind stack mode (common/bot/stack.tin): 2 or more mobs in the room get one ww a round, 1 mob uses the normal kill flow.;
-#NOP -- Loads the original bot file, then sets bot[stack] inside class bot so .stop wipes it. tp.ww off (botstack_pref 0) is honored on restart.;
+#NOP -- Loads the original bot file, then sets bot[stack] inside class bot so .stop wipes it. tp.ww toggles it for the running bot only.;
 #read common/bot/bots/czodiacs.tin;
 #class {bot} {open};
-#if {"$botstack_pref" == "0"} {#var bot[stack] 0} {#var bot[stack] 1};
+#var bot[stack] 1;
+#NOP -- The boss summon trigger pauses the bot and kills it alone, drop it so the boss stays in the room and takes the ww.;
+#unaction {A COLOSSAL MONSTROSITY STOMPS INTO VIEW};
 #class {bot} {close};
