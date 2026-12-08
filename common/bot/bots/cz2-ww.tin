@@ -1,8 +1,14 @@
-#NOP -- cz2-ww: same as czodiacs2 plus whirlwind stack mode (common/bot/stack.tin): 2 or more mobs in the room get one ww a round, 1 mob uses the normal kill flow.;
+#NOP -- cz2-ww: same as czodiacs2 plus whirlwind stack mode (common/bot/stack.tin) and the szx focus swap: 2 or more mobs get one ww a round, 1 mob uses the normal kill flow.;
 #NOP -- Loads the original bot file, then sets bot[stack] inside class bot so .stop wipes it. tp.ww toggles it for the running bot only.;
 #read common/bot/bots/czodiacs2.tin;
 #class {bot} {open};
 #var bot[stack] 1;
+#NOP -- szx focus swap on top of the stack (same settings as sz-xp): hp from the attacking-mob lines, swap by the crossing rules, log in chars/cable/private/szx_fight.log.;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
 #NOP -- The boss summon trigger pauses the bot and kills it alone, replace it with a plain glance so the room count is re-read and the boss joins the stack.;
 #action {A HORRIFIC ABOMINATION TEARS INTO EXISTENCE} {glance} {1};
 #class {bot} {close};
