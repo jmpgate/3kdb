@@ -55,6 +55,7 @@
             #if $debug[room] {#echo {<cfa>DEBUG ROOM: challenging $mob[target] - &arenaTargets[] targets remaining<088>}};
             challenge $mob[target];
             #var bot[foundmob] 1;
+            #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
             kill $mob[target];
         } {
             #if {$incombat} {

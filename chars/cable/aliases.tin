@@ -116,7 +116,7 @@ w;n;e;e;n;w;w;n;e;e;n;w;w;portal;e;n;w;n;n;e;s;e;n;e;n;w;w;w;n;portal;n;n;w;w;s;
 #alias {mskoff} {repeat combat/off;remove mystic knight shield;wear shield};
 
 #NOP -- Psicorps shortcuts;
-#alias {k} {kill %1 %2;exa %1 %2};
+#alias {k} {exa %1 %2;kill %1 %2};
 #NOP -- ksc <target>: kill %1, then [sc %1 one game round later (ksc_gap seconds, 2.1). Two commands in the same 2 second round cost stamina, so the soul crush is not sent in the same burst.;
 #var ksc_gap 2.1;
 #alias {ksc} {kill %0; #undelay {ksc_sc}; #delay {ksc_sc} {[sc %0} {$ksc_gap}};

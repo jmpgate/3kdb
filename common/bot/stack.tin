@@ -121,8 +121,10 @@
                 .szx_start;
             } {
                 #if {$mob_kill_action} {
+                    #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
                     mka $botstack_t;
                 } {
+                    #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
                     kill $botstack_t;
                 };
             };
@@ -131,6 +133,7 @@
             #if {"$botstack_s" != "$botstack_sig" || $botstack_o != $botstack_ord} {
                 #NOP -- the previous last mob is gone, target the new last one, szx owns its own focus retargets;
                 #if {"$szx_active" != "1"} {
+                    #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
                     kill $botstack_t;
                     #var botstack_cmdround $botstack_rd;
                 };
