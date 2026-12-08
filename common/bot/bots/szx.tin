@@ -160,6 +160,12 @@
     #var szx_rv {na};
     #if {&{room_short}} {#var szx_rv {$room_short}};
     .szx_log {F room=$szx_rv foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance glc=$szx_glcount mobs=$szx_keyl};
+    #if {"$szx_foc" != "" && "$szx_aggro" == "1"} {
+        #NOP -- aggro the rest of the room first: plain kill on every other live mob, the focus kill below goes last so it is the current target.;
+        #foreach {$szx_keyl} szx_ak {
+            #if {"$szx_ak" != "$szx_foc"} {kill $szx_cmd[$szx_ak]};
+        };
+    };
     #if {"$szx_foc" != ""} {
         #NOP -- look before kill, same convention as the other bot kill sites, bare keyword like generic.tin;
         #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_foc]}};
@@ -344,6 +350,11 @@
             #if {"%2" == "off"} {#var szx_v2 0};
             #showme {<178>szx: v2 $szx_v2};
         };
+        #case {"aggro"} {
+            #if {"%2" == "on"} {#var szx_aggro 1};
+            #if {"%2" == "off"} {#var szx_aggro 0};
+            #showme {<178>szx: aggro $szx_aggro};
+        };
         #case {"glance"} {
             #if {"%2" == "on"} {#var szx_glance 1};
             #if {"%2" == "off"} {#var szx_glance 0};
@@ -366,6 +377,7 @@
 #if {&{szx_swap} == 0} {#var szx_swap {50}};
 #if {&{szx_v2} == 0} {#var szx_v2 {1}};
 #if {&{szx_glance} == 0} {#var szx_glance {1}};
+#if {&{szx_aggro} == 0} {#var szx_aggro {1}};
 #if {&{szx_fight} == 0} {#var szx_fight 0};
 #if {&{szx_foc} == 0} {#var szx_foc {}};
 #if {&{szx_n2} == 0} {#var szx_n2 0};
