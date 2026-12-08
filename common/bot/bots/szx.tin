@@ -88,31 +88,39 @@
 #NOP -- calls .szx_mobline from its own action while a szx fight is on, %0 = the line without the prefix.;
 #NOP -- #regexp dialect: captures are {..} groups, &1 is the capture, regexps stay flat (a nested body gets the outer &1).;
 #alias {.szx_mobline} {
-    #var szx_gtmp 100;
+    #NOP -- Any mob line that carries a [NN%] tag counts, attacking you or not (someone else may be tanking: A name [NN%] !attacking Vivi!.).;
+    #NOP -- Every line seen in a fight is also written raw to chars/cable/private/szx_lines.log (first 40 per fight) so the real format can be checked.;
+    #var szx_gtmp {};
     #var szx_gnm {};
     #regexp {%0} {\[{\d+}%\]} {#var szx_gtmp {&1}};
-    #regexp {%0} {A {[^\[\(]+} %*attacking you!} {#var szx_gnm {&1}};
-    #if {"$szx_gnm" != ""} {
+    #if {"$szx_gtmp" != ""} {
+        #regexp {%0} {A {[^\[\(!]*[^\[\(! ]}} {#var szx_gnm {&1}};
+        #if {"$szx_gnm" == ""} {#regexp {%0} {{[^\[\(!]+}} {#var szx_gnm {&1}}};
         #replace szx_gnm { attacking you!} {};
-        .szx_gl {$szx_gnm} {$szx_gtmp};
+        #if {"$szx_gnm" != ""} {.szx_gl {$szx_gnm} {$szx_gtmp}};
+    };
+    #if {$szx_lncount < 40} {
+        #math szx_lncount {$szx_lncount + 1};
+        #line log {chars/cable/private/szx_lines.log} {%0};
     };
 };
-
 #NOP -- Apply the glance buffer onto szx_hp. Same-name pairs map by line order (glance lists in room;
 #NOP -- order, same source as the room display that built the keys). Consumed and cleared every calc.;
 #alias {.szx_glapply} {
     #if {&szx_gln[] > 0} {
         #loop 1 &szx_gln[] szx_gi {
-            #var szx_gname {A $szx_gln[$szx_gi]};
+            #var szx_gname {$szx_gln[$szx_gi]};
             #var szx_gcnt 0;
             #loop 1 &szx_gln[] szx_gj {
-                #if {$szx_gj <= $szx_gi && "$szx_gname" == "A $szx_gln[$szx_gj]"} {
+                #if {$szx_gj <= $szx_gi && "$szx_gname" == "$szx_gln[$szx_gj]"} {
                     #math szx_gcnt {$szx_gcnt + 1};
                 };
             };
             #var szx_gtot 0;
             #foreach {$szx_keyl} szx_gk {
-                #if {"$szx_name[$szx_gk]" == "$szx_gname"} {
+                #var szx_nm {$szx_name[$szx_gk]};
+                #replace {szx_nm} {^A } {};
+                #if {"$szx_nm" == "$szx_gname"} {
                     #math szx_gtot {$szx_gtot + 1};
                     #if {$szx_gtot == $szx_gcnt} {
                         #var szx_hp[$szx_gk] {$szx_glp[$szx_gi]};
@@ -150,6 +158,7 @@
     #unvar szx_kmark;
     #var szx_kmark {};
     #var szx_glcount 0;
+    #var szx_lncount 0;
     #list szx_gln clear;
     #list szx_glp clear;
     #var szx_liven {$szx_n2};
@@ -403,5 +412,6 @@
 #if {&{szx_keyl} == 0} {#var szx_keyl {}};
 #if {&{szx_snap} == 0} {#var szx_snap {}};
 #if {&{szx_glcount} == 0} {#var szx_glcount 0};
+#if {&{szx_lncount} == 0} {#var szx_lncount 0};
 #if {&szx_gln[] == 0} {#list szx_gln create {}};
 #if {&szx_glp[] == 0} {#list szx_glp create {}};
