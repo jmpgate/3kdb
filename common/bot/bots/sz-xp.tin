@@ -36,7 +36,8 @@ touch angel rune;
 
 #NOP -- sz-xp: szx focus swap on top of stack mode. Rooms with 2 or more mobs get one ww a round (stack.tin),;
 #NOP -- the focus mob is swapped by the hp rate rules, fight data goes to chars/cable/private/szx_fight.log. See szx.tin.;
-#var bot[stack] 1;
+#NOP -- tp.ww off (stackmode off) is remembered in botstack_pref, so a restart does not switch whirlwind back on;
+#if {"$botstack_pref" == "0"} {#var bot[stack] 0} {#var bot[stack] 1};
 #var szx_active 1;
 #var szx_swap 50;
 #var szx_v2 1;
