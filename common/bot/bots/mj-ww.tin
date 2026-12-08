@@ -2,6 +2,8 @@
 #read common/bot/bots/mahjong.tin;
 #class {bot} {open};
 #var bot[stack] 1;
+#NOP -- No looks at the mobs in this bot (cable react.tin honors bot[nolook]), the swap kills every round would spam them and adapt body would flip between mob types.;
+#var bot[nolook] 1;
 #var szx_active 1;
 #var szx_swap 50;
 #var szx_v2 1;

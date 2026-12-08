@@ -65,9 +65,10 @@
 #NOP ----------------------------------------------------------------------;
 #NOP -- The bot kill sites (generic.tin, stack.tin and the bots with their own kill) call _cable_kill_look right after kill or mka,;
 #NOP -- so the look no longer depends on the You attack line (aggro mobs may start the fight first). cable_look_t dedupes the two paths.;
+#NOP -- A bot can stop both looks by setting bot[nolook] 1 (mj-ww: a look per swap or kill costs, and v3 swaps every round). bot is wiped at .stop.;
 #var cable_look_t 0;
 #alias {_cable_kill_look} {
-    #if {$cable_autolook == 1 && "%1" != ""} {
+    #if {$cable_autolook == 1 && "$bot[nolook]" != "1" && "%1" != ""} {
         #format cable_now {%T};
         #math cable_look_d {$cable_now - $cable_look_t};
         #if {$cable_look_d >= 2} {
@@ -79,7 +80,7 @@
 #alias {_cable_atk_look} {
     #format cable_now {%T};
     #math cable_look_d {$cable_now - $cable_look_t};
-    #if {$cable_autolook == 1 && $cable_look_d >= 2} {
+    #if {$cable_autolook == 1 && "$bot[nolook]" != "1" && $cable_look_d >= 2} {
         #var cable_look_t $cable_now;
         #if {&mob[target] > 0 && "$mob[target]" != ""} {
             look at $mob[target]$cable_looksuffix;
