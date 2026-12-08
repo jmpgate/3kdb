@@ -17,6 +17,10 @@
 #NOP -- arrivals along the path without a stack fight before the bot pauses itself, set on every load;
 #var afww_cap 10;
 #var afww_arrn 0;
+#NOP -- every afww_skmax skipped zombie rooms stop and let the hunters catch up;
+#var afww_skmax 5;
+#var afww_sk 0;
+#var botstack_fight 0;
 #NOP -- afww_robotson 0 (default): the bot ends after level 5, level 6 is all robots. 1: it goes on into level 6, hits the robots (no cocoon there) and the stack counts them too. Set before starting the bot.;
 #if {&{afww_robotson} == 0} {#var afww_robotson 0};
 #var afww_logf {chars/cable/private/afww.log};
@@ -112,6 +116,7 @@ touch angel rune;
         #showme {<178>afarmww: level $afww_lvl<088>};
         _afww_log level-change;
         #var afww_arrn 0;
+        #var afww_sk 0;
     };
 };
 
@@ -154,7 +159,7 @@ touch angel rune;
     #if {$botstack_vn > 0} {_afww_sign};
     .afww_now;
     _afww_log gate n=$afww_n last=$afww_last;
-    #if {"$botstack_fight" == "1"} {#var afww_arrn 0};
+    #if {"$botstack_fight" == "1"} {#var afww_arrn 0;#var afww_sk 0};
     #NOP -- a fight that has started goes on until the stack itself ends it (under 2), only the start needs afww_n;
     #if {$botstack_vn < $afww_n && "$botstack_fight" != "1"} {
         .afww_now;
@@ -196,12 +201,31 @@ touch angel rune;
 #NOP -- the bot flow calls kill for a mob it found when the stack did not take the room. In a stack fight (szx and stack send their own kills through here) or with the stack off or in the last room of a level it is a plain kill, otherwise the room has 1 or 2 zombies: walk on and collect more.;
 #alias {kill} {
     .afww_now;
-    _afww_log kill %0 fight=$botstack_fight last=$afww_last mobs=&room[mobs][];
+    _afww_log kill %0 fight=$botstack_fight last=$afww_last mobs=&room[mobs][] sk=$afww_sk;
     #if {"$botstack_fight" == "1" || "$bot[stack]" != "1" || $afww_last} {
+        #var afww_sk 0;
         _afww_sign;
         #send {kill %0};
     } {
-        .skip;
+        #NOP -- a room with 1 or 2 zombies we walk past. The zombies stand still until they notice us and then trickle in a few seconds later, so every afww_skmax skipped rooms we stop and fight the local one for afww_gt seconds, the hunters catch up, the glance counts the pile. afww_cap skipped rooms in a row with no stack fight pause the bot for you.;
+        #math afww_sk {$afww_sk + 1};
+        #if {$afww_sk >= $afww_cap} {
+            #var afww_sk 0;
+            _afww_log cap-pause;
+            .pause;
+            #showme {<118>afarmww: $afww_cap zombie rooms passed without a stack fight, paused. Look, then .. to go on<088>};
+        } {
+            #math afww_skm {$afww_sk % $afww_skmax};
+            #if {$afww_skm == 0 && "$afww_gw" != "1"} {
+                #var afww_gw 1;
+                _afww_log gather-pause;
+                .pause;
+                #send {kill zombie};
+                #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
+            } {
+                .skip;
+            };
+        };
     };
 };
 
