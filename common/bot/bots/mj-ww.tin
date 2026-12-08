@@ -1,0 +1,10 @@
+#NOP -- mj-ww: Mahjongg fight pass after mj-farm. Same path and mobs as mahjong, whirlwind stack on 2+ mobs plus the szx focus swap, like cz-ww. Customize the hitting here.;
+#read common/bot/bots/mahjong.tin;
+#class {bot} {open};
+#var bot[stack] 1;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
+#class {bot} {close};

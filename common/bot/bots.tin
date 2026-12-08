@@ -340,7 +340,8 @@
 .add_bot {android} {android} {Androids} {5223} {0} {0} {chaos, dungeon};
 .add_bot {mahjong} {mahjong} {Mahjong} {1900} {0} {0} {chaos, dungeon};
 .add_bot {mahjong-easy} {mahjong-easy} {Mahjong: Just E/B Mobs} {1900} {0} {0} {chaos, dungeon};
-.add_bot {mahjong-ww} {mahjong-ww} {Mahjong: pass 1 herd lone mobs with [su, pass 2 whirlwind stack (cable)} {1900} {0} {0};
+.add_bot {mj-farm} {mj-farm} {Mahjong farm: herd lone mobs into stacks with [su, no fighting (cable)} {1900} {0} {0};
+.add_bot {mj-ww} {mj-ww} {Mahjong fight: whirlwind stack on 2+ mobs, run after mj-farm (cable)} {1900} {0} {0};
 .add_bot {treehouse} {treehouse} {Treehouse - All Mobs} {25462} {0} {0} {chaos, dungeon};
 .add_bot {treehouse-easy} {treehouse-easy} {Treehouse - Only Smaller Mobs} {25462} {0} {0} {chaos, dungeon};
 .add_bot {treehouse-blue} {treehouse-blue} {Treehouse - Make Blue Ring (SP regen)} {25462} {0} {0} {chaos, dungeon};

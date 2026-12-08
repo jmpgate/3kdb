@@ -1,9 +1,8 @@
-#NOP -- mahjong-ww: Mahjongg herding then whirlwind stack. Pass 1 walks the path out of combat and pushes a lone mob with [su until it leaves, rooms with 2 or more mobs are left alone.;
-#NOP -- Pass 2 walks the same path again with bot[stack] on and the szx focus swap, like cz-ww. Pass 1 log: chars/cable/private/mjw.log (room, mob, casts, result, direction, stamina before and after).;
+#NOP -- mj-farm: Mahjongg herding only (isolated from mj-ww, the fighting bot). Walks the path out of combat and pushes a lone mob with [su until it leaves, rooms with 2 or more mobs are left alone.;
+#NOP -- The farm ends at the end of the path, mj-ww is the fight pass. Log: chars/cable/private/mjw.log (room, mob, casts, result, direction, stamina before and after).;
 #NOP -- Knobs: mjw_cap casts per mob, mjw_floor stamina percent below which the push waits and re-checks every 5 seconds.;
 #read common/bot/bots/mahjong.tin;
 #class {bot} {open};
-#var mjw_pass 1;
 #var mjw_cap 6;
 #var mjw_floor 40;
 #var mjw_pm {};
@@ -11,24 +10,14 @@
 #var mjw_here 0;
 #var mjw_dir {};
 #var mjw_st0 0;
-#var bot[stack] 0;
-#var szx_active 1;
-#var szx_swap 50;
-#var szx_v2 1;
-#var szx_glance 1;
-#read common/bot/bots/szx.tin;
 #alias {_mjw_pct} {
     #var mjw_pct 100;
     #if {&{my[gp2][max]} > 0} {#if {$my[gp2][max] > 0} {#math mjw_pct {$my[gp2][current] * 100 / $my[gp2][max]}}};
 };
 #NOP -- kill is the bot flow's attack. Pass 2 sends it as is. Pass 1 pushes a lone mob and skips a room with 2 or more.;
 #alias {kill} {
-    #if {$mjw_pass == 2} {
-        #send {kill %0};
-    } {
-        #if {"$mjw_pm" == ""} {
-            #if {&room[mobs][] == 1} {_mjw_push {%0}} {.skip};
-        };
+    #if {"$mjw_pm" == ""} {
+        #if {&room[mobs][] == 1} {_mjw_push {%0}} {.skip};
     };
 };
 #alias {_mjw_push} {
@@ -72,17 +61,10 @@
 #action {%* is immune to your suggestion!} {
     #if {"$mjw_pm" != ""} {_mjw_done {immune}};
 } {5};
-#NOP -- End of the path. Pass 1 turns into pass 2, the arrival in 1900 starts step 1 (no .bot here). Pass 2 ends the bot.;
+#NOP -- End of the path: the farm is done, the mobs stay stacked where they landed.;
 #alias {.botComplete} {
-    #if {$mjw_pass == 1} {
-        #var mjw_pass 2;
-        #var bot[stack] 1;
-        #var bot[step] 1;
-        #echo {<dfa>MAHJONG WW: pass 1 done, pass 2 fights with the stack<088>};
-    } {
-        #echo {<dfa>MAHJONG WW: pass 2 done<088>};
-        .stop;
-    };
+    #echo {<dfa>MJ FARM: done, start mj-ww to fight<088>};
+    .stop;
 };
 #NOP -- generic .stop does not know the mjw timers, they only run guarded code so a late one does nothing.;
 #class {bot} {close};
