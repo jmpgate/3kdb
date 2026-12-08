@@ -14,7 +14,7 @@
 
 #if {&{afww_n} == 0} {#var afww_n 3};
 #if {&{afww_hold} == 0} {#var afww_hold 20};
-#if {&{afww_gt} == 0} {#var afww_gt 3};
+#if {&{afww_gt} == 0} {#var afww_gt 4};
 #if {&{afww_exp} == 0} {#list afww_exp create {8;17;22;21;22}};
 
 #class {bot} {kill}
