@@ -243,16 +243,36 @@
     };
 };
 
+#NOP -- After a focus kill (swap or dead focus). Live logs 2026-12-08 showed the game restarts its round counter on a new;
+#NOP -- target (round 7 to 1), so the per-round guards held stale numbers: a skipped beat and a possible skipped ww on a;
+#NOP -- repeat number. Kill is not a psicorps power, so ww goes right behind it, and the guards are reset.;
+#alias {.szx_after_kill} {
+    #var botstack_cmdround -1;
+    #var botstack_wwround -1;
+    #var szx_seen {};
+    #if {$botstack_n >= 2 && "$bot[paused]" != "1"} {
+        #var botstack_pct 0;
+        #if {&{my[gp2][max]} > 0} {
+            #if {$my[gp2][max] > 0} {
+                #math botstack_pct {$my[gp2][current] * 100 / $my[gp2][max]};
+            };
+        };
+        #if {$botstack_pct > $bot[stack_ww]} {
+            #var botstack_wwround {$mip[round]};
+            ww;
+        };
+    };
+};
+
 #alias {.szx_rule} {
-    #NOP -- botstack_cmdround is set on every focus kill so stack keeps ww out of that round (second command rule);
-    #NOP -- rig 2026-12-07: never use the @max math function on this tt++, it silently evaluates to 0, clamp with #if;
+        #NOP -- rig 2026-12-07: never use the @max math function on this tt++, it silently evaluates to 0, clamp with #if;
     #if {&{szx_hp[$szx_foc]} == 0 || &{szx_kmark[$szx_foc]} > 0} {
         #NOP -- the focus died or left: move the focus to a live mob right away, even down to the last one;
         .szx_find {0};
         #if {"$szx_new" != ""} {
             #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
             kill $szx_cmd[$szx_new];
-            #var botstack_cmdround {$mip[round]};
+            .szx_after_kill;
             #var szx_lastswap {$mip[round]};
             #var szx_fok[$szx_new] {1};
             #var szx_foc {$szx_new};
@@ -302,7 +322,7 @@
     #if {$szx_go == 1} {
         #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
         kill $szx_cmd[$szx_new];
-        #var botstack_cmdround {$mip[round]};
+        .szx_after_kill;
         #var szx_fok[$szx_new] {1};
         #var szx_lastswap {$mip[round]};
         .szx_log {S round=$mip[round] rule=$szx_rule from=$szx_foc to=$szx_new fh=$szx_fh oh=$szx_oh rww=$szx_rww ft=$szx_ft ss=$szx_ss};
