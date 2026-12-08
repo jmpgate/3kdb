@@ -207,12 +207,16 @@ touch angel rune;
         #if {!$afww_last} {
             #var afww_gw 1;
             .pause;
+            #NOP -- fight the newcomer single target for the gather time, the glance after it sees how many arrived hunting;
+            #send {kill zombie};
             #delay {afww_gather} {#var afww_gw 0;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         };
     };
 };
 #NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
 #action {^%*zombie%*attacking you!%*} {_afww_gather} {3};
+#NOP -- arrivals (the line mobcount.tin also uses, a different pattern so both stay);
+#action {^%*zombie%* arrives hunting%*} {_afww_gather} {3};
 #action {%i^%*zombie%* you[.!]%*} {_afww_gather} {3};
 
 #class {bot} {close};
