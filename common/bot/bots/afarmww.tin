@@ -201,7 +201,7 @@ touch angel rune;
 };
 
 #NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused.;
-#action {^%*zombie%*attacking you!%*} {
+#alias {_afww_gather} {
     #if {"$bot[active]" == "1" && "$bot[paused]" != "1" && "$botstack_fight" != "1" && "$bot[stack]" == "1" && "$afww_gw" != "1"} {
         .afww_now;
         #if {!$afww_last} {
@@ -210,6 +210,9 @@ touch angel rune;
             #delay {afww_gather} {#var afww_gw 0;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         };
     };
-} {3};
+};
+#NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
+#action {^%*zombie%*attacking you!%*} {_afww_gather} {3};
+#action {%i^%*zombie%* you[.!]%*} {_afww_gather} {3};
 
 #class {bot} {close};
