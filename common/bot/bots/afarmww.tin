@@ -14,6 +14,9 @@
 
 #NOP -- the target pile, set on every load so an old value in the session does not stay, change it after the bot has started;
 #var afww_n 6;
+#NOP -- arrivals along the path without a stack fight before the bot pauses itself, set on every load;
+#var afww_cap 10;
+#var afww_arrn 0;
 #NOP -- afww_robotson 0 (default): the bot ends after level 5, level 6 is all robots. 1: it goes on into level 6, hits the robots (no cocoon there) and the stack counts them too. Set before starting the bot.;
 #if {&{afww_robotson} == 0} {#var afww_robotson 0};
 #var afww_logf {chars/cable/private/afww.log};
@@ -108,6 +111,7 @@ touch angel rune;
         #var afww_lk 0;
         #showme {<178>afarmww: level $afww_lvl<088>};
         _afww_log level-change;
+        #var afww_arrn 0;
     };
 };
 
@@ -150,6 +154,7 @@ touch angel rune;
     #if {$botstack_vn > 0} {_afww_sign};
     .afww_now;
     _afww_log gate n=$afww_n last=$afww_last;
+    #if {"$botstack_fight" == "1"} {#var afww_arrn 0};
     #NOP -- a fight that has started goes on until the stack itself ends it (under 2), only the start needs afww_n;
     #if {$botstack_vn < $afww_n && "$botstack_fight" != "1"} {
         .afww_now;
@@ -250,7 +255,17 @@ touch angel rune;
 #NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
 #action {^%*zombie%*attacking you!%*} {_afww_gather} {3};
 #NOP -- arrivals (the line mobcount.tin also uses, a different pattern so both stay);
-#action {^%*zombie%* arrives hunting%*} {_afww_gather} {3};
+#NOP -- Safeguard: afww_cap (10) arrivals along the path with no stack fight in between pauses the bot for you to evaluate. A fight or a new level resets the count, so does the pause itself, type .. to go on.;
+#alias {_afww_cap} {
+    #math afww_arrn {$afww_arrn + 1};
+    #if {$afww_arrn > $afww_cap && "$botstack_fight" != "1" && "$bot[paused]" != "1"} {
+        .pause;
+        #var afww_arrn 0;
+        _afww_log cap-pause;
+        #showme {<118>afarmww: $afww_cap zombies arrived without a stack fight, paused. Look, then .. to go on<088>};
+    };
+};
+#action {^%*zombie%* arrives hunting%*} {_afww_cap;_afww_gather} {3};
 #action {%i^%*zombie%* you[.!]%*} {_afww_gather} {3};
 
 #class {bot} {close};
