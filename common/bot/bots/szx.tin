@@ -78,6 +78,7 @@
 #NOP -- a missing percent means undamaged (100). Tag vocab is closed: wounded, scratched, dying, dm, fuzz.;
 #alias {.szx_gl} {
     #if {"$szx_fight" == "1"} {
+        #math szx_glcount {$szx_glcount + 1};
         #list szx_gln add {%1};
         #list szx_glp add {%2};
     };
@@ -139,6 +140,7 @@
     #var szx_seen {};
     #unvar szx_kmark;
     #var szx_kmark {};
+    #var szx_glcount 0;
     #list szx_gln clear;
     #list szx_glp clear;
     #var szx_liven {$szx_n2};
@@ -147,7 +149,7 @@
     #if {"$szx_foc" != ""} {#var szx_fok[$szx_foc] {1}};
     #var szx_rv {na};
     #if {&{room_short}} {#var szx_rv {$room_short}};
-    .szx_log {F room=$szx_rv foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance mobs=$szx_keyl};
+    .szx_log {F room=$szx_rv foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance glc=$szx_glcount mobs=$szx_keyl};
     #if {"$szx_foc" != ""} {
         #NOP -- look before kill, same convention as the other bot kill sites, bare keyword like generic.tin;
         #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_foc]}};
@@ -202,7 +204,7 @@
                     #var szx_gp $szx_gpp;
                 };
             };
-            .szx_log {R round=$mip[round] gp2=$szx_gp foc=$szx_foc $szx_snap};
+            .szx_log {R round=$mip[round] gp2=$szx_gp foc=$szx_foc gl=$szx_glcount $szx_snap};
             #var szx_lround {$mip[round]};
             .szx_rule;
         };
@@ -359,5 +361,6 @@
 #if {&{szx_n2} == 0} {#var szx_n2 0};
 #if {&{szx_keyl} == 0} {#var szx_keyl {}};
 #if {&{szx_snap} == 0} {#var szx_snap {}};
+#if {&{szx_glcount} == 0} {#var szx_glcount 0};
 #if {&szx_gln[] == 0} {#list szx_gln create {}};
 #if {&szx_glp[] == 0} {#list szx_glp create {}};
