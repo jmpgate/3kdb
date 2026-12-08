@@ -298,7 +298,8 @@
         #return;
     };
     #if {$szx_n2 < 2} {#return};
-    .szx_find {1};
+    #NOP -- any live mob may get the focus again, the pick is the live mob with the most hp, and it must have more hp than the focus;
+    .szx_find {0};
     #if {"$szx_new" == ""} {#return};
     #math szx_since {$mip[round] - $szx_lastswap};
     #NOP -- the game round counter wraps back to 1 during a long fight (17 then 2 in the log), a negative gap is not a recent swap;
@@ -306,6 +307,7 @@
     #if {$szx_since < 2} {#return};
     #var szx_fh {$szx_hp[$szx_foc]};
     #var szx_oh {$szx_hp[$szx_new]};
+    #if {$szx_oh <= $szx_fh} {#return};
     #NOP -- mean unfocused rate, v2 needs 3 focus samples and 1 unfocused sample;
     #var szx_rs 0;
     #var szx_rc 0;
