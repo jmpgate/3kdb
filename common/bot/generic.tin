@@ -1,4 +1,15 @@
 #class {bot} {open};
+#NOP -- Look at the mob before kill so its melee damage type is known (any char). cable defines the same in chars/cable/react.tin and keeps its own;
+#if {!&cable_autolook} {
+    #var cable_autolook 1;
+    #var cable_looksuffix { on ground};
+    #var cable_look_t 0;
+    #alias {_cable_kill_look} {
+        #if {$cable_autolook == 1 && "%1" != ""} {
+            look at %1$cable_looksuffix;
+        };
+    };
+};
 
 #var bot[active] 1;
 #var bot[paused] 0;
@@ -301,11 +312,11 @@
 
                 #if {!$bot[aggro-mob] || $bot[tickled]} {
                     #if {$mob_kill_action} {
+                        #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                         mka $mob[target];
-                        #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                     } {
-                        kill $mob[target];
                         #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
+                        kill $mob[target];
                     };
                 };
                 };

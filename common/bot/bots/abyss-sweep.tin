@@ -128,11 +128,11 @@ ktrig wrap all/burn/divvy gold/get all/crush stone/give all to steed;
 
                     #if {!$bot[aggro-mob]} {
                         #if {$mob_kill_action} {
+                            #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                             mka $mob[target];
-                            #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                         } {
-                            kill $mob[target];
                             #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
+                            kill $mob[target];
                         };
                     };
                     };

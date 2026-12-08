@@ -48,8 +48,8 @@ n;n;n;n;se;s;s;s;s;s;s;s;ne;n;n;n;n;n;se;s;n;se;s;s;s;s;s;se;sw;ne;nw;ne;n;n;n;s
         #var bot[foundmob] 1;
         #var mob[target] shadow;
         #var mob[foundtimes] 1;
-        kill $mob[target];
         #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
+        kill $mob[target];
         #unaction {^Monster class: Really Big (18).$}
     };
 	#delay {.4} {#if {!$foundshadow && !$bot[foundmob]} {#var bot[walk] 1;.botStep};}
