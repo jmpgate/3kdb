@@ -83,10 +83,10 @@
         #list szx_glp add {%2};
     };
 };
-#action {{(^|[^A-Za-z])A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
-    #var szx_gtmp {%7};
+#action {{[^A-Za-z]*A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
+    #var szx_gtmp {%6};
     #if {"$szx_gtmp" == ""} {#var szx_gtmp 100};
-    .szx_gl {%3} {$szx_gtmp};
+    .szx_gl {%2} {$szx_gtmp};
 };
 #NOP -- RAW PROBE (temporary, remove after one live fight): dump the untouched line bytes to /tmp/szx_raw on;
 #NOP -- the game box so invisible markup becomes visible (cat -v). Gated to sz fights, one short printf.;
