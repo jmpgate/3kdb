@@ -82,20 +82,19 @@
         #list szx_glp add {%2};
     };
 };
-#NOP -- LIVE FINDING 2026-12-08: the game prefixes these lines with -M-_ and a plain #action never fires on them in the;
-#NOP -- live session (even {attacking you!} did not), while the RECEIVED LINE event sees them. So parse in the event.;
-#NOP -- #regexp dialect: captures are {..} groups, not parens, and &1 is the capture. Rig-proven (pb9) on tagged, fuzz+dm, bare lines.;
-#event {RECEIVED LINE} {
-    #if {"$szx_fight" == "1" && "$szx_active" == "1"} {
-        #NOP -- flat regexps only: a regexp nested in another regexp body has the outer &1 substituted into it.;
-        #var szx_gtmp 100;
-        #var szx_gnm {};
-        #regexp {%0} {\[{\d+}%\]} {#var szx_gtmp {&1}};
-        #regexp {%0} {A {[^\[\(]+} %*attacking you!} {#var szx_gnm {&1}};
-        #if {"$szx_gnm" != ""} {
-            #replace szx_gnm { attacking you!} {};
-            .szx_gl {$szx_gnm} {$szx_gtmp};
-        };
+#NOP -- LIVE FINDING 2026-12-08, twice. (1) The game prefixes mob lines with -M-_ and common/room.tin owns every such line;
+#NOP -- with its #act {^-M-_%*} (one action per line), so an #action of ours never fires on them. (2) A RECEIVED LINE event;
+#NOP -- is one shared slot that fightlog.tin and cmc.tin re-register and remove, so ours vanished after a restart. So room.tin;
+#NOP -- calls .szx_mobline from its own action while a szx fight is on, %0 = the line without the prefix.;
+#NOP -- #regexp dialect: captures are {..} groups, &1 is the capture, regexps stay flat (a nested body gets the outer &1).;
+#alias {.szx_mobline} {
+    #var szx_gtmp 100;
+    #var szx_gnm {};
+    #regexp {%0} {\[{\d+}%\]} {#var szx_gtmp {&1}};
+    #regexp {%0} {A {[^\[\(]+} %*attacking you!} {#var szx_gnm {&1}};
+    #if {"$szx_gnm" != ""} {
+        #replace szx_gnm { attacking you!} {};
+        .szx_gl {$szx_gnm} {$szx_gtmp};
     };
 };
 

@@ -233,6 +233,8 @@
 };
 
 #act {^-M-_%*} {
+    #NOP -- sz-xp focus swap (bots/szx.tin): the live mob hp comes from these lines, only while a szx fight is on;
+    #if {"$szx_fight" == "1"} {.szx_mobline {%1}};
     .mobNameClean %1;
     #var mobIndex 1;
     #var botTarget 0;
