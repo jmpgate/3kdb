@@ -1,5 +1,5 @@
 #!/bin/bash
-# tincheck.sh -- mechanical .tin rules from ~/3k/CHECKER.md (rules 1, 2, 9, 16, 19).
+# tincheck.sh -- mechanical .tin rules from ~/3k/CHECKER.md (rules 1, 2, 9, 16, 19, 20).
 #
 # RULE 1: a #NOP line ends at the FIRST ';' and everything after it executes
 #         as a game command. Every added #NOP line must end in ';' and contain
@@ -9,6 +9,7 @@
 # RULE 9: chars/cable/*.tin must be LF, not CRLF.
 # RULE 16: added #gag lines must not contain %w or %d (silent no-match in #gag).
 # RULE 19: added `#unvar name {}` lines are silent no-ops; use bare `#unvar name`.
+# RULE 20: added `#math ... @max{a;b}` lines silently evaluate to 0; clamp with #if.
 #
 # Usage (run from the repo root; the script cds there itself):
 #   tools/tincheck.sh --staged        check staged changes (pre-commit gate)
@@ -168,6 +169,31 @@ if [ "$mode" != files ]; then
   fi
 else
   echo "RULE 19 | SKIPPED | file mode has no diff context"
+fi
+
+# RULE 20 -- @max{a;b} inside #math silently evaluates to 0 on 2.02.61 (rig probed
+#            2026-12-07, every target/brace form). Flag added #math lines that use it;
+#            clamp with #if instead.
+if [ "$mode" != files ]; then
+  bad20=""
+  for f in $files; do
+    if [ "$mode" = staged ]; then
+      added=$(git diff --cached -U0 -- "$f" | grep -E '^\+.*#math.*@max\{' || true)
+    else
+      added=$(git diff "$ref" -U0 -- "$f" | grep -E '^\+.*#math.*@max\{' || true)
+    fi
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      bad20+="$f: ${line#+}"$'\n'
+    done <<< "$added"
+  done
+  if [ -n "$bad20" ]; then
+    finding 20 "$(printf '%s' "$bad20" | sed '/^$/d' | head -5 | tr '\n' ' ')"
+  else
+    echo "RULE 20 | OK"
+  fi
+else
+  echo "RULE 20 | SKIPPED | file mode has no diff context"
 fi
 
 exit $fail
