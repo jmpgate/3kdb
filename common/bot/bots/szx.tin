@@ -178,9 +178,8 @@
 #alias {.szx_rule} {
     #NOP -- botstack_cmdround is set on every focus kill so stack keeps ww out of that round (second command rule);
     #NOP -- rig 2026-12-07: never use the @max math function on this tt++, it silently evaluates to 0, clamp with #if;
-    #if {$szx_n2 < 2} {#return};
     #if {&{szx_hp[$szx_foc]} == 0} {
-        #NOP -- the focus died or left: move the focus to a live mob right away;
+        #NOP -- the focus died or left: move the focus to a live mob right away, even down to the last one;
         .szx_find {0};
         #if {"$szx_new" != ""} {
             #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
@@ -193,6 +192,7 @@
         };
         #return;
     };
+    #if {$szx_n2 < 2} {#return};
     .szx_find {1};
     #if {"$szx_new" == ""} {#return};
     #math szx_since {$mip[round] - $szx_lastswap};
