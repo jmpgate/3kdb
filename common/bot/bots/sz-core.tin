@@ -68,7 +68,9 @@
 };
 #alias {_szc_cast} {
     #if {"$szc_pm" != ""} {
-        #math szc_pct {$my[gp2][current] * 100 / $my[gp2][max]};
+        #NOP -- stamina max can still be 0 or unset before the first stat update, never divide by it;
+        #var szc_pct 100;
+        #if {&{my[gp2][max]} > 0} {#if {$my[gp2][max] > 0} {#math szc_pct {$my[gp2][current] * 100 / $my[gp2][max]}}};
         #if {$szc_pct < 10} {
             _szc_done {lowstam};
         } {
