@@ -95,8 +95,16 @@ touch angel rune;
 
 #NOP -- a zombie sign (fight, arrival, kill): the level end quiet wait starts over;
 #alias {_afww_sign} {
+    #NOP -- while the bot waits paused at a level end (afww_lw 1) a sign restarts the quiet timer, it must never cancel the resume and leave the bot paused;
     #undelay {afww_arr};
-    #var afww_lw 0;
+    #if {$afww_lw == 1} {
+        _afww_arm;
+    } {
+        #var afww_lw 0;
+    };
+};
+#alias {_afww_arm} {
+    #delay {afww_arr} {#if {"$bot[active]" == "1"} {#var afww_lw 2;..}} {$afww_hold};
 };
 
 #NOP -- Zombie kill counter once a second: a change of bot[stats][mobs] is kills, deathReport[mob_killed] says what died, robots are never killed here;
@@ -106,6 +114,10 @@ touch angel rune;
             #math afww_dk {$bot[stats][mobs] - $afww_mk};
             #var afww_mk $bot[stats][mobs];
             #regexp {$deathReport[mob_killed]} {%izombie} {#math afww_lk {$afww_lk + $afww_dk};_afww_sign};
+        };
+        #NOP -- count reached while waiting paused at the level end: go now;
+        #if {$afww_lw == 1 && &afww_exp[+$afww_lvl] > 0} {
+            #if {$afww_lk >= $afww_exp[+$afww_lvl]} {#undelay {afww_arr};#var afww_lw 2;..};
         };
     };
 };
@@ -179,7 +191,7 @@ touch angel rune;
             #if {$afww_lw == 0} {
                 #var afww_lw 1;
                 .pause;
-                #delay {afww_arr} {#if {"$bot[active]" == "1"} {#var afww_lw 2;..}} {$afww_hold};
+                _afww_arm;
             };
         };
     } {
