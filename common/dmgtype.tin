@@ -12,11 +12,20 @@
 #var dt_seen {};
 #var dt_col[b37] {blunt};
 #var dt_col[n37] {blunt};
+#var dt_col[n36] {edged};
+#NOP -- the rest is the resistances line of eq, ten None cells each in its type color in the adapt body order, matches white blunt and cyan edged and the two verb colors seen live (b37 horse, n36 tiger). energy is bold default and not seeded.;
+#var dt_col[b31] {fire};
+#var dt_col[b34] {ice};
+#var dt_col[b32] {acid};
+#var dt_col[b33] {electric};
+#var dt_col[n35] {mind};
+#var dt_col[n32] {poison};
+#var dt_col[b36] {radiation};
 #script {dt_chk1} {test -f chars/cable/private/dmgcolors.tin && echo yes || echo no};
 #if {"$dt_chk1[1]" == "yes"} {#read chars/cable/private/dmgcolors.tin};
 #script {dt_chk2} {test -f chars/cable/private/dmgmobs.tin && echo yes || echo no};
 #if {"$dt_chk2[1]" == "yes"} {#read chars/cable/private/dmgmobs.tin};
-#NOP -- white is blunt (user, 2026-12-08), bold or plain, the rest is learned with dtcolor;
+#NOP -- white is blunt and plain cyan is edged (user, 2026-12-08), the rest is learned with dtcolor;
 #alias {dmgtype} {
     #if {"%1" == "on"} {
         #if {!$dt_on} {#var dt_on 1;#event {RECEIVED LINE} {#var dt_ln {%%1};#var dt_rw {%%0};_dt_line}};
