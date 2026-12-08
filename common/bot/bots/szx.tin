@@ -301,6 +301,8 @@
     .szx_find {1};
     #if {"$szx_new" == ""} {#return};
     #math szx_since {$mip[round] - $szx_lastswap};
+    #NOP -- the game round counter wraps back to 1 during a long fight (17 then 2 in the log), a negative gap is not a recent swap;
+    #if {$szx_since < 0} {#var szx_since 99};
     #if {$szx_since < 2} {#return};
     #var szx_fh {$szx_hp[$szx_foc]};
     #var szx_oh {$szx_hp[$szx_new]};
