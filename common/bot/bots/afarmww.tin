@@ -5,7 +5,7 @@
 #NOP -- one ww a round and the szx v3 focus swap that keeps their hp level. At 2 or fewer the stack gate vetoes the fight and the bot walks on to collect more.;
 #NOP -- The last room of a level (the room before a d step) clears everything, the zombies do not follow you down: stack at 2 or more, a plain kill for the last one.;
 #NOP -- Zombie kills are counted per level (afww_exp, 8 17 22 21 22 per level, same as afarm). With the count reached and the room clear it takes the d at once.;
-#NOP -- Otherwise it waits until afww_hold seconds (20) pass with no zombie sign (arrival, fight, kill), or the game says there is no zombie here, and then takes the d and shows the shortfall. tp.ww turns the stack off, then the bot fights plainly in every room.;
+#NOP -- Otherwise it waits until afww_hold seconds (6) pass with no zombie sign (arrival, fight, kill), or the game says there is no zombie here, and then takes the d and shows the shortfall. tp.ww turns the stack off, then the bot fights plainly in every room.;
 #NOP -- No looks at the mobs (bot[nolook]). Knobs: afww_n zombies needed for a fight, afww_hold seconds of quiet at a level end.;
 
 #NOP -- the old afarmww shim set afarm_req ww on every load. Clear any ghost so afarm.tin;
@@ -20,8 +20,10 @@
     #format afww_ts {%t} {%H:%M:%S};
     #line log {$afww_logf} {$afww_ts|L$afww_lvl|s$bot[step]|vn$botstack_vn|f$botstack_fight|p$bot[paused]|lk$afww_lk|%0};
 };
-#if {&{afww_hold} == 0} {#var afww_hold 20};
-#if {&{afww_gt} == 0} {#var afww_gt 4};
+#NOP -- quiet seconds in the last room once clear, set on every load;
+#var afww_hold 6;
+#NOP -- gather seconds after a zombie arrival or hit line, set on every load;
+#var afww_gt 4;
 #if {&{afww_exp} == 0} {#list afww_exp create {8;17;22;21;22}};
 
 #class {bot} {kill}
