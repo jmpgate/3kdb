@@ -3,8 +3,9 @@
 #NOP -- each robot in the room once (ec robot, ec robot 2 and so on, the cocooned robot stays in the room list) and walks on.;
 #NOP -- Zombies hunt, so the bot walks the path and they follow. With afww_n (3) or more zombies in the room the stack engine fights them:;
 #NOP -- one ww a round and the szx v3 focus swap that keeps their hp level. At 2 or fewer the stack gate vetoes the fight and the bot walks on to collect more.;
-#NOP -- The last room of a level (the room before a d step) clears everything: stack at 2 or more, a plain kill for the last one, then it waits afww_hold seconds;
-#NOP -- with no zombie sign before it takes the d. tp.ww turns the stack off, then the bot fights plainly in every room.;
+#NOP -- The last room of a level (the room before a d step) clears everything, the zombies do not follow you down: stack at 2 or more, a plain kill for the last one.;
+#NOP -- Zombie kills are counted per level (afww_exp, 8 17 22 21 22 per level, same as afarm). With the count reached and the room clear it takes the d at once.;
+#NOP -- Otherwise it waits until afww_hold seconds (20) pass with no zombie sign (arrival, fight, kill), or the game says there is no zombie here, and then takes the d and shows the shortfall. tp.ww turns the stack off, then the bot fights plainly in every room.;
 #NOP -- No looks at the mobs (bot[nolook]). Knobs: afww_n zombies needed for a fight, afww_hold seconds of quiet at a level end.;
 
 #NOP -- the old afarmww shim set afarm_req ww on every load. Clear any ghost so afarm.tin;
@@ -12,7 +13,8 @@
 #unvar afarm_req;
 
 #if {&{afww_n} == 0} {#var afww_n 3};
-#if {&{afww_hold} == 0} {#var afww_hold 4};
+#if {&{afww_hold} == 0} {#var afww_hold 20};
+#if {&{afww_exp} == 0} {#list afww_exp create {8;17;22;21;22}};
 
 #class {bot} {kill}
 #class {bot} {open}
@@ -52,6 +54,8 @@ touch angel rune;
 #var afww_ecvn 0;
 #var afww_ecn 0;
 #var afww_lw 0;
+#var afww_lk 0;
+#var afww_mk 0;
 
 #class {bot} {close}
 #read common/bot/generic.tin
@@ -82,13 +86,36 @@ touch angel rune;
     };
     #if {$afww_lvl != $afww_lvlseen} {
         #var afww_lvlseen $afww_lvl;
+        #var afww_lk 0;
         #showme {<178>afarmww: level $afww_lvl<088>};
     };
 };
 
+#NOP -- a zombie sign (fight, arrival, kill): the level end quiet wait starts over;
+#alias {_afww_sign} {
+    #undelay {afww_arr};
+    #var afww_lw 0;
+};
+
+#NOP -- Zombie kill counter once a second: a change of bot[stats][mobs] is kills, deathReport[mob_killed] says what died, robots are never killed here;
+#alias {_afww_tick} {
+    #if {"$bot[active]" == "1"} {
+        #if {"$bot[stats][mobs]" != "$afww_mk"} {
+            #math afww_dk {$bot[stats][mobs] - $afww_mk};
+            #var afww_mk $bot[stats][mobs];
+            #regexp {$deathReport[mob_killed]} {%izombie} {#math afww_lk {$afww_lk + $afww_dk};_afww_sign};
+        };
+    };
+};
+#ticker {afww_ticker} {_afww_tick} {1};
+#NOP -- a plain kill in the last room found no zombie: the level is out of them, take the d;
+#action {^There is no zombie here.} {
+    #if {"$bot[active]" == "1" && $afww_last} {#undelay {afww_arr};#var afww_lw 2;..};
+} {1};
+
 #NOP -- stack gate (stack.tin): under afww_n zombies the stack does not fight, except in the last room of a level;
 #alias {afww_gate} {
-    #if {$botstack_vn > 0} {#var afww_lw 0};
+    #if {$botstack_vn > 0} {_afww_sign};
     #if {$botstack_vn < $afww_n} {
         .afww_now;
         #if {!$afww_last} {#var botstack_ok 0};
@@ -127,7 +154,7 @@ touch angel rune;
 #alias {kill} {
     .afww_now;
     #if {"$botstack_fight" == "1" || "$bot[stack]" != "1" || $afww_last} {
-        #var afww_lw 0;
+        _afww_sign;
         #send {kill %0};
     } {
         .skip;
@@ -138,7 +165,11 @@ touch angel rune;
 #alias {.check_room} {
     .afww_now;
     #if {$afww_last} {
-        #if {$afww_lw == 2} {
+        #var afww_x 999;
+        #if {&afww_exp[+$afww_lvl] > 0} {#var afww_x $afww_exp[+$afww_lvl]};
+        #if {$afww_lk >= $afww_x || $afww_lw == 2} {
+            #if {$afww_lk < $afww_x} {#showme {<179>afarmww: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
+            #undelay {afww_arr};
             #var afww_lw 0;
             #var bot[walk] 1;
             .botStep;
@@ -146,7 +177,6 @@ touch angel rune;
             #if {$afww_lw == 0} {
                 #var afww_lw 1;
                 .pause;
-                #undelay {afww_arr};
                 #delay {afww_arr} {#if {"$bot[active]" == "1"} {#var afww_lw 2;..}} {$afww_hold};
             };
         };
