@@ -7,6 +7,17 @@
 #NOP -- Adapt body: no looks, so the damage type of each mob comes from the chart that dmgtype learns from the color of the mob hit verbs. The first stack check in a room sets _adapt_body once to the type most mobs there have.;
 #read common/dmgtype.tin;
 dmgtype on;
+#NOP -- Mob damage types told by the player (2026-12-08), only set when the chart has no type for the mob yet. Unlisted mobs are learned from the hit verb color.;
+#alias {_mjw_seed} {#if {&dt_mob[%1] == 0} {#var dt_mob[%1] {%2}}};
+_mjw_seed winged_horse blunt;
+_mjw_seed blue_dolphin blunt;
+_mjw_seed charging_ram blunt;
+_mjw_seed purple_butterfly blunt;
+_mjw_seed red_butterfly blunt;
+_mjw_seed golden_phoenix edged;
+_mjw_seed jade_phoenix edged;
+_mjw_seed black_chinese_dragon edged;
+_mjw_seed black_tiger edged;
 #var mjw_abvn 0;
 #alias {mjw_gate} {
     #map get roomvnum mjw_gv;
