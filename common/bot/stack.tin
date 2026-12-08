@@ -129,6 +129,20 @@
                 };
             };
             #var botstack_cmdround $botstack_rd;
+            #NOP -- sz-xp: kill is not a psicorps power, so ww goes right behind the focus kill instead of waiting two round ticks;
+            #NOP -- (the first N round tick arrives about 3 s late). botstack_wwround stops .stack_round repeating it this round.;
+            #if {"$szx_active" == "1" && $botstack_n >= 2} {
+                #var botstack_pct 0;
+                #if {&{my[gp2][max]} > 0} {
+                    #if {$my[gp2][max] > 0} {
+                        #math botstack_pct {$my[gp2][current] * 100 / $my[gp2][max]};
+                    };
+                };
+                #if {$botstack_pct > $bot[stack_ww]} {
+                    #var botstack_wwround $botstack_rd;
+                    ww;
+                };
+            };
         } {
             #if {"$botstack_s" != "$botstack_sig" || $botstack_o != $botstack_ord} {
                 #NOP -- the previous last mob is gone, target the new last one, szx owns its own focus retargets;
