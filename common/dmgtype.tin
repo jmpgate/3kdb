@@ -1,0 +1,90 @@
+#NOP -- dmgtype: learns what damage type each mob does from the color of its melee hit verb (Winged Horse obliterated you.). Generic module.;
+#NOP -- dmgtype on or off arms or removes the RECEIVED LINE event, the same shared slot as carto, cmc, rohscan and skillscan so run one at a time.;
+#NOP -- Every mob hit line is counted per mob name and color code and appended to dt_file as name, code, verb. dtcolor <code> <type> (the code, 37 for white) teaches a color code a damage type;
+#NOP -- (blunt edged fire ice acid electric mind energy poison radiation), saved in dt_colfile. A mob gets its type from its most seen color once that color is known.;
+#NOP -- dt_mob[name in lower case with underscores for spaces] holds the type, saved in dt_mobfile. dt shows the chart. dtroom sets _adapt_body to the type most mobs in the room have.;
+#if {"$dt_file" == ""} {#var dt_file {logs/dmgtype.log}};
+#if {"$dt_colfile" == ""} {#var dt_colfile {chars/cable/private/dmgcolors.tin}};
+#if {"$dt_mobfile" == ""} {#var dt_mobfile {chars/cable/private/dmgmobs.tin}};
+#if {&{dt_on} == 0} {#var dt_on 0};
+#NOP -- the tables must exist before a key is tested with the amp operator, an unset table makes it print as text;
+#var dt_mob {};
+#var dt_seen {};
+#var dt_col[c37] {blunt};
+#script {dt_chk1} {test -f chars/cable/private/dmgcolors.tin && echo yes || echo no};
+#if {"$dt_chk1[1]" == "yes"} {#read chars/cable/private/dmgcolors.tin};
+#script {dt_chk2} {test -f chars/cable/private/dmgmobs.tin && echo yes || echo no};
+#if {"$dt_chk2[1]" == "yes"} {#read chars/cable/private/dmgmobs.tin};
+#NOP -- white is blunt (user, 2026-12-08), the rest is learned with dtcolor;
+#alias {dmgtype} {
+    #if {"%1" == "on"} {
+        #if {!$dt_on} {#var dt_on 1;#event {RECEIVED LINE} {#var dt_ln {%%1};#var dt_rw {%%0};_dt_line}};
+        #showme dmgtype: on, log $dt_file;
+    };
+    #if {"%1" == "off"} {
+        #if {$dt_on} {#var dt_on 0;#unevent {RECEIVED LINE}};
+        #showme dmgtype: off;
+    };
+};
+#alias {_dt_line} {
+    #var dt_t {$dt_rw};
+    #replace {dt_t} {\e} {~};
+    #var dt_nm {};
+    #regexp {$dt_t} {~[1m~[31m%* ~[%*m%*~[31m you.%*} {#var dt_nm {&1};#var dt_cd {&2};#var dt_vb {&3}};
+    #if {"$dt_nm" != ""} {
+        #replace {dt_cd} {1;} {};
+        #var dt_cd {c$dt_cd};
+        #format dt_key {%l} {$dt_nm};
+        #replace {dt_key} { } {_};
+        #if {&dt_seen[$dt_key][$dt_cd] == 0} {#var dt_seen[$dt_key][$dt_cd] 0};
+        #math dt_seen[$dt_key][$dt_cd] {$dt_seen[$dt_key][$dt_cd] + 1};
+        #if {$dt_seen[$dt_key][$dt_cd] <= 3} {#line log {$dt_file} {$dt_nm|$dt_cd|$dt_vb}};
+        #if {&dt_col[$dt_cd] > 0 && &dt_mob[$dt_key] == 0} {
+            #var dt_mob[$dt_key] {$dt_col[$dt_cd]};
+            #line log {$dt_mobfile} {#var dt_mob[$dt_key] {$dt_col[$dt_cd]}};
+            #showme {<178>dmgtype: $dt_nm does $dt_col[$dt_cd] damage<088>};
+        };
+    };
+};
+#alias {dtcolor} {
+    #var dt_col[c%1] {%2};
+    #line log {$dt_colfile} {#var dt_col[c%1] {%2}};
+    #showme dmgtype: color %1 is %2;
+    #NOP -- mobs already seen with this color get the type now;
+    #foreach {*dt_seen[]} {dt_k} {
+        #foreach {*dt_seen[$dt_k][]} {dt_c} {
+            #if {"$dt_c" == "c%1" && &dt_mob[$dt_k] == 0} {
+                #var dt_mob[$dt_k] {%2};
+                #line log {$dt_mobfile} {#var dt_mob[$dt_k] {%2}};
+            };
+        };
+    };
+};
+#alias {dt} {
+    #showme dmgtype: colors known: *dt_col[];
+    #foreach {*dt_seen[]} {dt_k} {
+        #var dt_line {};
+        #foreach {*dt_seen[$dt_k][]} {dt_c} {#var dt_line {$dt_line $dt_c:$dt_seen[$dt_k][$dt_c]}};
+        #showme {  $dt_k: type [$dt_mob[$dt_k]] colors$dt_line};
+    };
+};
+#NOP -- the damage type most mobs in this room have, set as _adapt_body for psicorps. Mobs of unknown type do not count, no known type leaves _adapt_body alone.;
+#alias {dtroom} {
+    #unvar dt_cnt;
+    #var dt_cnt {};
+    #var dt_best {};
+    #var dt_bn 0;
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] dt_i {
+            #format dt_rk {%l} {$room[mobs][$dt_i][name]};
+            #replace {dt_rk} { } {_};
+            #if {&dt_mob[$dt_rk] > 0} {
+                #var dt_ty {$dt_mob[$dt_rk]};
+                #if {&dt_cnt[$dt_ty] == 0} {#var dt_cnt[$dt_ty] 0};
+                #math dt_cnt[$dt_ty] {$dt_cnt[$dt_ty] + 1};
+                #if {$dt_cnt[$dt_ty] > $dt_bn} {#var dt_bn $dt_cnt[$dt_ty];#var dt_best {$dt_ty}};
+            };
+        };
+    };
+    #if {"$dt_best" != ""} {#var _adapt_body {$dt_best}};
+};
