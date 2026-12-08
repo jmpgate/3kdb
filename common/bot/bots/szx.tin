@@ -100,6 +100,8 @@
     #if {&{room_short}} {#var szx_rv {$room_short}};
     .szx_log {F room=$szx_rv foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance mobs=$szx_keyl};
     #if {"$szx_foc" != ""} {
+        #NOP -- look before kill, same convention as the other bot kill sites, bare keyword like generic.tin;
+        #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_foc]}};
         #if {$mob_kill_action} {
             mka $szx_cmd[$szx_foc];
         } {
@@ -181,6 +183,7 @@
         #NOP -- the focus died or left: move the focus to a live mob right away;
         .szx_find {0};
         #if {"$szx_new" != ""} {
+            #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
             kill $szx_cmd[$szx_new];
             #var botstack_cmdround {$mip[round]};
             #var szx_lastswap {$mip[round]};
@@ -229,6 +232,7 @@
         #if {$szx_fh <= $szx_swap} {#var szx_go 1};
     };
     #if {$szx_go == 1} {
+        #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
         kill $szx_cmd[$szx_new];
         #var botstack_cmdround {$mip[round]};
         #var szx_fok[$szx_new] {1};
