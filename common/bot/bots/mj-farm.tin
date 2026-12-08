@@ -1,9 +1,10 @@
 #NOP -- mj-farm: Mahjongg herding only (isolated from mj-ww, the fighting bot). Walks the path out of combat and pushes a lone mob with [su until it leaves, rooms with 2 or more mobs are left alone.;
 #NOP -- The farm ends at the end of the path, mj-ww is the fight pass. Log: chars/cable/private/mjw.log (room, mob, casts, result, direction, stamina before and after).;
-#NOP -- Knobs: mjw_cap casts per mob, mjw_floor stamina percent below which the push waits and re-checks every 5 seconds.;
+#NOP -- Knobs: mjw_gap seconds between casts (1), mjw_cap casts per mob, mjw_floor stamina percent below which the push waits and re-checks every 5 seconds.;
 #read common/bot/bots/mahjong.tin;
 #class {bot} {open};
 #var mjw_cap 6;
+#var mjw_gap 1;
 #var mjw_floor 40;
 #var mjw_pm {};
 #var mjw_pt 0;
@@ -41,7 +42,7 @@
             } {
                 #send {[su $mjw_pm};
                 #math mjw_pt {$mjw_pt + 1};
-                #delay {mjw_cast} {#if {"$mjw_pm" != ""} {_mjw_cast}} {2.5};
+                #delay {mjw_cast} {#if {"$mjw_pm" != ""} {_mjw_cast}} {$mjw_gap};
             };
         };
     };
