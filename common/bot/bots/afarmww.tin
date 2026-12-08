@@ -14,6 +14,8 @@
 
 #NOP -- the target pile, set on every load so an old value in the session does not stay, change it after the bot has started;
 #var afww_n 6;
+#NOP -- afww_robotson 0 (default): the bot ends after level 5, level 6 is all robots. 1: it goes on into level 6, hits the robots (no cocoon there) and the stack counts them too. Set before starting the bot.;
+#if {&{afww_robotson} == 0} {#var afww_robotson 0};
 #var afww_logf {chars/cable/private/afww.log};
 #NOP -- event log for troubleshooting, one line per decision: time|lvl|step|event|detail;
 #alias {_afww_log} {
@@ -56,6 +58,12 @@ touch angel rune;
 #list botmobs add {{{long} {Massive zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Ravaged zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Shuffling zombie} {target} {zombie}}};
+
+#if {$afww_robotson == 1} {
+    #list botmobs add {{{long} {Aegis Sentry} {target} {sentry}}};
+    #list botmobs add {{{long} {Aegis Soldier} {target} {soldier}}};
+    #list botmobs add {{{long} {Aegis Assembler} {target} {assembler}}};
+};
 
 #NOP -- runtime state, resets with the class on every load and on .stop;
 #var afww_lvl 1;
@@ -157,6 +165,9 @@ touch angel rune;
         #var afww_lw 0;
     };
     #var afww_rn 0;
+    #NOP -- robotson: the robots of level 6 and below are fought, not cocooned;
+    .afww_now;
+    #if {$afww_robotson == 1 && $afww_lvl >= 6} {#return};
     #if {&room[mobs][] > 0} {
         #loop 1 &room[mobs][] afww_ri {
             #regexp {$room[mobs][$afww_ri][name]} {%*Aegis%*} {#math afww_rn {$afww_rn + 1}};
@@ -200,8 +211,14 @@ touch angel rune;
             #if {$afww_lk < $afww_x} {#showme {<179>afarmww: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
             #undelay {afww_arr};
             #var afww_lw 0;
-            #var bot[walk] 1;
-            .botStep;
+            #if {$afww_lvl >= 5 && $afww_robotson != 1} {
+                #NOP -- level 6 is robots only, the d of level 5 is the end of the run;
+                _afww_log end-after-level-5;
+                .botComplete;
+            } {
+                #var bot[walk] 1;
+                .botStep;
+            };
         } {
             #if {$afww_lw == 0} {
                 #var afww_lw 1;
