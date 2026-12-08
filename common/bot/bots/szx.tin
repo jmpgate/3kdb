@@ -1,0 +1,306 @@
+#NOP ======================================================================;
+#NOP szx: focus swap and fight logging on top of stack mode, for sz-xp (Section Z).;
+#NOP Read by common/bot/bots/sz-xp.tin inside class bot, needs common/bot/stack.tin and bot[stack] 1.;
+#NOP stack.tin calls .szx_start at the first pick of a stack fight, calls .szx_round once per game;
+#NOP round from _strategy_heartbeat, and clears szx_fight in .stack_end, all only when szx_active is 1.;
+#NOP;
+#NOP FIGHT MODEL. 1 valid mob in the room: normal flow (kill plus the game side soul crush reflex).;
+#NOP 2 or more: stack mode, tt off plus one ww a round from stack. szx owns the focus target: the first;
+#NOP valid mob at fight start, then a focus swap when a swap rule fires. Focus moves are plain kill.;
+#NOP;
+#NOP HP SOURCE. .szx_round sends one glance per game round (szx_glance 1), the room display refreshes;
+#NOP every mob health percent in room[mobs]. .szx_calc runs 1.2 s later on that fresh data.;
+#NOP;
+#NOP RATES. Per mob EWMA (half new, half old) of the per-round hp drop, keyed keyword#ordinal. The focus;
+#NOP mob rate is ft, the mean unfocused rate is rww, focus bonus is ft minus rww.;
+#NOP;
+#NOP SWAP RULES. v2 (szx_v2 1, default), rounds to wait s from the closed form for a simultaneous death;
+#NOP   s = (fh*ft - rww*oh) / (ft*ft - rww*rww), fh focus hp, oh other hp, ft at least rww plus 0.5.;
+#NOP   Ready once the focus has 3 samples and any unfocused mob has 1, swap when s is at most 1.;
+#NOP v1 (szx_v2 0 or cold start): swap when fh <= szx_swap (default 50).;
+#NOP Guards: 2 rounds since the last swap, one focus pass per mob per fight unless the focus dies outright.;
+#NOP;
+#NOP LOG. chars/cable/private/szx_fight.log, HH:MM:SS and epoch lead every line.;
+#NOP   F fight start, R round snapshot, S focus swap, K death, D summary when the last tracked mob died.;
+#NOP;
+#NOP COMMANDS. szx (status), szx swap <num>, szx v2 on|off, szx glance on|off. Settings live with the bot.;
+#NOP ======================================================================;
+
+#alias {.szx_log} {
+    #format szx_clk {%t} {%H:%M:%S};
+    #format szx_ts {%T};
+    #line log {chars/cable/private/szx_fight.log} {$szx_clk $szx_ts %0};
+};
+
+#NOP -- Build the live mob table from room[mobs]. key = bot keyword # ordinal (room order), cmd = kill argument.;
+#alias {.szx_scan} {
+    #unvar szx_hp;
+    #unvar szx_cmd;
+    #unvar szx_kwv;
+    #unvar szx_name;
+    #var szx_hp {};
+    #var szx_cmd {};
+    #var szx_kwv {};
+    #var szx_name {};
+    #var szx_keyl {};
+    #var szx_n2 0;
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] szx_i {
+            #var szx_kw {};
+            #foreach $bot[mobs][%*] szx_bm {
+                #if {"$szx_kw" == ""} {
+                    #regexp {$room[mobs][$szx_i][name]} {%i$szx_bm[long]} {#var szx_kw {$szx_bm[target]}};
+                };
+            };
+            #if {"$szx_kw" != ""} {
+                #math szx_n2 {$szx_n2 + 1};
+                #var szx_oc 0;
+                #loop 1 $szx_i szx_j {
+                    #regexp {$room[mobs][$szx_j][name]} {%i$szx_kw} {#math szx_oc {$szx_oc + 1}};
+                };
+                #var szx_key {$szx_kw#$szx_oc};
+                #var szx_hp[$szx_key] {$room[mobs][$szx_i][health]};
+                #var szx_kwv[$szx_key] {$szx_kw};
+                #var szx_name[$szx_key] {$room[mobs][$szx_i][name]};
+                #var szx_cmd[$szx_key] {$szx_kw};
+                #if {$szx_oc > 1} {#var szx_cmd[$szx_key] {$szx_kw $szx_oc}};
+                #if {"$szx_keyl" == ""} {#var szx_keyl {$szx_key}} {#var szx_keyl {$szx_keyl;$szx_key}};
+            };
+        };
+    };
+};
+
+#NOP -- First pick of a stack fight (called by stack .stack_action). Focus: the first valid mob.;
+#alias {.szx_start} {
+    .szx_scan;
+    #var szx_fight 1;
+    #unvar szx_rate;
+    #unvar szx_prev;
+    #unvar szx_ns;
+    #unvar szx_fok;
+    #var szx_rate {};
+    #var szx_prev {};
+    #var szx_ns {};
+    #var szx_fok {};
+    #var szx_r0 {0};
+    #if {"$mip[round]" != ""} {#var szx_r0 {$mip[round]}};
+    #var szx_lround {$szx_r0};
+    #format szx_t0 {%T};
+    #var szx_kn 0;
+    #var szx_d1 {};
+    #var szx_dn {};
+    #var szx_ddone 0;
+    #var szx_lastswap {-9};
+    #var szx_seen {};
+    #var szx_liven {$szx_n2};
+    #var szx_foc {};
+    #foreach {$szx_keyl} szx_k {#if {"$szx_foc" == ""} {#var szx_foc {$szx_k}}};
+    #if {"$szx_foc" != ""} {#var szx_fok[$szx_foc] {1}};
+    #var szx_rv {na};
+    #if {&{room_short}} {#var szx_rv {$room_short}};
+    .szx_log {F room=$szx_rv foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance mobs=$szx_keyl};
+    #if {"$szx_foc" != ""} {
+        #if {$mob_kill_action} {
+            mka $szx_cmd[$szx_foc];
+        } {
+            kill $szx_cmd[$szx_foc];
+        };
+    };
+};
+
+#NOP -- Once per game round from stack .stack_round: one glance, then the decision pass 1.2 s later.;
+#alias {.szx_round} {
+    #if {"$szx_fight" == "1" && "$szx_seen" != "$mip[round]"} {
+        #var szx_seen {$mip[round]};
+        #if {$szx_glance} {glance};
+        #undelay {szx_calc};
+        #delay {szx_calc} {.szx_calc} {1.2};
+    };
+};
+
+#alias {.szx_calc} {
+    #if {"$szx_fight" == "1" && "$bot[paused]" != "1"} {
+        .szx_scan;
+        #if {$szx_n2 >= 1} {
+            #NOP -- one hp sample per mob, EWMA drop rate per mob;
+            #foreach {$szx_keyl} szx_k {
+                #if {&{szx_prev[$szx_k]} == 0} {
+                    #var szx_prev[$szx_k] {$szx_hp[$szx_k]};
+                } {
+                    #math szx_dif {$szx_prev[$szx_k] - $szx_hp[$szx_k]};
+                    #if {$szx_dif < 0} {#var szx_dif {0}};
+                    #var szx_prev[$szx_k] {$szx_hp[$szx_k]};
+                    #if {&{szx_ns[$szx_k]} == 0} {#var szx_ns[$szx_k] {0}};
+                    #math szx_ns[$szx_k] {$szx_ns[$szx_k] + 1};
+                    #if {&{szx_rate[$szx_k]} == 0} {
+                        #var szx_rate[$szx_k] {$szx_dif};
+                    } {
+                        #math szx_rate[$szx_k] {0.5 * $szx_dif + 0.5 * $szx_rate[$szx_k]};
+                    };
+                };
+            };
+            #var szx_snap {};
+            #foreach {$szx_keyl} szx_k {
+                #var szx_snap {$szx_snap $szx_k:$szx_hp[$szx_k]:$szx_rate[$szx_k]};
+            };
+            #var szx_gp {na};
+            #if {&{my[gp2][max]} > 0} {
+                #if {$my[gp2][max] > 0} {
+                    #math szx_gpp {$my[gp2][current] * 100 / $my[gp2][max]};
+                    #var szx_gp $szx_gpp;
+                };
+            };
+            .szx_log {R round=$mip[round] gp2=$szx_gp foc=$szx_foc $szx_snap};
+            #var szx_lround {$mip[round]};
+            .szx_rule;
+        };
+    };
+};
+
+#alias {.szx_find} {
+    #NOP -- %1: 1 = only mobs this fight have not had the focus yet, 0 = any live mob;
+    #var szx_new {};
+    #var szx_best -1;
+    #if {"$szx_keyl" != ""} {
+        #foreach {$szx_keyl} szx_k {
+            #if {"$szx_k" != "$szx_foc" && $szx_hp[$szx_k] > $szx_best} {
+                #if {%1 == 0 || "$szx_fok[$szx_k]" != "1"} {
+                    #var szx_best {$szx_hp[$szx_k]};
+                    #var szx_new {$szx_k};
+                };
+            };
+        };
+    };
+};
+
+#alias {.szx_rule} {
+    #NOP -- botstack_cmdround is set on every focus kill so stack keeps ww out of that round (second command rule);
+    #NOP -- rig 2026-12-07: never use the @max math function on this tt++, it silently evaluates to 0, clamp with #if;
+    #if {$szx_n2 < 2} {#return};
+    #if {&{szx_hp[$szx_foc]} == 0} {
+        #NOP -- the focus died or left: move the focus to a live mob right away;
+        .szx_find {0};
+        #if {"$szx_new" != ""} {
+            kill $szx_cmd[$szx_new];
+            #var botstack_cmdround {$mip[round]};
+            #var szx_lastswap {$mip[round]};
+            #var szx_fok[$szx_new] {1};
+            #var szx_foc {$szx_new};
+            .szx_log {S round=$mip[round] rule=deadfocus to=$szx_new};
+        };
+        #return;
+    };
+    .szx_find {1};
+    #if {"$szx_new" == ""} {#return};
+    #math szx_since {$mip[round] - $szx_lastswap};
+    #if {$szx_since < 2} {#return};
+    #var szx_fh {$szx_hp[$szx_foc]};
+    #var szx_oh {$szx_hp[$szx_new]};
+    #NOP -- mean unfocused rate, v2 needs 3 focus samples and 1 unfocused sample;
+    #var szx_rs 0;
+    #var szx_rc 0;
+    #foreach {$szx_keyl} szx_k {
+        #if {"$szx_k" != "$szx_foc" && &{szx_ns[$szx_k]} > 0} {
+            #math szx_rs {$szx_rs + $szx_rate[$szx_k]};
+            #math szx_rc {$szx_rc + 1};
+        };
+    };
+    #var szx_rule {v1};
+    #var szx_ss {na};
+    #var szx_rww {na};
+    #var szx_ft {na};
+    #if {$szx_v2 == 1 && $szx_ns[$szx_foc] >= 3 && $szx_rc >= 1} {
+        #math szx_rww {$szx_rs / $szx_rc};
+        #math szx_fr $szx_rate[$szx_foc];
+        #math szx_fmin {$szx_rww + 0.5};
+        #var szx_ft {$szx_fr};
+        #if {$szx_fr < $szx_fmin} {#var szx_ft {$szx_fmin}};
+        #math szx_den {$szx_ft * $szx_ft - $szx_rww * $szx_rww};
+        #if {$szx_den > 0.01} {
+            #math szx_num {$szx_fh * $szx_ft - $szx_rww * $szx_oh};
+            #math szx_ss {$szx_num / $szx_den};
+            #var szx_rule {v2};
+        };
+    };
+    #var szx_go 0;
+    #if {"$szx_rule" == "v2"} {
+        #if {$szx_ss <= 1} {#var szx_go 1};
+    } {
+        #if {$szx_fh <= $szx_swap} {#var szx_go 1};
+    };
+    #if {$szx_go == 1} {
+        kill $szx_cmd[$szx_new];
+        #var botstack_cmdround {$mip[round]};
+        #var szx_fok[$szx_new] {1};
+        #var szx_lastswap {$mip[round]};
+        .szx_log {S round=$mip[round] rule=$szx_rule from=$szx_foc to=$szx_new fh=$szx_fh oh=$szx_oh rww=$szx_rww ft=$szx_ft ss=$szx_ss};
+        #var szx_foc {$szx_new};
+    };
+};
+
+#alias {.szx_killed} {
+    #var szx_mk {};
+    #if {"$szx_keyl" != ""} {
+        #foreach {$szx_keyl} szx_k {
+            #if {"$szx_mk" == ""} {
+                #regexp {%1} {%i$szx_kwv[$szx_k]} {#var szx_mk {$szx_k}};
+            };
+        };
+    };
+    #if {"$szx_mk" == ""} {#return};
+    #math szx_kn {$szx_kn + 1};
+    #format szx_now {%T};
+    #if {"$szx_d1" == ""} {#var szx_d1 {$szx_now}};
+    #var szx_dn {$szx_now};
+    .szx_log {K round=$mip[round] n=$szx_kn mob=$szx_mk name=%1 foc=$szx_foc};
+    #if {$szx_kn >= $szx_liven && $szx_ddone != 1} {
+        #var szx_ddone 1;
+        #math szx_gap {$szx_dn - $szx_d1};
+        #math szx_dur {$szx_now - $szx_t0};
+        #math szx_rds {$mip[round] - $szx_r0};
+        .szx_log {D kills=$szx_kn gap=$szx_gap dur=$szx_dur rounds=$szx_rds swap=$szx_swap v2=$szx_v2};
+        #var szx_fight 0;
+    };
+};
+
+#NOP -- Deaths come from common/corpsetrig.tin (the %1 death lines of the game).;
+#event {VARIABLE UPDATED deathReport} {#if {"%2" == "deathReport[mob_killed]" && "$szx_fight" == "1"} {.szx_killed {%1}}};
+
+#alias {szx} {
+    #switch {"%1"} {
+        #case {"swap"} {
+            #if {"%2" != ""} {#var szx_swap {%2}};
+            #showme {<178>szx: swap threshold $szx_swap};
+        };
+        #case {"v2"} {
+            #if {"%2" == "on"} {#var szx_v2 1};
+            #if {"%2" == "off"} {#var szx_v2 0};
+            #showme {<178>szx: v2 $szx_v2};
+        };
+        #case {"glance"} {
+            #if {"%2" == "on"} {#var szx_glance 1};
+            #if {"%2" == "off"} {#var szx_glance 0};
+            #showme {<178>szx: glance $szx_glance};
+        };
+        #case {"off"} {
+            #var szx_fight 0;
+            #undelay {szx_calc};
+            #showme {<178>szx: logging and swap off until the next stack fight};
+        };
+        #default {
+            #showme {<178>szx: fight=$szx_fight foc=$szx_foc n=$szx_n2 swap=$szx_swap v2=$szx_v2 glance=$szx_glance};
+            #showme {<178>szx: mobs $szx_keyl $szx_snap};
+            #showme {<178>szx: szx swap num, szx v2 on|off, szx glance on|off, szx off, log chars/cable/private/szx_fight.log};
+        };
+    };
+};
+
+#NOP -- Settings and state, created once per bot load (class bot, gone with .stop);
+#if {&{szx_swap} == 0} {#var szx_swap {50}};
+#if {&{szx_v2} == 0} {#var szx_v2 {1}};
+#if {&{szx_glance} == 0} {#var szx_glance {1}};
+#if {&{szx_fight} == 0} {#var szx_fight 0};
+#if {&{szx_foc} == 0} {#var szx_foc {}};
+#if {&{szx_n2} == 0} {#var szx_n2 0};
+#if {&{szx_keyl} == 0} {#var szx_keyl {}};
+#if {&{szx_snap} == 0} {#var szx_snap {}};
