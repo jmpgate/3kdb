@@ -83,14 +83,21 @@
         #list szx_glp add {%2};
     };
 };
-#action {{[^A-Za-z]*A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
-    #var szx_gtmp {%6};
-    #if {"$szx_gtmp" == ""} {#var szx_gtmp 100};
+#NOP -- LIVE FINDING 2026-12-08: the game prefixes these lines with -M-_ and a plain #action never fires on them in the;
+#NOP -- live session (even {attacking you!} did not), while the RECEIVED LINE event sees them. So parse in the event.;
+#NOP -- #regexp dialect: captures are {..} groups, not parens, and &1 is the capture. Rig-proven (pb9) on tagged, fuzz+dm, bare lines.;
+#event {RECEIVED LINE} {
     #if {"$szx_fight" == "1"} {
-        #NOP -- TEMP probe, one live fight only, raw bytes to /tmp/szx_raw, single quoted and safe;
-        #system {echo '%0' | cat -v >> /tmp/szx_raw};
+        #NOP -- flat regexps only: a regexp nested in another regexp body has the outer &1 substituted into it.;
+        #var szx_gtmp 100;
+        #var szx_gnm {};
+        #regexp {%0} {\[{\d+}%\]} {#var szx_gtmp {&1}};
+        #regexp {%0} {A {[^\[\(]+} %*attacking you!} {#var szx_gnm {&1}};
+        #if {"$szx_gnm" != ""} {
+            #replace szx_gnm { attacking you!} {};
+            .szx_gl {$szx_gnm} {$szx_gtmp};
+        };
     };
-    .szx_gl {%2} {$szx_gtmp};
 };
 
 #NOP -- Apply the glance buffer onto szx_hp. Same-name pairs map by line order (glance lists in room;
