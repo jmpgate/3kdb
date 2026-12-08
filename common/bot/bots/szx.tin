@@ -170,6 +170,8 @@
     #var szx_kmark {};
     #var szx_glcount 0;
     #var szx_lncount 0;
+    #var szx_pmin {};
+    #var szx_p2 {};
     #list szx_gln clear;
     #list szx_glp clear;
     #var szx_liven {$szx_n2};
@@ -232,6 +234,19 @@
                     };
                 };
             };
+            #NOP -- two life mobs: lowest hp seen this fight per pinned mob, a jump of 40 points or more back up is the second life, from then on it is no longer pinned and joins the swaps;
+            #foreach {$szx_keyl} szx_k {
+                .szx_ispin {$szx_k};
+                #if {$szx_isp} {
+                    #if {&{szx_pmin[$szx_k]} == 0} {#var szx_pmin[$szx_k] {$szx_hp[$szx_k]}};
+                    #if {$szx_hp[$szx_k] < $szx_pmin[$szx_k]} {#var szx_pmin[$szx_k] {$szx_hp[$szx_k]}};
+                    #math szx_pjump {$szx_hp[$szx_k] - $szx_pmin[$szx_k]};
+                    #if {$szx_pjump >= 40} {
+                        #var szx_p2[$szx_k] {1};
+                        .szx_log {P round=$mip[round] second life $szx_k low=$szx_pmin[$szx_k] now=$szx_hp[$szx_k]};
+                    };
+                };
+            };
             #var szx_snap {};
             #foreach {$szx_keyl} szx_k {
                 #var szx_snap {$szx_snap $szx_k:$szx_hp[$szx_k]:$szx_rate[$szx_k]};
@@ -255,7 +270,7 @@
 #alias {.szx_ispin} {
     #var szx_isp 0;
     #if {"$szx_pin" != ""} {
-        #foreach {$szx_pin} szx_pp {#if {"$szx_kwv[%1]" == "$szx_pp"} {#var szx_isp 1}};
+        #foreach {$szx_pin} szx_pp {#if {"$szx_kwv[%1]" == "$szx_pp" && &{szx_p2[%1]} == 0} {#var szx_isp 1}};
     };
 };
 #alias {.szx_findpin} {
