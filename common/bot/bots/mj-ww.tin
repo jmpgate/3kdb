@@ -18,6 +18,14 @@ _mjw_seed golden_phoenix edged;
 _mjw_seed jade_phoenix edged;
 _mjw_seed black_chinese_dragon edged;
 _mjw_seed black_tiger edged;
+_mjw_seed white_tiger edged;
+_mjw_seed gold_chinese_dragon edged;
+_mjw_seed green_chinese_dragon edged;
+_mjw_seed red_chinese_dragon edged;
+_mjw_seed lumbering_ox blunt;
+_mjw_seed red_rabbit blunt;
+_mjw_seed leaping_rat edged;
+_mjw_seed sea_serpent edged;
 #var mjw_abvn 0;
 #alias {mjw_gate} {
     #map get roomvnum mjw_gv;
