@@ -258,6 +258,10 @@
             checkStrategy {tickler} {.ticklerRound};
         };
 
+        #NOP -- sz-xp: a power cast earlier this beat (the astral construct at round 1) sets action_round, which skipped the;
+        #NOP -- stack round below and cost that round its ww and glance. Run it anyway, it keeps its own once per round guards.;
+        #if {"$botstack_fight" == "1" && "$szx_active" == "1" && $action_round >= $mip[round]} {.stack_round};
+
         #if {$action_round < $mip[round]} {
 
             #NOP -- Stack mode fight (common/bot/stack.tin): ww once per game round;
