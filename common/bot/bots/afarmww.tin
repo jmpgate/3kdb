@@ -1,22 +1,11 @@
-#NOP -- afarmww: Aegis Global farm, the pile build. Self-contained rewrite: same path, mob list and;
-#NOP -- framework as the regular aegis bot (aegis.tin), everything after the generic.tin read is an;
-#NOP -- overlay that changes WHEN the bot attacks. The old shared ww code in afarm.tin is not used;
-#NOP -- by this file any more (afarm.tin itself is untouched its ww branch is now dead code).;
-#NOP -- Level tracking comes from the path itself: a d step is a level down, the level number is the;
-#NOP -- d steps already walked plus one, and the last room of a level is the room whose next pending;
-#NOP -- step is that d (end of path counts as a last room too).;
-#NOP -- Mid-level room, first mob find: cocoon any robot in the room (ec robot, once per room visit),;
-#NOP -- hold $afww_hold s so the hunting zombies arrive, re-scan the room the way the bot sees it, then:;
-#NOP -- a robot is present: .skip, leave it behind at least afww_n zombies: attack the first one by;
-#NOP -- number (zzombie 1, numbered select is stable in a big pile, no plain kill zombie re-rolls);
-#NOP -- fewer: .skip and keep collecting. The count is recomputed from the room every time, so a path;
-#NOP -- that loops back over your own pile finds at least afww_n mobs in the room and clears it.;
-#NOP -- Last room of a level: same 4 s arrival hold, but nothing is ever skipped: a robot there is;
-#NOP -- cocooned instead of attacked (correctly ec'd levels have none, this is the special case), the;
-#NOP -- zombies are killed one numbered kill at a time until the room stays zombie-free through a full;
-#NOP -- hold window, then the bot takes the d and the same pattern starts on the next level.;
-#NOP -- Two knobs, persistent across runs: afww_n (fight at this many zombies, default 3) and;
-#NOP -- afww_hold (arrival hold in seconds, default 4). Edit with #var afww_n 4 etc.;
+#NOP -- afarmww: Aegis Global zombie farm with the whirlwind stack. Same path as the regular aegis bot.;
+#NOP -- Robots (Aegis Sentry, Soldier, Assembler) are not in the mob list, so the stack never counts or hits them. On every arrival the bot cocoons;
+#NOP -- each robot in the room once (ec robot, ec robot 2 and so on, the cocooned robot stays in the room list) and walks on.;
+#NOP -- Zombies hunt, so the bot walks the path and they follow. With afww_n (3) or more zombies in the room the stack engine fights them:;
+#NOP -- one ww a round and the szx v3 focus swap that keeps their hp level. At 2 or fewer the stack gate vetoes the fight and the bot walks on to collect more.;
+#NOP -- The last room of a level (the room before a d step) clears everything: stack at 2 or more, a plain kill for the last one, then it waits afww_hold seconds;
+#NOP -- with no zombie sign before it takes the d. tp.ww turns the stack off, then the bot fights plainly in every room.;
+#NOP -- No looks at the mobs (bot[nolook]). Knobs: afww_n zombies needed for a fight, afww_hold seconds of quiet at a level end.;
 
 #NOP -- the old afarmww shim set afarm_req ww on every load. Clear any ghost so afarm.tin;
 #NOP -- can never pick up the dead ww branch from an earlier session;
@@ -28,8 +17,8 @@
 #class {bot} {kill}
 #class {bot} {open}
 
-#showme ---- AEGIS WW (pile farm) ----;
-#showme ----  robots ec'd, zombies collected then cleared at the level end  ----;
+#showme ---- AEGIS WW (zombie stack farm) ----;
+#showme ----  robots ec'd, fight at 3 or more zombies, walk on at 2 or fewer  ----;
 
 #var {bot[path]} {e;e;s;e;e;s;w;s;w;w;n;e;s;s;e;s;e;n;e;s;e;e;n;w;s;w;n;n;e;e;n;w;n;w;n;e;e;d;w;n;e;w;w;s;w;w;n;w;w;w;e;s;e;e;e;e;s;e;e;e;s;w;w;w;s;w;e;n;w;n;w;w;w;w;s;e;e;e;e;e;s;e;e;s;w;s;w;n;w;w;s;w;n;w;n;e;e;s;e;d;w;s;e;w;n;w;s;n;n;n;w;s;s;n;w;w;e;e;n;w;w;e;e;n;w;w;e;e;e;n;w;w;e;e;e;e;w;w;n;w;w;e;e;e;e;w;w;s;s;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;n;w;n;s;e;n;e;w;s;e;e;e;w;w;w;s;e;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;w;w;e;e;e;e;w;w;s;w;e;n;n;n;n;w;n;e;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;u;u;u;w;s;w;w;w;w;s;s;s;e;e;u;e;e;e;n;n;n;n;u;w;s;s;s;w;s;w;w;n;n;n;w;w;n;w}
 
@@ -55,30 +44,29 @@ touch angel rune;
 #list botmobs add {{{long} {Massive zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Ravaged zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Shuffling zombie} {target} {zombie}}};
-#list botmobs add {{{long} {Aegis Sentry Model 60-FT} {target} {sentry}}};
-#list botmobs add {{{long} {Aegis Sentry Model 62-CC} {target} {sentry}}};
-#list botmobs add {{{long} {Aegis Sentry Model 64-CC} {target} {sentry}}};
-#list botmobs add {{{long} {Aegis Sentry Model 65-SE} {target} {sentry}}};
-#list botmobs add {{{long} {Aegis Soldier Model 66-SO} {target} {robot}}};
-#list botmobs add {{{long} {Aegis Assembler Model 68-AS} {target} {robot}}};
 
 #NOP -- runtime state, resets with the class on every load and on .stop;
-#NOP -- afww_state: "" idle, pending = arrival hold running, ready = next kill call is the decision;
-#var afww_state {};
-#var afww_target {};
 #var afww_lvl 1;
 #var afww_lvlseen 0;
 #var afww_last 0;
-#var afww_z 0;
-#var afww_r 0;
-#var afww_ecd {};
+#var afww_ecvn 0;
+#var afww_ecn 0;
+#var afww_lw 0;
 
 #class {bot} {close}
-#read common/bot/generic.tin;
+#read common/bot/generic.tin
 
 #class {bot} {open};
+#var bot[stack] 1;
+#var bot[stack_gate] afww_gate;
+#var bot[nolook] 1;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
 
-#NOP -- recompute level and last-room from the path, announce level changes;
+#NOP -- recompute level and last room from the path, announce level changes;
 #alias {.afww_now} {
     #var afww_lvl 1;
     #var afww_last 0;
@@ -98,124 +86,71 @@ touch angel rune;
     };
 };
 
-#NOP -- count the bot-targeted mobs in the room the way the bot sees it, zombies into afww_z, robots into afww_r;
-#alias {afww_count} {
-    #var afww_z 0;
-    #var afww_r 0;
-    #if {&room[mobs][] > 0} {
-        #foreach $room[mobs][%*] afww_m {
-            #if {"$afww_m[botTarget]" == "1"} {
-                #if {"$afww_m[botName]" == "zombie%*"} {
-                    #math afww_z {$afww_z + 1};
-                } {
-                    #if {"$afww_m[botName]" == "sentry%*" || "$afww_m[botName]" == "robot%*"} {
-                        #math afww_r {$afww_r + 1};
-                    };
-                };
-            };
-        };
-    };
-};
-
-#NOP -- cocoon the robots of the current room once per visit (vnum-marked, the mark resets with the run);
-#alias {afww_ec} {
-    #map get roomvnum afww_here;
-    #if {&{afww_ecd[$afww_here]} == 0} {
-        #var afww_ecd[$afww_here] 1;
-        #showme {<178>afarmww: cocooning $afww_r robot(s) here<088>};
-        #loop 1 $afww_r afww_ri {#if {$afww_ri == 1} {ec robot} {ec robot $afww_ri}};
-    };
-};
-
-#NOP -- the numbered zombie kill variant: zzombie 2 sends kill zombie 2, zzombie 1 the first zombie in the room;
-#alias {zzombie} {
-    #if {"%1" == ""} {#send {kill zombie}} {#send {kill zombie %1}};
-};
-
-#NOP -- the decision, made on a fresh scan: last room never skips (robots ec'd, zombies killed numbered,;
-#NOP -- nothing left means take the d) mid-level: robot present means skip, afww_n or more zombies means fight,;
-#NOP -- fewer means skip and keep collecting;
-#alias {afww_decide} {
-    .afww_now;
-    afww_count;
-    #if {$afww_last} {
-        #if {$afww_r > 0} {afww_ec};
-        #if {$afww_z > 0} {
-            zzombie 1;
-        } {
-            #showme {<179>afarmww: level $afww_lvl clear, going down<088>};
-            .unpause;
-            #var bot[walk] 1;
-            .botStep;
-        };
-    } {
-        #if {$afww_r > 0} {
-            afww_ec;
-            .skip;
-        } {
-            #if {$afww_z >= $afww_n} {zzombie 1} {.skip};
-        };
-    };
-};
-
-#NOP -- wrap kill (both the generic kill path and mka end up here, sz-core precedent): first find in a room;
-#NOP -- pauses the bot, cocoons any robot and holds afww_hold s for the hunters to arrive the decision then;
-#NOP -- runs on the re-scan through the ready state;
-#NOP -- the wrapper must mention %0 - tt++ sends the argument to the game when an alias called;
-#NOP -- with one never uses it, observed on the rig. afww_target keeps the aimed word;
-#alias {kill} {
-    #var afww_target {%0};
-    #if {"$afww_state" == "ready"} {
-        #var afww_state {};
-        afww_decide;
-    } {
-        #if {"$afww_state" != "pending"} {
-            .pause;
-            #var afww_state {pending};
-            .afww_now;
-            afww_count;
-            #if {$afww_r > 0} {afww_ec};
-            #undelay {afww_arr};
-            #delay {afww_arr} {afww_arrive} {$afww_hold};
-        };
-    };
-};
-
-#NOP -- arrival hold over: room really empty, walk on (last room takes the d) otherwise mark ready and;
-#NOP -- glance, the fresh scan re-enters the kill wrap through the bot's own decision path. If the room;
-#NOP -- scan does not reach it within a second (a mob already attacking us blocks the bot's kill call),;
-#NOP -- decide directly on the scanned room;
-#alias {afww_arrive} {
-    #if {"$afww_state" == "pending"} {
-        #var afww_state {};
+#NOP -- stack gate (stack.tin): under afww_n zombies the stack does not fight, except in the last room of a level;
+#alias {afww_gate} {
+    #if {$botstack_vn > 0} {#var afww_lw 0};
+    #if {$botstack_vn < $afww_n} {
         .afww_now;
-        afww_count;
-        #if {$afww_z == 0 && $afww_r == 0} {
-            .unpause;
-            #var bot[walk] 1;
-            .botStep;
-        } {
-            #var afww_state {ready};
-            ..;
-            #undelay {afww_dec};
-            #delay {afww_dec} {#if {"$afww_state" == "ready"} {#var afww_state {}; afww_decide}} {1};
-        };
+        #if {!$afww_last} {#var botstack_ok 0};
     };
 };
 
-#NOP -- empty-looking room (no bot mob found): last room of a level runs the same arrival hold before the d,;
-#NOP -- anywhere else just step on, the normal bot behaviour;
+#NOP -- cocoon the robots of the room: the first time we are in it and again when more robots show up. Robots stay in the room list after ec so the count is kept per room;
+#alias {_afww_robots} {
+    #if {"$afww_ecvn" != "$bot[curVnum]"} {
+        #var afww_ecvn $bot[curVnum];
+        #var afww_ecn 0;
+        #var afww_lw 0;
+    };
+    #var afww_rn 0;
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] afww_ri {
+            #regexp {$room[mobs][$afww_ri][name]} {%*Aegis%*} {#math afww_rn {$afww_rn + 1}};
+        };
+    };
+    #if {$afww_rn > $afww_ecn} {
+        #math afww_from {$afww_ecn + 1};
+        #loop $afww_from $afww_rn afww_k {#if {$afww_k == 1} {ec robot} {ec robot $afww_k}};
+        #var afww_ecn $afww_rn;
+    };
+};
+
+#NOP -- .botStopWalking of generic.tin plus the robot check, it runs first in every .determineBotAction;
+#alias {.botStopWalking} {
+    #map get roomvnum bot[curVnum];
+    #var bot[walk] 0;
+    #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+    _afww_robots;
+};
+
+#NOP -- the bot flow calls kill for a mob it found when the stack did not take the room. In a stack fight (szx and stack send their own kills through here) or with the stack off or in the last room of a level it is a plain kill, otherwise the room has 1 or 2 zombies: walk on and collect more.;
+#alias {kill} {
+    .afww_now;
+    #if {"$botstack_fight" == "1" || "$bot[stack]" != "1" || $afww_last} {
+        #var afww_lw 0;
+        #send {kill %0};
+    } {
+        .skip;
+    };
+};
+
+#NOP -- empty-looking room. Mid level just step on. Last room of a level: wait afww_hold seconds for hunters, then take the d if there was no sign;
 #alias {.check_room} {
     .afww_now;
     #if {$afww_last} {
-        #if {"$afww_state" != "pending"} {
-            .pause;
-            #var afww_state {pending};
-            #undelay {afww_arr};
-            #delay {afww_arr} {afww_arrive} {$afww_hold};
+        #if {$afww_lw == 2} {
+            #var afww_lw 0;
+            #var bot[walk] 1;
+            .botStep;
+        } {
+            #if {$afww_lw == 0} {
+                #var afww_lw 1;
+                .pause;
+                #undelay {afww_arr};
+                #delay {afww_arr} {#if {"$bot[active]" == "1"} {#var afww_lw 2;..}} {$afww_hold};
+            };
         };
     } {
-        #var afww_state {};
         #var bot[walk] 1;
         .botStep;
     };
