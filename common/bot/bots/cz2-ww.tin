@@ -9,6 +9,8 @@
 #var szx_v2 1;
 #var szx_glance 1;
 #read common/bot/bots/szx.tin;
+#NOP -- colossus and desecrator have two lives: they take the focus and keep it until dead (szx_pin).;
+#var szx_pin {colossus;desecrator};
 #NOP -- The boss summon trigger pauses the bot and kills it alone, replace it with a plain glance so the room count is re-read and the boss joins the stack.;
 #action {A HORRIFIC ABOMINATION TEARS INTO EXISTENCE} {glance} {1};
 #class {bot} {close};

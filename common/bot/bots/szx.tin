@@ -125,6 +125,8 @@
             #foreach {$szx_keyl} szx_gk {
                 #var szx_nm {$szx_name[$szx_gk]};
                 #replace {szx_nm} {^A } {};
+                #NOP -- zodiac mobs carry tags like (adamant) in the room name, the hp line name stops before them (live 2026-12-08, Deva of Ganesha stuck at 100);
+                #replace {szx_nm} { (%*} {};
                 #NOP -- the mob line may carry a count suffix the room list drops, so a name followed by a space matches too;
                 #var szx_ok 0;
                 #if {"$szx_nm" == "$szx_gname"} {#var szx_ok 1};
@@ -168,11 +170,17 @@
     #var szx_kmark {};
     #var szx_glcount 0;
     #var szx_lncount 0;
+    #var szx_pmin {};
+    #var szx_p2 {};
     #list szx_gln clear;
     #list szx_glp clear;
     #var szx_liven {$szx_n2};
     #var szx_foc {};
     #foreach {$szx_keyl} szx_k {#if {"$szx_foc" == ""} {#var szx_foc {$szx_k}}};
+    #NOP -- a pinned mob (colossus, desecrator) takes the first focus when one is in the room;
+    #var szx_ps {$szx_foc};
+    .szx_findpin;
+    #if {"$szx_new" != ""} {#var szx_foc {$szx_new}};
     #if {"$szx_foc" != ""} {#var szx_fok[$szx_foc] {1}};
     #var szx_rv {na};
     #if {&{room_short}} {#var szx_rv {$room_short}};
@@ -226,6 +234,19 @@
                     };
                 };
             };
+            #NOP -- two life mobs: lowest hp seen this fight per pinned mob, a jump of 40 points or more back up is the second life, from then on it is no longer pinned and joins the swaps;
+            #foreach {$szx_keyl} szx_k {
+                .szx_ispin {$szx_k};
+                #if {$szx_isp} {
+                    #if {&{szx_pmin[$szx_k]} == 0} {#var szx_pmin[$szx_k] {$szx_hp[$szx_k]}};
+                    #if {$szx_hp[$szx_k] < $szx_pmin[$szx_k]} {#var szx_pmin[$szx_k] {$szx_hp[$szx_k]}};
+                    #math szx_pjump {$szx_hp[$szx_k] - $szx_pmin[$szx_k]};
+                    #if {$szx_pjump >= 40} {
+                        #var szx_p2[$szx_k] {1};
+                        .szx_log {P round=$mip[round] second life $szx_k low=$szx_pmin[$szx_k] now=$szx_hp[$szx_k]};
+                    };
+                };
+            };
             #var szx_snap {};
             #foreach {$szx_keyl} szx_k {
                 #var szx_snap {$szx_snap $szx_k:$szx_hp[$szx_k]:$szx_rate[$szx_k]};
@@ -244,8 +265,28 @@
     };
 };
 
+#NOP -- Pinned mobs (szx_pin, bot keywords separated by semicolons, set by the bot file): the focus goes to a live pinned mob and no swap rule moves it away until it is dead.;
+#NOP -- For the two life mobs (colossus, desecrator). Empty szx_pin = off. Which keyword a mob has is szx_kwv[key].;
+#alias {.szx_ispin} {
+    #var szx_isp 0;
+    #if {"$szx_pin" != ""} {
+        #foreach {$szx_pin} szx_pp {#if {"$szx_kwv[%1]" == "$szx_pp" && &{szx_p2[%1]} == 0} {#var szx_isp 1}};
+    };
+};
+#alias {.szx_findpin} {
+    #var szx_new {};
+    #foreach {$szx_keyl} szx_k {
+        #if {"$szx_new" == "" && "$szx_k" != "$szx_foc" && &{szx_kmark[$szx_k]} == 0} {
+            .szx_ispin {$szx_k};
+            #if {$szx_isp} {#var szx_new {$szx_k}};
+        };
+    };
+};
+
 #alias {.szx_find} {
     #NOP -- %1: 1 = only mobs this fight have not had the focus yet, 0 = any live mob;
+    .szx_findpin;
+    #if {"$szx_new" != ""} {#return};
     #var szx_new {};
     #var szx_best -1;
     #if {"$szx_keyl" != ""} {
@@ -298,6 +339,20 @@
         #return;
     };
     #if {$szx_n2 < 2} {#return};
+    #NOP -- pinned mobs: a pinned focus keeps it until it is dead (the dead focus branch above moves on), a live pinned mob takes the focus from an unpinned one at once;
+    .szx_ispin {$szx_foc};
+    #if {$szx_isp} {#return};
+    .szx_findpin;
+    #if {"$szx_new" != ""} {
+        #if {&cable_autolook} {_cable_kill_look {$szx_kwv[$szx_new]}};
+        kill $szx_cmd[$szx_new];
+        .szx_after_kill;
+        #var szx_lastswap {$mip[round]};
+        #var szx_fok[$szx_new] {1};
+        .szx_log {S round=$mip[round] rule=pin from=$szx_foc to=$szx_new};
+        #var szx_foc {$szx_new};
+        #return;
+    };
     #NOP -- any live mob may get the focus again, the pick is the live mob with the most hp, and it must have more hp than the focus;
     .szx_find {0};
     #if {"$szx_new" == ""} {#return};
