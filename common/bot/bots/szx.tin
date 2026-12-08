@@ -83,10 +83,17 @@
         #list szx_glp add {%2};
     };
 };
-#action {{^A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
-    #var szx_gtmp {%6};
+#action {{(^|[^A-Za-z])A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
+    #var szx_gtmp {%7};
     #if {"$szx_gtmp" == ""} {#var szx_gtmp 100};
-    .szx_gl {%2} {$szx_gtmp};
+    .szx_gl {%3} {$szx_gtmp};
+};
+#NOP -- RAW PROBE (temporary, remove after one live fight): dump the untouched line bytes to /tmp/szx_raw on;
+#NOP -- the game box so invisible markup becomes visible (cat -v). Gated to sz fights, one short printf.;
+#action {attacking you!.} {
+    #if {"$szx_fight" == "1"} {
+        #system {echo "%0" | cat -v >> /tmp/szx_raw};
+    };
 };
 
 #NOP -- Apply the glance buffer onto szx_hp. Same-name pairs map by line order (glance lists in room;
