@@ -88,20 +88,25 @@
 #NOP -- calls .szx_mobline from its own action while a szx fight is on, %0 = the line without the prefix.;
 #NOP -- #regexp dialect: captures are {..} groups, &1 is the capture, regexps stay flat (a nested body gets the outer &1).;
 #alias {.szx_mobline} {
-    #NOP -- Any mob line that carries a [NN%] tag counts, attacking you or not (someone else may be tanking: A name [NN%] !attacking Vivi!.).;
+    #NOP -- The line is %1 (the braces of the call are part of %0 and broke every regexp).;
+    #NOP -- Any mob line that carries an hp percent tag counts, attacking you or not, so it also works with someone else tanking.;
     #NOP -- Every line seen in a fight is also written raw to chars/cable/private/szx_lines.log (first 40 per fight) so the real format can be checked.;
     #var szx_gtmp {};
     #var szx_gnm {};
-    #regexp {%0} {\[{\d+}%\]} {#var szx_gtmp {&1}};
+    #NOP -- the old pattern with a percent before the bracket raised GET BRACED ARGUMENT on every mob line and never captured, so no hp ever arrived.;
+    #regexp {%1} {\[{[0-9]+}%%\]} {#var szx_gtmp {&1}};
     #if {"$szx_gtmp" != ""} {
-        #regexp {%0} {A {[^\[\(!]*[^\[\(! ]}} {#var szx_gnm {&1}};
-        #if {"$szx_gnm" == ""} {#regexp {%0} {{[^\[\(!]+}} {#var szx_gnm {&1}}};
+        #NOP -- live format is name, condition tag, hp percent tag, attacking you. The name is what comes before the first bracket, paren or bang.;
+        #regexp {%1} {%* \[%*} {#var szx_gnm {&1}};
+        #if {"$szx_gnm" == ""} {#var szx_gnm {%1}};
+        #regexp {$szx_gnm} {%* \(%*} {#var szx_gnm {&1}};
+        #regexp {$szx_gnm} {%* !%*} {#var szx_gnm {&1}};
         #replace szx_gnm { attacking you!} {};
         #if {"$szx_gnm" != ""} {.szx_gl {$szx_gnm} {$szx_gtmp}};
     };
     #if {$szx_lncount < 40} {
         #math szx_lncount {$szx_lncount + 1};
-        #line log {chars/cable/private/szx_lines.log} {%0};
+        #line log {chars/cable/private/szx_lines.log} {%1};
     };
 };
 #NOP -- Apply the glance buffer onto szx_hp. Same-name pairs map by line order (glance lists in room;
@@ -120,7 +125,11 @@
             #foreach {$szx_keyl} szx_gk {
                 #var szx_nm {$szx_name[$szx_gk]};
                 #replace {szx_nm} {^A } {};
-                #if {"$szx_nm" == "$szx_gname"} {
+                #NOP -- the mob line may carry a count suffix the room list drops, so a name followed by a space matches too;
+                #var szx_ok 0;
+                #if {"$szx_nm" == "$szx_gname"} {#var szx_ok 1};
+                #regexp {$szx_gname} {^$szx_nm %*} {#var szx_ok 1};
+                #if {$szx_ok} {
                     #math szx_gtot {$szx_gtot + 1};
                     #if {$szx_gtot == $szx_gcnt} {
                         #var szx_hp[$szx_gk] {$szx_glp[$szx_gi]};
