@@ -8,8 +8,10 @@
 #NOP 2 or more: stack mode, tt off plus one ww a round from stack. szx owns the focus target: the first;
 #NOP valid mob at fight start, then a focus swap when a swap rule fires. Focus moves are plain kill.;
 #NOP;
-#NOP HP SOURCE. .szx_round sends one glance per game round (szx_glance 1), the room display refreshes;
-#NOP every mob health percent in room[mobs]. .szx_calc runs 1.2 s later on that fresh data.;
+#NOP HP SOURCE. .szx_round sends one glance per game round (szx_glance 1). The room[mobs] list FREEZES;
+#NOP mid fight (no full room display while standing), so live hp comes from the attacking-mob lines;
+#NOP the game repeats every round: A <name> (fuzz) [tag] [NN%] attacking you!. See .szx_gl below.;
+#NOP .szx_calc runs 1.2 s after the glance and applies the buffered lines.;
 #NOP;
 #NOP RATES. Per mob EWMA (half new, half old) of the per-round hp drop, keyed keyword#ordinal. The focus;
 #NOP mob rate is ft, the mean unfocused rate is rww, focus bonus is ft minus rww.;
@@ -70,6 +72,49 @@
     };
 };
 
+#NOP -- Glance/room attacking-mob lines, the live mid-fight hp source. Verified on the gate rig 2026-12-07:;
+#NOP -- {{POSIX regex}} actions give %1 = whole match, groups from %2. POSIX longest match forces the;
+#NOP -- tag group to exclude % so the [NN%] group survives. No leaked interior semicolons in this block.;
+#NOP -- a missing percent means undamaged (100). Tag vocab is closed: wounded, scratched, dying, dm, fuzz.;
+#alias {.szx_gl} {
+    #if {"$szx_fight" == "1"} {
+        #list szx_gln add {%1};
+        #list szx_glp add {%2};
+    };
+};
+#action {{^A ([^([]*) (\([^)]*\) )?(\[[^]%]*\] )*(\[([0-9]+)%\] )?attacking you!}} {
+    #var szx_gtmp {%6};
+    #if {"$szx_gtmp" == ""} {#var szx_gtmp 100};
+    .szx_gl {%2} {$szx_gtmp};
+};
+
+#NOP -- Apply the glance buffer onto szx_hp. Same-name pairs map by line order (glance lists in room;
+#NOP -- order, same source as the room display that built the keys). Consumed and cleared every calc.;
+#alias {.szx_glapply} {
+    #if {&szx_gln[] > 0} {
+        #loop 1 &szx_gln[] szx_gi {
+            #var szx_gname {A $szx_gln[$szx_gi]};
+            #var szx_gcnt 0;
+            #loop 1 &szx_gln[] szx_gj {
+                #if {$szx_gj <= $szx_gi && "$szx_gname" == "A $szx_gln[$szx_gj]"} {
+                    #math szx_gcnt {$szx_gcnt + 1};
+                };
+            };
+            #var szx_gtot 0;
+            #foreach {$szx_keyl} szx_gk {
+                #if {"$szx_name[$szx_gk]" == "$szx_gname"} {
+                    #math szx_gtot {$szx_gtot + 1};
+                    #if {$szx_gtot == $szx_gcnt} {
+                        #var szx_hp[$szx_gk] {$szx_glp[$szx_gi]};
+                    };
+                };
+            };
+        };
+    };
+    #list szx_gln clear;
+    #list szx_glp clear;
+};
+
 #NOP -- First pick of a stack fight (called by stack .stack_action). Focus: the first valid mob.;
 #alias {.szx_start} {
     .szx_scan;
@@ -92,6 +137,10 @@
     #var szx_ddone 0;
     #var szx_lastswap {-9};
     #var szx_seen {};
+    #unvar szx_kmark;
+    #var szx_kmark {};
+    #list szx_gln clear;
+    #list szx_glp clear;
     #var szx_liven {$szx_n2};
     #var szx_foc {};
     #foreach {$szx_keyl} szx_k {#if {"$szx_foc" == ""} {#var szx_foc {$szx_k}}};
@@ -123,6 +172,7 @@
 #alias {.szx_calc} {
     #if {"$szx_fight" == "1" && "$bot[paused]" != "1"} {
         .szx_scan;
+        .szx_glapply;
         #if {$szx_n2 >= 1} {
             #NOP -- one hp sample per mob, EWMA drop rate per mob;
             #foreach {$szx_keyl} szx_k {
@@ -165,7 +215,7 @@
     #var szx_best -1;
     #if {"$szx_keyl" != ""} {
         #foreach {$szx_keyl} szx_k {
-            #if {"$szx_k" != "$szx_foc" && $szx_hp[$szx_k] > $szx_best} {
+            #if {"$szx_k" != "$szx_foc" && &{szx_kmark[$szx_k]} == 0 && $szx_hp[$szx_k] > $szx_best} {
                 #if {%1 == 0 || "$szx_fok[$szx_k]" != "1"} {
                     #var szx_best {$szx_hp[$szx_k]};
                     #var szx_new {$szx_k};
@@ -178,7 +228,7 @@
 #alias {.szx_rule} {
     #NOP -- botstack_cmdround is set on every focus kill so stack keeps ww out of that round (second command rule);
     #NOP -- rig 2026-12-07: never use the @max math function on this tt++, it silently evaluates to 0, clamp with #if;
-    #if {&{szx_hp[$szx_foc]} == 0} {
+    #if {&{szx_hp[$szx_foc]} == 0 || &{szx_kmark[$szx_foc]} > 0} {
         #NOP -- the focus died or left: move the focus to a live mob right away, even down to the last one;
         .szx_find {0};
         #if {"$szx_new" != ""} {
@@ -203,7 +253,7 @@
     #var szx_rs 0;
     #var szx_rc 0;
     #foreach {$szx_keyl} szx_k {
-        #if {"$szx_k" != "$szx_foc" && &{szx_ns[$szx_k]} > 0} {
+        #if {"$szx_k" != "$szx_foc" && &{szx_ns[$szx_k]} > 0 && &{szx_kmark[$szx_k]} == 0} {
             #math szx_rs {$szx_rs + $szx_rate[$szx_k]};
             #math szx_rc {$szx_rc + 1};
         };
@@ -252,6 +302,7 @@
         };
     };
     #if {"$szx_mk" == ""} {#return};
+    #var szx_kmark[$szx_mk] {1};
     #math szx_kn {$szx_kn + 1};
     #format szx_now {%T};
     #if {"$szx_d1" == ""} {#var szx_d1 {$szx_now}};
@@ -308,3 +359,5 @@
 #if {&{szx_n2} == 0} {#var szx_n2 0};
 #if {&{szx_keyl} == 0} {#var szx_keyl {}};
 #if {&{szx_snap} == 0} {#var szx_snap {}};
+#if {&szx_gln[] == 0} {#list szx_gln create {}};
+#if {&szx_glp[] == 0} {#list szx_glp create {}};
