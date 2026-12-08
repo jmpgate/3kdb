@@ -3,6 +3,6 @@
 #read common/bot/bots/czodiacs2.tin;
 #class {bot} {open};
 #var bot[stack] 1;
-#NOP -- The boss summon trigger pauses the bot and kills it alone, drop it so the boss stays in the room and takes the ww.;
-#unaction {A HORRIFIC ABOMINATION TEARS INTO EXISTENCE};
+#NOP -- The boss summon trigger pauses the bot and kills it alone, replace it with a plain glance so the room count is re-read and the boss joins the stack.;
+#action {A HORRIFIC ABOMINATION TEARS INTO EXISTENCE} {glance} {1};
 #class {bot} {close};
