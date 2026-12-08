@@ -361,6 +361,8 @@
 } {2};
 
 #alias {.corpses_inventory %+1D%+1..3d} {
+	#NOP -- psicorps does not consume corpses: one in inventory rots away on its own and the loot flow wraps straight into the coffin, so counting pickups only inflates the number. Coffin tracking covers cable;
+	#if {"$guild" == "psicorps"} {#return};
 	#if {"%1" == "+"} {
 		#math corpses[inventory] {$corpses[inventory] + %2};
 		#NOP -- cable branch: keep all preservation only for necromancers (it printed You keep all your preservations after every corpse for every guild);
