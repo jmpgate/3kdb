@@ -225,6 +225,8 @@
 #if {&{botstack_wwpref} == 0} {#var botstack_wwpref {}};
 #if {&{botstack_ttoff} == 0} {#var botstack_ttoff 0};
 #if {&{botstack_fight} == 0} {.stack_reset};
-#if {&{bot[stack]} == 0} {#var bot[stack] $botstack_pref};
+#NOP -- A bot file that uses the stack sets bot[stack] itself before generic.tin reads this file (the sz bots, honoring an off pref). Any other bot starts with it off;
+#NOP -- bot[] is wiped at .stop, so the flag never outlives its bot. tp.ww or stackmode on turns it on for the running bot only.;
+#if {&{bot[stack]} == 0} {#var bot[stack] 0};
 .stack_defaults;
 #var stack_loaded 1;

@@ -140,7 +140,7 @@
 #alias {.stop} {
     .backupBot;
     #NOP -- A stack fight (common/bot/stack.tin) gives tt back before the bot state is wiped;
-    #if {"$botstack_fight" == "1"} {.stack_end};
+    #if {"$botstack_fight" == "1" || "$botstack_ttoff" == "1"} {.stack_end};
     #NOP -- Pending kicks would send .bot to the mud once the bot class is gone;
     #undelay {bot_kick};
     #undelay {bot_bb_wait};
