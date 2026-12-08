@@ -81,8 +81,12 @@
         };
     };
 
-    #if {$botstack_vn < 2} {
-        #NOP -- 0 or 1 valid mob: normal flow, give tt back;
+    #NOP -- A bot can veto the stack for this room: bot[stack_gate] names an alias that sets botstack_ok 0 (sz look only bots,;
+    #NOP -- stack only in kill rooms). bot[] is cleared by .stop, so the gate never outlives its bot.;
+    #var botstack_ok 1;
+    #if {"$bot[stack_gate]" != ""} {$bot[stack_gate]};
+    #if {$botstack_vn < 2 || "$botstack_ok" != "1"} {
+        #NOP -- 0 or 1 valid mob, or the bot vetoed the room: normal flow, give tt back;
         .stack_end;
     } {
         #var stack_handled 1;

@@ -33,5 +33,12 @@ touch angel rune;
 
 
 
+#NOP -- szx focus swap and whirlwind stack (tp.ww toggles), same block as sz-xp. Only active in rooms where this bot kills, see _szc_stack_ok in sz-core.tin.;
+#if {"$botstack_pref" == "0"} {#var bot[stack] 0} {#var bot[stack] 1};
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
 #read common/bot/bots/sz-end.tin;
 #read common/bot/bots/sz-core.tin;

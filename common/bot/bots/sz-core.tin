@@ -183,6 +183,20 @@
 #alias {ksl} {
     #showme {<179>ksl<088> kill rooms: *szc_kill[]};
 };
+#NOP -- whirlwind stack (stack.tin, szx.tin) only where the bot really kills: a ks marked room, a capsule room or a room with a kill mob.;
+#NOP -- Everywhere else the bot only looks and pushes, so stack_action asks this gate first (bot[stack_gate]).;
+#alias {_szc_stack_ok} {
+    #map get roomvnum szc_sh;
+    #var botstack_ok 0;
+    #if {&szc_kill[$szc_sh]} {#var botstack_ok 1};
+    #if {"$szc_capr" == "$szc_sh"} {#var botstack_ok 1};
+    #if {&room[mobs][] > 0} {
+        #loop 1 &room[mobs][] szc_si {
+            #foreach {*szc_km[]} {szc_sk} {#regexp {$room[mobs][$szc_si][autoName]} {%i$szc_sk} {#var botstack_ok 1}};
+        };
+    };
+};
+#var bot[stack_gate] {_szc_stack_ok};
 #showme {<179>sz<088> look only. ks marks this room kill, ksx unmarks, ksl lists. km kmx kml do the same for kill mob names};
 
 #class {bot} {close}
