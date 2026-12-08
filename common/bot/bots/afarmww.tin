@@ -87,6 +87,9 @@ touch angel rune;
 #var afww_lk 0;
 #var afww_mk 0;
 #var afww_gw 0;
+#var afww_rn 0;
+#var afww_post 0;
+#var afww_fp 0;
 
 #class {bot} {close}
 #read common/bot/generic.tin
@@ -164,6 +167,19 @@ touch angel rune;
     #if {$botstack_vn > 0} {_afww_sign};
     .afww_now;
     _afww_log gate n=$afww_n last=$afww_last;
+    #NOP -- robots soak the whirlwind and keep hitting, so no stack and no waiting in a room with a robot (except the last room of the level or a fight already running);
+    #if {$afww_rn > 0 && !$afww_last && "$botstack_fight" != "1"} {
+        #var botstack_ok 0;
+    } {
+        #NOP -- first room after a robot room: stop afww_gt seconds so the hunters catch up, the glance then counts the pile here;
+        #if {$afww_post == 1 && "$botstack_fight" != "1" && "$afww_fp" != "1" && !$afww_last} {
+            #var afww_post 0;
+            #var afww_fp 1;
+            _afww_log post-robot-gather;
+            .pause;
+            #delay {afww_postgather} {#var afww_fp 0;_afww_log post-robot-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
+        };
+    };
     #if {"$botstack_fight" == "1"} {#var afww_arrn 0;#var afww_sk 0};
     #NOP -- a fight that has started goes on until the stack itself ends it (under 2), only the start needs afww_n;
     #if {$botstack_vn < $afww_n && "$botstack_fight" != "1"} {
@@ -188,6 +204,8 @@ touch angel rune;
             #regexp {$room[mobs][$afww_ri][name]} {%*Aegis%*} {#math afww_rn {$afww_rn + 1}};
         };
     };
+    #NOP -- a robot room is never a fight room: the next room after it is where the pile is fought;
+    #if {$afww_rn > 0} {#var afww_post 1};
     #if {$afww_rn > $afww_ecn} {
         #math afww_from {$afww_ecn + 1};
         #loop $afww_from $afww_rn afww_k {#if {$afww_k == 1} {ec robot} {ec robot $afww_k}};
@@ -207,6 +225,11 @@ touch angel rune;
 #alias {kill} {
     .afww_now;
     _afww_log kill %0 fight=$botstack_fight last=$afww_last mobs=&room[mobs][] sk=$afww_sk;
+    #if {"$afww_fp" == "1"} {#return};
+    #if {$afww_rn > 0 && !$afww_last && "$botstack_fight" != "1"} {
+        .skip;
+        #return;
+    };
     #if {"$botstack_fight" == "1" || "$bot[stack]" != "1" || $afww_last} {
         #var afww_sk 0;
         _afww_sign;
@@ -250,6 +273,7 @@ touch angel rune;
 #alias {.check_room} {
     .afww_now;
     _afww_log check_room last=$afww_last lw=$afww_lw;
+    #if {"$afww_fp" == "1"} {#return};
     #if {$afww_last} {
         #var afww_x 999;
         #if {&afww_exp[+$afww_lvl] > 0} {#var afww_x $afww_exp[+$afww_lvl]};
@@ -283,7 +307,7 @@ touch angel rune;
     _afww_log gather-trigger gw=$afww_gw;
     #if {"$bot[active]" == "1" && "$bot[paused]" != "1" && "$botstack_fight" != "1" && "$bot[stack]" == "1" && "$afww_gw" != "1"} {
         .afww_now;
-        #if {!$afww_last} {
+        #if {!$afww_last && $afww_rn == 0} {
             #var afww_gw 1;
             _afww_log gather-pause;
             .pause;
