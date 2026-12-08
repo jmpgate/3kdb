@@ -1,0 +1,113 @@
+#NOP -- carto: reads the carto picture the game draws with every look (line of sight: mob counts in a cross of rooms around you).;
+#NOP -- Generic module, nothing here knows about a bot or a char. carto on or off arms or removes the RECEIVED LINE event (the same single pump as cmc, rohscan and skillscan, arm it only when those are idle).;
+#NOP -- Picture: rows of cells joined by dashes, stub lines of | between rows, the row with @ is you. Cell colors: cyan O = no mob, magenta digit = that many mobs (a magenta * counts as 10 or more), green = players, yellow @ = you.;
+#NOP -- Result after every picture, in carto: carto[n] carto[s] carto[e] carto[w] hold the counts room by room, nearest first (O is 0, * is 10), carto[pn] to carto[pw] the players, carto[title], carto[vnum], carto[time].;
+#NOP -- carto_hook names an alias called after every parsed picture. carto_file is appended with one line per picture: vnum, title, then n: s: e: w: counts (p: players when there are any). Counts 0 or more, nearest first.;
+#NOP -- Notes: only the straight arms through @ are read, any other row of the picture is ignored. The vnum is the mapper room at the time the picture ends.;
+#if {"$carto_file" == ""} {#var carto_file {logs/carto.log}};
+#if {&{carto_on} == 0} {#var carto_on 0};
+#var carto_open 0;
+#var carto_up {};
+#var carto_dn {};
+#var carto_row {};
+#var carto_seen 0;
+#alias {carto} {
+    #if {"%1" == "on"} {
+        #if {!$carto_on} {#var carto_on 1;#event {RECEIVED LINE} {#var carto_ln {%%1};#var carto_rw {%%0};_carto_line}};
+        #showme carto: on, file $carto_file;
+    };
+    #if {"%1" == "off"} {
+        #if {$carto_on} {#var carto_on 0;#unevent {RECEIVED LINE}};
+        #showme carto: off;
+    };
+    #if {"%1" == ""} {#showme carto: on=$carto_on n=$carto[n] s=$carto[s] e=$carto[e] w=$carto[w] pn=$carto[pn] ps=$carto[ps] pe=$carto[pe] pw=$carto[pw] room=$carto[vnum]};
+};
+#NOP -- cells of one raw line: the colors become letters (c none, m mobs, g players, y you), then the part after the last 3 spaces is split at the dashes into carto_cells.;
+#alias {_carto_cells} {
+    #var carto_t {$carto_rw};
+    #replace {carto_t} {\e} {~};
+    #replace {carto_t} {~[1m~[36m} {c};
+    #replace {carto_t} {~[1m~[35m} {m};
+    #replace {carto_t} {~[1m~[32m} {g};
+    #replace {carto_t} {~[1m~[33m} {y};
+    #replace {carto_t} {~[0m} {};
+    #replace {carto_t} {~[39m} {};
+    #regexp {$carto_t} {%*   %*} {#var carto_t {&2}};
+    #replace {carto_t} { } {};
+    #replace {carto_t} {-} {;};
+    #var carto_cells {$carto_t};
+};
+#NOP -- a cell like m7 or cO or y@ goes to counts: carto_c (mobs, O 0, * 10) and carto_p (players);
+#alias {_carto_val} {
+    #var carto_c 0;
+    #var carto_p 0;
+    #regexp {%1} {g%d} {#var carto_p &1};
+    #regexp {%1} {m%d} {#var carto_c &1};
+    #regexp {%1} {m*} {#var carto_c 10};
+};
+#alias {_carto_line} {
+    #var carto_stub 0;
+    #var carto_blank {$carto_ln};
+    #replace {carto_blank} { } {};
+    #if {"$carto_blank" == ""} {#var carto_blank 0};
+    #if {"$carto_blank" == "|" || "$carto_blank" == "||" || "$carto_blank" == "|||" || "$carto_blank" == "||||" || "$carto_blank" == "|||||" || "$carto_blank" == "||||||" || "$carto_blank" == "|||||||" || "$carto_blank" == "||||||||" || "$carto_blank" == "|||||||||"} {#var carto_stub 1};
+    #var carto_cellrow 0;
+    #var carto_center 0;
+    #regexp {$carto_ln} {%*   %*@%*} {#var carto_center 1;#var carto_cellrow 1};
+    #regexp {$carto_ln} {^%s-%*-$} {#var carto_cellrow 1};
+    #regexp {$carto_ln} {^%s%d$} {#var carto_cellrow 1};
+    #regexp {$carto_ln} {^%sO$} {#var carto_cellrow 1};
+    #if {"$carto_blank" == "0"} {#var carto_cellrow 0};
+    #if {$carto_stub || $carto_cellrow} {
+        #if {!$carto_open} {#var carto_open 1;#var carto_seen 0;#var carto_up {};#var carto_dn {};#var carto_row {}};
+        #if {$carto_cellrow} {
+            _carto_cells;
+            #if {$carto_center} {
+                #var carto_title {$carto_ln};
+                #regexp {$carto_ln} {%*   %*} {#var carto_title {&1}};
+                #var carto_seen 1;
+                #var carto_row {$carto_cells};
+            } {
+                #if {$carto_seen} {#var carto_dn {$carto_dn;$carto_cells}} {#var carto_up {$carto_up;$carto_cells}};
+            };
+        };
+    } {
+        #if {$carto_open} {#var carto_open 0;_carto_done};
+    };
+};
+#alias {_carto_done} {
+    #if {$carto_seen} {
+        #var carto_ml {};
+        #var carto_pl {};
+        #var carto_w {};
+        #var carto_e {};
+        #var carto_pw {};
+        #var carto_pe {};
+        #var carto_side 0;
+        #foreach {$carto_row} {carto_x} {
+            #if {"$carto_x" == ""} {#NOP} {#if {"$carto_x" == "y@"} {#var carto_side 1} {
+                _carto_val {$carto_x};
+                #if {$carto_side == 0} {#var carto_w {$carto_c $carto_w};#var carto_pw {$carto_p $carto_pw}} {#var carto_e {$carto_e $carto_c};#var carto_pe {$carto_pe $carto_p}};
+            }};
+        };
+        #var carto_n {};
+        #var carto_pn {};
+        #foreach {$carto_up} {carto_x} {#if {"$carto_x" != ""} {_carto_val {$carto_x};#var carto_n {$carto_c $carto_n};#var carto_pn {$carto_p $carto_pn}}};
+        #var carto_s {};
+        #var carto_ps {};
+        #foreach {$carto_dn} {carto_x} {#if {"$carto_x" != ""} {_carto_val {$carto_x};#var carto_s {$carto_s $carto_c};#var carto_ps {$carto_ps $carto_p}}};
+        #map get roomvnum carto[vnum];
+        #var carto[n] {$carto_n};
+        #var carto[s] {$carto_s};
+        #var carto[e] {$carto_e};
+        #var carto[w] {$carto_w};
+        #var carto[pn] {$carto_pn};
+        #var carto[ps] {$carto_ps};
+        #var carto[pe] {$carto_pe};
+        #var carto[pw] {$carto_pw};
+        #var carto[title] {$carto_title};
+        #format {carto[time]} {%T};
+        #line log {$carto_file} {$carto[vnum]|$carto_title|n:$carto_n|s:$carto_s|e:$carto_e|w:$carto_w|pn:$carto_pn|ps:$carto_ps|pe:$carto_pe|pw:$carto_pw};
+        #if {"$carto_hook" != ""} {$carto_hook};
+    };
+};
