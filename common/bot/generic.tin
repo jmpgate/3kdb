@@ -302,8 +302,10 @@
                 #if {!$bot[aggro-mob] || $bot[tickled]} {
                     #if {$mob_kill_action} {
                         mka $mob[target];
+                        #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                     } {
                         kill $mob[target];
+                        #if {&cable_autolook} {_cable_kill_look {$mob[target]}};
                     };
                 };
                 };

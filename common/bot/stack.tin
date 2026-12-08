@@ -117,14 +117,17 @@
             #NOP -- same command as the normal flow (mka re-runs the queued kill actions);
             #if {$mob_kill_action} {
                 mka $botstack_t;
+                #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
             } {
                 kill $botstack_t;
+                #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
             };
             #var botstack_cmdround $botstack_rd;
         } {
             #if {"$botstack_s" != "$botstack_sig" || $botstack_o != $botstack_ord} {
                 #NOP -- the previous last mob is gone, target the new last one;
                 kill $botstack_t;
+                #if {&cable_autolook} {_cable_kill_look {$botstack_t}};
                 #var botstack_cmdround $botstack_rd;
             };
         };
