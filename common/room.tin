@@ -195,6 +195,9 @@
     #var mob[long] %0;
     #var mob[aggressive] 0;
 
+    #NOP -- read the {N} mob count before the attacking you strip below removes it. A mid-fight line like A Ripper [wounded] [40%] attacking you! {2}. is two mobs of equal hp, counted as one the stack saw n=1 and dropped from ww to single hit.;
+    #regex {$mob[long]} {7B{[0-9]+}} {#var foundTimes &1};
+
     #regex {$mob[long]} {attacking you} {
         #NOP -- There's a mage bug where your summon will show Attacking you but not actually be attacking you;
         #regex {$mob[long]} {[summons]} {#NOP} {
