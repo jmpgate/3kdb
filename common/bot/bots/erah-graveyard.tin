@@ -1,0 +1,91 @@
+#NOP -- erah-graveyard: Erah Necropolis Graveyard (start 28838, the gates) whirlwind stack farm, same idea as afarmww. Walk the path, the Dark Priests and Shadowfiends hunt and follow, fight with the stack engine (ww + szx focus swap) at nec_n or more, walk on at fewer to gather more.;
+#NOP -- Path: cover tour of the 22 graveyard rooms from the map (28838 to 28869), ends at 28869, the cave entrance (enter goes to the elven caves). To get back to the gates from 28869 send 4w then 2s (w w w w s s).;
+#NOP -- Blind: Shadowfiends blind you. While blind the bot pauses (no steps, no gather) and szx stops its per round glance (the room list would not refresh anyway). Sight returns: glance on again, bot unpaused with a glance.;
+#NOP -- Priest remains: the first kill of a priest drops a tome and leaves remains, remains revive the priest (no tome the second time). Burn them with the corpse list entry bRemains (active 1) to stop revives, leave it off for bigger piles.;
+#NOP -- Knobs: nec_n mobs needed for a stack fight (5), nec_skmax skipped rooms before a gather stop (3), nec_gt gather seconds (5). Set before starting the bot.;
+
+#var nec_n 5;
+#var nec_skmax 3;
+#var nec_gt 5;
+#var nec_sk 0;
+#var nec_blind 0;
+#var nec_last 0;
+
+#class {bot} {kill}
+#class {bot} {open}
+
+#showme ---- ERAH NECROPOLIS GRAVEYARD (ww stack farm) ----;
+#showme ----  start in 28838, stack at nec_n ($nec_n) or more, blind aware  ----;
+
+#var {bot[path]} {n;n;n;w;w;s;s;e;n;e;e;n;n;e;s;s;e;n;n;e;s;s};
+#var check_room 0;
+
+#NOP -- edged body adapt, like aegis sends touch angel rune at load;
+adapt body edged;
+
+#list botmobs clear;
+#list botmobs add {{{long} {Dark Priest} {target} {priest}}};
+#list botmobs add {{{long} {Shadowfiend} {target} {shadowfiend}}};
+
+#class {bot} {close}
+#read common/bot/generic.tin
+
+#class {bot} {open};
+#var bot[stack] 1;
+#var bot[stack_gate] nec_gate;
+#var bot[nolook] 1;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
+
+#NOP -- last step of the path reached: plain kills, no gather;
+#alias {.nec_now} {
+    #var nec_last 0;
+    #if {$bot[step] > &bot[steps][]} {#var nec_last 1};
+};
+
+#NOP -- stack gate: under nec_n mobs the stack does not start or stops, except at the end of the path;
+#alias {nec_gate} {
+    .nec_now;
+    #if {$botstack_vn < $nec_n && !$nec_last} {#var botstack_ok 0};
+};
+
+#NOP -- kill is the bot flow's attack, the stack and szx send theirs through here too. Blind: nothing. Fight, stack off or path end: plain kill. Otherwise walk on, every nec_skmax rooms stop nec_gt seconds so the hunters catch up;
+#alias {kill} {
+    .nec_now;
+    #if {$nec_blind == 1} {#return};
+    #if {"$botstack_fight" == "1" || "$bot[stack]" != "1" || $nec_last} {
+        #var nec_sk 0;
+        #send {kill %0};
+    } {
+        #math nec_sk {$nec_sk + 1};
+        #math nec_skm {$nec_sk % $nec_skmax};
+        #if {$nec_skm == 0} {
+            .pause;
+            #send {kill %0};
+            #delay {nec_gather} {#if {"$bot[active]" == "1" && $nec_blind == 0} {..}} {$nec_gt};
+        } {
+            .skip;
+        };
+    };
+};
+
+#NOP -- blind. The Shadowfiend spray line comes before the first You are blind., both set it. Sight returns undoes it;
+#action {^Shadowfiend sprays a liquid into your eyes, blinding you!} {_nec_blind} {3};
+#action {^You are blind.} {_nec_blind} {3};
+#alias {_nec_blind} {
+    #if {$nec_blind == 0} {
+        #var nec_blind 1;
+        #var szx_glance 0;
+        .pause;
+    };
+};
+#action {^Sight returns to your eyes, darkness becomes light again.} {
+    #var nec_blind 0;
+    #var szx_glance 1;
+    #if {"$bot[active]" == "1"} {..};
+} {3};
+
+#class {bot} {close};
