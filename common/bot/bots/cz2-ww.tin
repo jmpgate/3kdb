@@ -7,7 +7,7 @@
 #var szx_active 1;
 #var szx_swap 50;
 #var szx_v2 1;
-#var szx_glance 1;
+#var szx_glance 0;
 #read common/bot/bots/szx.tin;
 #NOP -- No pinned mob here. The Desecrators of czodiacs2 are the ordinary first level mobs, not a two life mob, pinning them locked the focus on every one. The random multi life mob of this area is not known yet, add its bot keyword to szx_pin when it is.;
 #var szx_pin {};

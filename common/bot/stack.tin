@@ -144,7 +144,7 @@
                 };
                 #if {$botstack_pct > $bot[stack_ww]} {
                     #var botstack_wwround $botstack_rd;
-                    ww;
+                    .stack_ww;
                 };
             };
         } {
@@ -160,6 +160,17 @@
         #var botstack_tgt {$botstack_t};
         #var botstack_sig {$botstack_s};
         #var botstack_ord $botstack_o;
+    };
+};
+
+#NOP -- Every ww goes through here: never two ww less than 1.5 s apart (the game round is 2 s). After a focus kill the game restarts its round;
+#NOP -- counter, so the per round guards saw a new round and sent a second ww inside the same game round (ww, glance, ww). Each extra action costs stamina.;
+#alias {.stack_ww} {
+    #format stack_wnow {%U};
+    #math stack_wgap {($stack_wnow - $stack_wlast) / 1000000};
+    #if {$stack_wgap >= 1.5} {
+        #var stack_wlast {$stack_wnow};
+        ww;
     };
 };
 
@@ -181,7 +192,7 @@
             };
             #if {$botstack_pct > $bot[stack_ww]} {
                 #var botstack_wwround {$mip[round]};
-                ww;
+                .stack_ww;
             };
         };
     };
@@ -223,6 +234,7 @@
 #NOP -- State, created once and kept over a re-read;
 #if {&{botstack_pref} == 0} {#var botstack_pref 0};
 #if {&{botstack_wwpref} == 0} {#var botstack_wwpref {}};
+#if {&{stack_wlast} == 0} {#var stack_wlast 0};
 #if {&{botstack_ttoff} == 0} {#var botstack_ttoff 0};
 #if {&{botstack_fight} == 0} {.stack_reset};
 #NOP -- A bot file that uses the stack sets bot[stack] itself before generic.tin reads this file (the sz bots, honoring an off pref). Any other bot starts with it off;
