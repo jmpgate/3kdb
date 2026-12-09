@@ -32,7 +32,7 @@
     #format afww_ts {%t} {%H:%M:%S};
     #format afww_us {%U};
     #math afww_ms {($afww_us / 1000) % 1000};
-    #format afww_ms3 {%03d} {$afww_ms};
+    #format afww_ms3 {%%03d} {$afww_ms};
     #line log {$afww_logf} {$afww_ts.$afww_ms3|L$afww_lvl|s$bot[step]|vn$botstack_vn|f$botstack_fight|p$bot[paused]|lk$afww_lk|%0};
 };
 #NOP -- quiet seconds in the last room once clear, set on every load;

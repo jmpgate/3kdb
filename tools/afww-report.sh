@@ -8,6 +8,7 @@ ev=[]
 for l in sys.stdin:
     p=l.rstrip("\n").split("|")
     if len(p)<8 or p[0]<since: continue
+    p[0]=p[0][:8]
     ev.append(p)
 lv=collections.OrderedDict()
 fights=[];cur=None
