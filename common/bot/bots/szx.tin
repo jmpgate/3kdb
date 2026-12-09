@@ -317,7 +317,7 @@
         };
         #if {$botstack_pct > $bot[stack_ww]} {
             #var botstack_wwround {$mip[round]};
-            ww;
+            .stack_ww;
         };
     };
 };

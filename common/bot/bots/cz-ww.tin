@@ -7,7 +7,7 @@
 #var szx_active 1;
 #var szx_swap 50;
 #var szx_v2 1;
-#var szx_glance 1;
+#var szx_glance 0;
 #read common/bot/bots/szx.tin;
 #NOP -- the colossus has two lives: it takes the focus and keeps it until dead (szx_pin). czodiacs has no desecrator mobs.;
 #var szx_pin {colossus};
