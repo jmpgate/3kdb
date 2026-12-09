@@ -163,7 +163,7 @@ touch angel rune;
     #if {"$bot[active]" == "1" && $afww_last} {#undelay {afww_arr};#var afww_lw 2;..};
 } {1};
 
-#NOP -- stack gate (stack.tin): under afww_n zombies the stack does not fight, except in the last room of a level;
+#NOP -- stack gate (stack.tin): under afww_n zombies the stack does not fight or stops fighting, except in the last room of a level;
 #alias {afww_gate} {
     #if {$botstack_vn > 0} {_afww_sign};
     .afww_now;
@@ -182,8 +182,8 @@ touch angel rune;
         };
     };
     #if {"$botstack_fight" == "1"} {#var afww_sk 0;#format afww_t0 {%T}};
-    #NOP -- a fight that has started goes on until the stack itself ends it (under 2), only the start needs afww_n;
-    #if {$botstack_vn < $afww_n && "$botstack_fight" != "1"} {
+    #NOP -- under afww_n zombies the fight ends too (not only does not start): the bot goes searching for more, the last room of a level excepted;
+    #if {$botstack_vn < $afww_n} {
         .afww_now;
         #if {!$afww_last} {#var botstack_ok 0};
     };
