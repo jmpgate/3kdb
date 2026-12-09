@@ -91,6 +91,7 @@ touch angel rune;
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
+#var afww_zs 0;
 
 #class {bot} {close}
 #read common/bot/generic.tin
@@ -126,6 +127,7 @@ touch angel rune;
         _afww_log level-change;
         #format afww_t0 {%T};
         #var afww_sk 0;
+        #var afww_zs 0;
     };
 };
 
@@ -172,8 +174,10 @@ touch angel rune;
     #if {$afww_rn > 0 && !$afww_last && "$botstack_fight" != "1"} {
         #var botstack_ok 0;
     } {
+        #NOP -- only when zombies were seen since the last fight (skipped rooms, arrival or hit lines), otherwise nothing is following and the stop is wasted time;
+        #if {$afww_post == 1 && $afww_zs == 0} {#var afww_post 0};
         #NOP -- first room after a robot room: stop afww_gt seconds so the hunters catch up, the glance then counts the pile here;
-        #if {$afww_post == 1 && "$botstack_fight" != "1" && "$afww_fp" != "1" && !$afww_last} {
+        #if {$afww_post == 1 && $afww_zs == 1 && "$botstack_fight" != "1" && "$afww_fp" != "1" && !$afww_last} {
             #var afww_post 0;
             #var afww_fp 1;
             _afww_log post-robot-gather;
@@ -181,7 +185,7 @@ touch angel rune;
             #delay {afww_postgather} {#var afww_fp 0;_afww_log post-robot-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         };
     };
-    #if {"$botstack_fight" == "1"} {#var afww_sk 0;#format afww_t0 {%T}};
+    #if {"$botstack_fight" == "1"} {#var afww_sk 0;#var afww_zs 0;#format afww_t0 {%T}};
     #NOP -- under afww_n zombies the fight ends too (not only does not start): the bot goes searching for more, the last room of a level excepted;
     #if {$botstack_vn < $afww_n} {
         .afww_now;
@@ -246,6 +250,7 @@ touch angel rune;
             #send {kill zombie};
             #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         } {
+        #var afww_zs 1;
         #math afww_sk {$afww_sk + 1};
         #format afww_nowt {%T};
         #math afww_el {$afww_nowt - $afww_t0};
@@ -307,6 +312,7 @@ touch angel rune;
 
 #NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused.;
 #alias {_afww_gather} {
+    #var afww_zs 1;
     _afww_log gather-trigger gw=$afww_gw;
     #if {"$bot[active]" == "1" && "$bot[paused]" != "1" && "$botstack_fight" != "1" && "$bot[stack]" == "1" && "$afww_gw" != "1"} {
         .afww_now;
