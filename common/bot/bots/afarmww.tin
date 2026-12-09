@@ -209,8 +209,6 @@ touch angel rune;
             #regexp {$room[mobs][$afww_ri][name]} {%*Aegis%*} {#math afww_rn {$afww_rn + 1}};
         };
     };
-    #NOP -- a robot room is never a fight room: the next room after it is where the pile is fought;
-    #if {$afww_rn > 0} {#var afww_post 1};
     #if {$afww_rn > $afww_ecn} {
         #math afww_from {$afww_ecn + 1};
         #loop $afww_from $afww_rn afww_k {#if {$afww_k == 1} {ec robot} {ec robot $afww_k}};
@@ -232,6 +230,11 @@ touch angel rune;
     _afww_log kill %0 fight=$botstack_fight last=$afww_last mobs=&room[mobs][] sk=$afww_sk;
     #if {"$afww_fp" == "1"} {#return};
     #if {$afww_rn > 0 && !$afww_last && "$botstack_fight" != "1"} {
+        #NOP -- a robot room is never a fight or gather room. The zombie here counts as passed, and when the stop (every afww_skmax rooms) falls in a robot room it moves to the next room;
+        #var afww_zs 1;
+        #math afww_sk {$afww_sk + 1};
+        #math afww_skm {$afww_sk % $afww_skmax};
+        #if {$afww_skm == 0} {#var afww_post 1};
         .skip;
         #return;
     };
@@ -316,6 +319,7 @@ touch angel rune;
     _afww_log gather-trigger gw=$afww_gw;
     #if {"$bot[active]" == "1" && "$bot[paused]" != "1" && "$botstack_fight" != "1" && "$bot[stack]" == "1" && "$afww_gw" != "1"} {
         .afww_now;
+        #if {$afww_rn > 0 && !$afww_last} {#var afww_post 1};
         #if {!$afww_last && $afww_rn == 0} {
             #var afww_gw 1;
             _afww_log gather-pause;
