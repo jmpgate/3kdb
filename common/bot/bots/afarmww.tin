@@ -15,8 +15,9 @@
 #NOP -- the target pile, set on every load so an old value in the session does not stay, change it after the bot has started;
 #var afww_n 6;
 #NOP -- arrivals along the path without a stack fight before the bot pauses itself, set on every load;
-#var afww_cap 10;
-#var afww_arrn 0;
+#NOP -- time based safeguard: afww_stall seconds on the path with no stack fight (clock restarts at a fight, a level, a pause) and the bot pauses for you. Set on every load.;
+#var afww_stall 90;
+#format afww_t0 {%T};
 #NOP -- every afww_skmax skipped zombie rooms stop and let the hunters catch up;
 #var afww_skmax 5;
 #var afww_sk 0;
@@ -37,7 +38,7 @@
 #NOP -- quiet seconds in the last room once clear, set on every load;
 #var afww_hold 6;
 #NOP -- gather seconds after a zombie arrival or hit line, set on every load;
-#var afww_gt 4;
+#var afww_gt 6;
 #if {&{afww_exp} == 0} {#list afww_exp create {8;17;22;21;22}};
 
 #class {bot} {kill}
@@ -123,7 +124,7 @@ touch angel rune;
         #var afww_lk 0;
         #showme {<178>afarmww: level $afww_lvl<088>};
         _afww_log level-change;
-        #var afww_arrn 0;
+        #format afww_t0 {%T};
         #var afww_sk 0;
     };
 };
@@ -180,7 +181,7 @@ touch angel rune;
             #delay {afww_postgather} {#var afww_fp 0;_afww_log post-robot-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         };
     };
-    #if {"$botstack_fight" == "1"} {#var afww_arrn 0;#var afww_sk 0};
+    #if {"$botstack_fight" == "1"} {#var afww_sk 0;#format afww_t0 {%T}};
     #NOP -- a fight that has started goes on until the stack itself ends it (under 2), only the start needs afww_n;
     #if {$botstack_vn < $afww_n && "$botstack_fight" != "1"} {
         .afww_now;
@@ -235,7 +236,7 @@ touch angel rune;
         _afww_sign;
         #send {kill %0};
     } {
-        #NOP -- a room with 1 or 2 zombies we walk past. The zombies stand still until they notice us and then trickle in a few seconds later, so every afww_skmax skipped rooms we stop and fight the local one for afww_gt seconds, the hunters catch up, the glance counts the pile. afww_cap skipped rooms in a row with no stack fight pause the bot for you.;
+        #NOP -- a room with 1 or 2 zombies we walk past. The zombies stand still until they notice us and then trickle in a few seconds later, so every afww_skmax skipped rooms we stop and fight the local one for afww_gt seconds, the hunters catch up, the glance counts the pile. afww_stall seconds on the path with no stack fight pause the bot for you.;
         #NOP -- the pile in this room grew since the last stop here (and is at least 3): hunters are still arriving, stop again instead of walking on;
         #if {"$afww_gw" != "1" && "$afww_gvr" == "$bot[curVnum]" && $botstack_vn > $afww_gvn && $botstack_vn >= 3} {
             #var afww_gvn $botstack_vn;
@@ -246,11 +247,13 @@ touch angel rune;
             #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         } {
         #math afww_sk {$afww_sk + 1};
-        #if {$afww_sk >= $afww_cap} {
-            #var afww_sk 0;
-            _afww_log cap-pause;
+        #format afww_nowt {%T};
+        #math afww_el {$afww_nowt - $afww_t0};
+        #if {$afww_el >= $afww_stall} {
+            #format afww_t0 {%T};
+            _afww_log stall-pause el=$afww_el;
             .pause;
-            #showme {<118>afarmww: $afww_cap zombie rooms passed without a stack fight, paused. Look, then .. to go on<088>};
+            #showme {<118>afarmww: $afww_stall seconds on the path without a stack fight, paused. Look, then .. to go on<088>};
         } {
             #math afww_skm {$afww_sk % $afww_skmax};
             #if {$afww_skm == 0 && "$afww_gw" != "1"} {
@@ -320,17 +323,7 @@ touch angel rune;
 #NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
 #action {^%*zombie%*attacking you!%*} {_afww_gather} {3};
 #NOP -- arrivals (the line mobcount.tin also uses, a different pattern so both stay);
-#NOP -- Safeguard: afww_cap (10) arrivals along the path with no stack fight in between pauses the bot for you to evaluate. A fight or a new level resets the count, so does the pause itself, type .. to go on.;
-#alias {_afww_cap} {
-    #math afww_arrn {$afww_arrn + 1};
-    #if {$afww_arrn > $afww_cap && "$botstack_fight" != "1" && "$bot[paused]" != "1"} {
-        .pause;
-        #var afww_arrn 0;
-        _afww_log cap-pause;
-        #showme {<118>afarmww: $afww_cap zombies arrived without a stack fight, paused. Look, then .. to go on<088>};
-    };
-};
-#action {^%*zombie%* arrives hunting%*} {_afww_cap;_afww_gather} {3};
+#action {^%*zombie%* arrives hunting%*} {_afww_gather} {3};
 #action {%i^%*zombie%* you[.!]%*} {_afww_gather} {3};
 
 #class {bot} {close};
