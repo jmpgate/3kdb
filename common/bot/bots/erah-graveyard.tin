@@ -1,6 +1,6 @@
 #NOP -- erah-graveyard: Erah Necropolis Graveyard (start 28838, the gates) whirlwind stack farm, same idea as afarmww. Walk the path, the Dark Priests and Shadowfiends hunt and follow, fight with the stack engine (ww + szx focus swap) at nec_n or more, walk on at fewer to gather more.;
-#NOP -- Path: cover tour of the 22 graveyard rooms from the map (28838 to 28869), ends at 28869, the cave entrance (enter goes to the elven caves). To get back to the gates from 28869 send 4w then 2s (w w w w s s).;
-#NOP -- Blind: Shadowfiends blind you. While blind the bot pauses (no steps, no gather) and szx stops its per round glance (the room list would not refresh anyway). Sight returns: glance on again, bot unpaused with a glance.;
+#NOP -- Path: cover tour of the 22 graveyard rooms from the map (28838 to 28869, the cave entrance) plus the way back, w w w w s s, to the gates 28838. At the end the generic bot loop (5th .add_bot field 1) starts the path again while the loop killed something, .stop ends it. It keeps clearing priests for tomes. The last step is a plain kill room.;
+#NOP -- Blind: Shadowfiends blind you. While blind the bot takes no steps and no gather stop, and szx stops its per round glance (the room list would not refresh anyway). It is NOT paused, the stack engine sends no ww while bot[paused] is 1. Sight returns: glance on again and the flow goes on with a glance.;
 #NOP -- Priest remains: the first kill of a priest drops a tome and leaves remains, remains revive the priest (no tome the second time). Burn them with the corpse list entry bRemains (active 1) to stop revives, leave it off for bigger piles.;
 #NOP -- Knobs: nec_n mobs needed for a stack fight (5), nec_skmax skipped rooms before a gather stop (3), nec_gt gather seconds (5). Set before starting the bot.;
 
@@ -17,7 +17,7 @@
 #showme ---- ERAH NECROPOLIS GRAVEYARD (ww stack farm) ----;
 #showme ----  start in 28838, stack at nec_n ($nec_n) or more, blind aware  ----;
 
-#var {bot[path]} {n;n;n;w;w;s;s;e;n;e;e;n;n;e;s;s;e;n;n;e;s;s};
+#var {bot[path]} {n;n;n;w;w;s;s;e;n;e;e;n;n;e;s;s;e;n;n;e;s;s;w;w;w;w;s;s};
 #var check_room 0;
 
 #NOP -- edged body adapt, like aegis sends touch angel rune at load;
@@ -79,7 +79,6 @@ adapt body edged;
     #if {$nec_blind == 0} {
         #var nec_blind 1;
         #var szx_glance 0;
-        .pause;
     };
 };
 #action {^Sight returns to your eyes, darkness becomes light again.} {
