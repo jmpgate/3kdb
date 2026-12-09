@@ -1,0 +1,37 @@
+#NOP -- erah-alcove: journal from the Necropolis fountain, Sir Tonun in the hidden alcove, the sigil powder. Start in 28869 (end of erah-caves or the graveyard cave entrance). Same stack engine as erah-graveyard, read from that file.;
+#NOP -- Path: 28869 to the Center of the Necropolis 28858 (the fountain, ex fountain gives the journal), north along the pathway, the hint line from the orb (the urge to search the pathway) shows in the room with the hidden alcove, it differs per run so the bot reacts to the line, then back south to 28857 (Beyond the Graveyard, the sigil tree room where the powder is sprinkled next).;
+#NOP -- Alcove run (once, al_state 0 to 2): pause, search pathway, enter, w (the knight), give journal to knight, open powder, e, out, resume. Needs the journal first (discover a small journal). Delays al_t seconds apart, knob.;
+
+#read common/bot/bots/erah-graveyard.tin;
+#class {bot} {open};
+
+#showme ---- ERAH ALCOVE (journal, knight, powder) ----;
+
+#var {bot[path]} {w;w;n;w;n;n;{ex fountain;n};n;n;n;s;s;s;s};
+#NOP -- generic.tin expanded bot[path] into bot[steps] when the graveyard file loaded it, expand the new path (not when resuming a bot);
+#if {!$botResume} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
+
+#var al_state 0;
+#var al_j 0;
+#var al_t 2;
+#action {discover a small journal} {#var al_j 1} {3};
+#action {^the urge to search the pathway more closely.} {_al_hint} {3};
+#alias {_al_hint} {
+    #if {$al_state == 0 && $al_j == 1} {
+        #var al_state 1;
+        .pause;
+        search pathway;
+        #math al_d1 {$al_t * 1};
+        #math al_d2 {$al_t * 2};
+        #math al_d3 {$al_t * 4};
+        #math al_d4 {$al_t * 5};
+        #math al_d5 {$al_t * 6};
+        #delay {al_a} {enter;w} {$al_d1};
+        #delay {al_b} {give journal to knight} {$al_d2};
+        #delay {al_c} {open powder} {$al_d3};
+        #delay {al_d} {e;out} {$al_d4};
+        #delay {al_e} {#var al_state 2;#if {"$bot[active]" == "1"} {..}} {$al_d5};
+    };
+};
+
+#class {bot} {close};

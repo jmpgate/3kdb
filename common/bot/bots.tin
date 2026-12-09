@@ -444,6 +444,7 @@
 .add_bot {knights} {knights} {Knights of Erah Training} {28795} {0} {0};
 .add_bot {erah-graveyard} {erah-graveyard} {Erah Necropolis Graveyard: whirlwind stack farm, blind aware, loops back to 28838 (cable)} {28838} {1} {0};
 .add_bot {erah-caves} {erah-caves} {Erah Necropolis caves: elves, torch key, ww stack, start in 28869 (cable)} {28869} {1} {0};
+.add_bot {erah-alcove} {erah-alcove} {Erah Necropolis alcove: fountain journal, knight, powder, start in 28869 (cable)} {28869} {0} {0};
 .add_bot {banshees} {banshees} {Banshee's Lair: Levels 1-4} {27705} {1} {0};
 .add_bot {banshees12} {banshees12} {Banshee's Lair: Levels 1-2} {27705} {1} {0};
 .add_bot {banshees2} {banshees2} {Banshee's Lair: Level 2} {27713} {1} {0};
