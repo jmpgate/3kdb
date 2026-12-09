@@ -1,0 +1,25 @@
+#NOP -- erah-caves: Erah Necropolis dimly lit cave (elves), start in 28869 (the graveyard cave entrance, where erah-graveyard ends). Same stack engine as erah-graveyard (ww at nec_n or more mobs, blind aware, szx swap), read from that file.;
+#NOP -- Path: enter, east to the deadend 28878 (the hunters follow, the stack fights there), then back west searching the torches of each room until the key is found (a search group before each step back), out to 28869. The key is given to the steed by the game.;
+#NOP -- A mob in the room blocks the search (The dark elf stands in your way), the bot clears the room before it steps so this is rare, a missed room is searched again on the next loop. With the key found the searches stop. cv_key 0 on every start.;
+
+#read common/bot/bots/erah-graveyard.tin;
+#class {bot} {open};
+
+#showme ---- ERAH NECROPOLIS CAVES (elves, torch key) ----;
+
+#var {bot[path]} {enter;e;se;e;e;ne;e;s;{.cvs;n};{.cvs;w};{.cvs;sw};{.cvs;w};{.cvs;w};{.cvs;nw};{.cvs;w};out};
+
+#NOP -- generic.tin expanded bot[path] into bot[steps] when the graveyard file loaded it, expand the new path (not when resuming a bot);
+#if {!$botResume} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
+
+#list botmobs clear;
+#list botmobs add {{{long} {Dark Elf} {target} {elf}}};
+#list botmobs add {{{long} {Dark Mage} {target} {mage}}};
+#NOP -- generic.tin copied botmobs to bot[mobs] when the graveyard file loaded it, copy again after the change;
+#var bot[mobs] $botmobs;
+
+#var cv_key 0;
+#alias {.cvs} {#if {$cv_key == 0} {search torch}};
+#action {^You grab the key and decide to hang onto it.} {#var cv_key 1} {3};
+
+#class {bot} {close};
