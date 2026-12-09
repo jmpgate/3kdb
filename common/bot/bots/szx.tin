@@ -102,7 +102,12 @@
         #regexp {$szx_gnm} {%* \(%*} {#var szx_gnm {&1}};
         #regexp {$szx_gnm} {%* !%*} {#var szx_gnm {&1}};
         #replace szx_gnm { attacking you!} {};
-        #if {"$szx_gnm" != ""} {.szx_gl {$szx_gnm} {$szx_gtmp}};
+        #NOP -- identical mobs are collapsed into one line with a count suffix, A Ripper [wounded] [73%] attacking you! {2}: feed one entry per mob, else the second mob keeps a stale hp and the pair looks unequal or unseen.;
+        #var szx_gcn 1;
+        #regexp {%1} {! \{{[0-9]+}\}$} {#var szx_gcn {&1}};
+        #if {"$szx_gnm" != ""} {
+            #loop 1 $szx_gcn szx_gci {.szx_gl {$szx_gnm} {$szx_gtmp}};
+        };
     };
     #if {$szx_lncount < 40} {
         #math szx_lncount {$szx_lncount + 1};
