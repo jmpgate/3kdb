@@ -1,7 +1,7 @@
 #NOP -- erah-graveyard: Erah Necropolis Graveyard (start 28838, the gates) whirlwind stack farm, same idea as afarmww. Walk the path, the Dark Priests and Shadowfiends hunt and follow, fight with the stack engine (ww + szx focus swap) at nec_n or more, walk on at fewer to gather more.;
 #NOP -- Path: cover tour of the 22 graveyard rooms from the map (28838 to 28869, the cave entrance) plus the way back, w w w w s s, to the gates 28838. At the end the generic bot loop (5th .add_bot field 1) starts the path again while the loop killed something, .stop ends it. It keeps clearing priests for tomes. The last step is a plain kill room.;
 #NOP -- Blind: Shadowfiends blind you. While blind the bot takes no steps and no gather stop, and szx stops its per round glance (the room list would not refresh anyway). It is NOT paused, the stack engine sends no ww while bot[paused] is 1. Sight returns: glance on again and the flow goes on with a glance.;
-#NOP -- Priest remains: the first kill of a priest drops a tome and leaves remains, remains revive the priest (no tome the second time). Burn them with the corpse list entry bRemains (active 1) to stop revives, leave it off for bigger piles.;
+#NOP -- Priest remains: the first kill of a priest drops a tome and leaves remains, remains revive the priest (no tome the second time). nec_burn 1 adds the corpse list entry bRemains (burn remains) when the bot loads, that stops revives. Default 0 leaves it alone, extra priests are more xp. To turn it off again send corpsetrig- bRemains.;
 #NOP -- Knobs: nec_n mobs needed for a stack fight (5), nec_skmax skipped rooms before a gather stop (3), nec_gt gather seconds (5). Set before starting the bot.;
 
 #var nec_n 5;
@@ -10,6 +10,9 @@
 #var nec_sk 0;
 #var nec_blind 0;
 #var nec_last 0;
+#NOP -- burn priest remains (0 off, 1 on), set before starting the bot, an old value is kept;
+#if {&{nec_burn} == 0} {#var nec_burn 0};
+#if {$nec_burn == 1} {corpsetrig+ bRemains};
 
 #class {bot} {kill}
 #class {bot} {open}
