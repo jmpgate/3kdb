@@ -1,0 +1,221 @@
+#NOP -- v-farm: Hotel Transylvania herding only (isolated from v-ww, the fighting bot). Walks the path out of combat and pushes a lone mob with [su until it leaves, rooms with 2 or more mobs are left alone.;
+#NOP -- The farm ends at the end of the path, v-ww is the fight pass. Log: chars/cable/private/vfw.log (room, mob, casts, result, direction, stamina before and after).;
+#NOP -- Knobs: vfw_gap seconds between casts (1), vfw_cap casts per mob, vfw_floor stamina percent below which the push waits and re-checks every 5 seconds.;
+#read common/bot/bots/vamps.tin;
+#class {bot} {open};
+#var vfw_cap 6;
+#var vfw_gap 1;
+#var vfw_floor 40;
+#var vfw_pm {};
+#var vfw_pt 0;
+#var vfw_here 0;
+#var vfw_dir {};
+#var vfw_st0 0;
+#NOP -- Mob tally per room, vfw_loc[vnum] = mobs believed there (vfw_ex is the exits by direction word, generated from the map). A room is set to the real count each time the bot arrives in it.;
+#NOP -- A push takes 1 from the room and gives 1 to the room at the end of the exit, a room never seen counts as 1 (1 mob per room at spawn). Changes are appended to chars/cable/private/vfw_loc.tin, last line wins, read back at load. vloc shows the tally.;
+#var vfw_ex[26417] {{up}{1851}{southeast}{26437}{south}{26438}{east}{26439}};
+#var vfw_ex[26437] {{northwest}{26417}{north}{26439}{northeast}{26441}{east}{26440}{south}{26457}{west}{26438}{southeast}{26456}};
+#var vfw_ex[26438] {{north}{26417}{northeast}{26439}{east}{26437}{south}{26458}};
+#var vfw_ex[26439] {{west}{26417}{south}{26437}{southwest}{26438}{southeast}{26440}{east}{26441}};
+#var vfw_ex[26440] {{northwest}{26439}{north}{26441}{northeast}{26442}{east}{26454}{south}{26456}{west}{26437}{southwest}{26457}{southeast}{26455}};
+#var vfw_ex[26441] {{west}{26439}{southwest}{26437}{south}{26440}{east}{26442}};
+#var vfw_ex[26442] {{west}{26441}{southwest}{26440}{southeast}{26443}{east}{26444}};
+#var vfw_ex[26443] {{northwest}{26442}{north}{26444}{east}{26447}{south}{26452}{west}{26454}{southwest}{26455}{southeast}{26451}};
+#var vfw_ex[26444] {{west}{26442}{south}{26443}{east}{26445}};
+#var vfw_ex[26445] {{west}{26444}{southeast}{26446}{south}{26447}{east}{26448}};
+#var vfw_ex[26446] {{northwest}{26445}{north}{26448}{east}{26449}{west}{26447}};
+#var vfw_ex[26447] {{north}{26445}{northeast}{26448}{east}{26446}{south}{26451}{west}{26443}{southwest}{26452}{southeast}{26453}};
+#var vfw_ex[26448] {{west}{26445}{south}{26446}{southwest}{26447}{southeast}{26449}{east}{26450}};
+#var vfw_ex[26449] {{northwest}{26448}{west}{26446}};
+#var vfw_ex[26450] {{west}{26448}};
+#var vfw_ex[26451] {{north}{26447}{northwest}{26443}{west}{26452}{south}{26466}};
+#var vfw_ex[26452] {{northeast}{26447}{north}{26443}{west}{26455}{east}{26451}};
+#var vfw_ex[26453] {{northwest}{26447}{east}{26467}};
+#var vfw_ex[26454] {{east}{26443}{southwest}{26456}{west}{26440}{south}{26455}};
+#var vfw_ex[26455] {{northeast}{26443}{north}{26454}{northwest}{26440}{south}{26464}{east}{26452}};
+#var vfw_ex[26456] {{northeast}{26454}{north}{26440}{northwest}{26437}{west}{26457}{south}{26461}{southwest}{26460}};
+#var vfw_ex[26457] {{northeast}{26440}{north}{26437}{west}{26458}{south}{26460}{southeast}{26461}{east}{26456}};
+#var vfw_ex[26458] {{north}{26438}{south}{26459}{east}{26457}};
+#var vfw_ex[26459] {{north}{26458}{south}{26500}};
+#var vfw_ex[26460] {{north}{26457}{northeast}{26456}{east}{26461}{south}{26465}};
+#var vfw_ex[26461] {{northwest}{26457}{north}{26456}{south}{26462}{west}{26460}{southeast}{26463}{east}{26464}};
+#var vfw_ex[26462] {{north}{26461}{east}{26463}{south}{26498}{west}{26465}{southwest}{26499}{southeast}{26491}};
+#var vfw_ex[26463] {{northwest}{26461}{southeast}{26489}{east}{26493}{northeast}{26496}{north}{26464}{south}{26491}{west}{26462}{southwest}{26498}};
+#var vfw_ex[26464] {{west}{26461}{north}{26455}{southeast}{26493}{east}{26496}{south}{26463}};
+#var vfw_ex[26465] {{north}{26460}{east}{26462}{south}{26499}{west}{26500}{southeast}{26498}};
+#var vfw_ex[26466] {{north}{26451}{southwest}{26493}{west}{26496}{south}{26494}};
+#var vfw_ex[26467] {{west}{26453}{east}{26468}};
+#var vfw_ex[26468] {{west}{26467}{southeast}{26469}};
+#var vfw_ex[26469] {{northwest}{26468}{southwest}{26470}{south}{26471}{southeast}{26472}};
+#var vfw_ex[26470] {{northeast}{26469}{southeast}{26473}{east}{26471}};
+#var vfw_ex[26471] {{north}{26469}{west}{26470}{south}{26473}{east}{26472}};
+#var vfw_ex[26472] {{northwest}{26469}{west}{26471}{southwest}{26473}{east}{26474}};
+#var vfw_ex[26473] {{northwest}{26470}{north}{26471}{northeast}{26472}{southeast}{26478}{south}{26477}{southwest}{26480}};
+#var vfw_ex[26474] {{west}{26472}{southwest}{26475}{south}{26476}};
+#var vfw_ex[26475] {{northeast}{26474}{east}{26476}{southwest}{26477}{south}{26478}};
+#var vfw_ex[26476] {{north}{26474}{west}{26475}};
+#var vfw_ex[26477] {{northeast}{26475}{east}{26478}{north}{26473}{south}{26479}{west}{26480}{southwest}{26481}};
+#var vfw_ex[26478] {{north}{26475}{southwest}{26479}{west}{26477}{northwest}{26473}};
+#var vfw_ex[26479] {{northeast}{26478}{north}{26477}{northwest}{26480}{west}{26481}{east}{26483}};
+#var vfw_ex[26480] {{east}{26477}{northeast}{26473}{south}{26481}{southwest}{26482}{southeast}{26479}};
+#var vfw_ex[26481] {{northeast}{26477}{north}{26480}{east}{26479}{west}{26482}};
+#var vfw_ex[26482] {{northeast}{26480}{east}{26481}{west}{26484}};
+#var vfw_ex[26483] {{west}{26479}{east}{26519}};
+#var vfw_ex[26484] {{east}{26482}{west}{26485}};
+#var vfw_ex[26485] {{east}{26484}{southwest}{26486}{west}{26487}{northwest}{26488}};
+#var vfw_ex[26486] {{northeast}{26485}{northwest}{26492}{west}{26503}{north}{26487}{south}{26512}{southwest}{26511}{southeast}{26513}{east}{26514}};
+#var vfw_ex[26487] {{east}{26485}{north}{26488}{northwest}{26490}{west}{26492}{southwest}{26503}{south}{26486}};
+#var vfw_ex[26488] {{southeast}{26485}{north}{26489}{south}{26487}{west}{26490}{northwest}{26491}{southwest}{26492}};
+#var vfw_ex[26489] {{south}{26488}{north}{26493}{west}{26491}{northwest}{26463}{southwest}{26490}{northeast}{26494}{east}{26495}};
+#var vfw_ex[26490] {{east}{26488}{northeast}{26489}{north}{26491}{south}{26492}{southeast}{26487}};
+#var vfw_ex[26491] {{southeast}{26488}{east}{26489}{northeast}{26493}{north}{26463}{northwest}{26462}{west}{26498}{south}{26490}};
+#var vfw_ex[26492] {{northeast}{26488}{north}{26490}{south}{26503}{west}{26504}{southeast}{26486}{east}{26487}};
+#var vfw_ex[26493] {{south}{26489}{north}{26496}{west}{26463}{northwest}{26464}{southwest}{26491}{southeast}{26495}{northeast}{26466}{east}{26494}};
+#var vfw_ex[26494] {{southwest}{26489}{west}{26493}{northwest}{26496}{north}{26466}{south}{26495}{east}{26497}};
+#var vfw_ex[26495] {{west}{26489}{northwest}{26493}{north}{26494}{northeast}{26497}};
+#var vfw_ex[26496] {{south}{26493}{west}{26464}{southwest}{26463}{southeast}{26494}{east}{26466}};
+#var vfw_ex[26497] {{west}{26494}{southwest}{26495}};
+#var vfw_ex[26498] {{northeast}{26463}{north}{26462}{northwest}{26465}{west}{26499}{south}{26502}{southwest}{26501}{east}{26491}};
+#var vfw_ex[26499] {{northeast}{26462}{north}{26465}{northwest}{26500}{south}{26501}{southeast}{26502}{east}{26498}};
+#var vfw_ex[26500] {{east}{26465}{southeast}{26499}{north}{26459}};
+#var vfw_ex[26501] {{north}{26499}{northeast}{26498}{southeast}{26504}{east}{26502}{south}{26505}};
+#var vfw_ex[26502] {{northwest}{26499}{north}{26498}{south}{26504}{west}{26501}{southwest}{26505}};
+#var vfw_ex[26503] {{north}{26492}{northwest}{26504}{west}{26510}{south}{26511}{southwest}{26509}{southeast}{26512}{northeast}{26487}{east}{26486}};
+#var vfw_ex[26504] {{east}{26492}{north}{26502}{west}{26505}{northwest}{26501}{southwest}{26506}{southeast}{26503}};
+#var vfw_ex[26505] {{east}{26504}{northeast}{26502}{north}{26501}{south}{26506}};
+#var vfw_ex[26506] {{northeast}{26504}{north}{26505}{south}{26507}{west}{26508}{southeast}{26509}{east}{26510}};
+#var vfw_ex[26507] {{north}{26506}{northwest}{26508}{northeast}{26510}{east}{26509}};
+#var vfw_ex[26508] {{east}{26506}{southeast}{26507}};
+#var vfw_ex[26509] {{northwest}{26506}{west}{26507}{north}{26510}{northeast}{26503}{east}{26511}};
+#var vfw_ex[26510] {{west}{26506}{southwest}{26507}{south}{26509}{southeast}{26511}{east}{26503}};
+#var vfw_ex[26511] {{northwest}{26510}{north}{26503}{northeast}{26486}{west}{26509}{east}{26512}};
+#var vfw_ex[26512] {{northwest}{26503}{north}{26486}{west}{26511}{east}{26513}{northeast}{26514}};
+#var vfw_ex[26513] {{northwest}{26486}{west}{26512}{north}{26514}{east}{26515}{northeast}{26516}};
+#var vfw_ex[26514] {{west}{26486}{southwest}{26512}{south}{26513}{southeast}{26515}{east}{26516}};
+#var vfw_ex[26515] {{west}{26513}{northwest}{26514}{north}{26516}{northeast}{26517}};
+#var vfw_ex[26516] {{southwest}{26513}{west}{26514}{south}{26515}{east}{26517}};
+#var vfw_ex[26517] {{west}{26516}{southwest}{26515}{east}{26518}};
+#var vfw_ex[26518] {{west}{26517}};
+#var vfw_ex[26519] {{west}{26483}{east}{26520}};
+#var vfw_ex[26520] {{west}{26519}{east}{26521}};
+#var vfw_ex[26521] {{west}{26520}};
+#script {vfw_chk} {test -f chars/cable/private/vfw_loc.tin && echo yes || echo no};
+#if {"$vfw_chk[1]" == "yes"} {#read chars/cable/private/vfw_loc.tin};
+#alias {_vfw_set} {
+    #var vfw_loc[%1] {%2};
+    #line log {chars/cable/private/vfw_loc.tin} {#var vfw_loc[%1] {%2}};
+};
+#NOP -- .botStopWalking of generic.tin plus the tally of the room just entered.;
+#alias {.botStopWalking} {
+    #map get roomvnum bot[curVnum];
+    #var bot[walk] 0;
+    #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+    #if {&vfw_ex[$bot[curVnum]] > 0} {_vfw_set {$bot[curVnum]} {&room[mobs][]}};
+};
+#alias {_vfw_tally} {
+    #var vfw_to {$vfw_ex[$vfw_here][$vfw_dir]};
+    #if {"$vfw_to" != ""} {
+        #if {&vfw_loc[$vfw_here] == 0} {#var vfw_loc[$vfw_here] 1};
+        #if {&vfw_loc[$vfw_to] == 0} {#var vfw_loc[$vfw_to] 1};
+        #math vfw_a {$vfw_loc[$vfw_here] - 1};
+        #math vfw_b {$vfw_loc[$vfw_to] + 1};
+        _vfw_set {$vfw_here} {$vfw_a};
+        _vfw_set {$vfw_to} {$vfw_b};
+    };
+};
+#alias {vloc} {
+    #var vfw_tot 0;
+    #var vfw_st {};
+    #foreach {*vfw_loc[]} {vfw_k} {
+        #math vfw_tot {$vfw_tot + $vfw_loc[$vfw_k]};
+        #if {$vfw_loc[$vfw_k] >= 2} {#var vfw_st {$vfw_st $vfw_k:$vfw_loc[$vfw_k]}};
+    };
+    #showme vloc: &vfw_loc[] rooms known, $vfw_tot mobs, stacks of 2 or more:$vfw_st;
+};
+#alias {_vfw_pct} {
+    #var vfw_pct 100;
+    #if {&{my[gp2][max]} > 0} {#if {$my[gp2][max] > 0} {#math vfw_pct {$my[gp2][current] * 100 / $my[gp2][max]}}};
+};
+#NOP -- kill is the bot flow's attack. Pass 2 sends it as is. Pass 1 pushes a lone mob and skips a room with 2 or more.;
+#alias {kill} {
+    #if {"$vfw_pm" == ""} {
+        #if {&room[mobs][] == 1} {_vfw_push {%0}} {.skip};
+    };
+};
+#alias {_vfw_push} {
+    .pause;
+    #map get roomvnum vfw_here;
+    #var vfw_pm {%1};
+    #var vfw_pt 0;
+    #var vfw_dir {};
+    _vfw_pct;
+    #var vfw_st0 $my[gp2][current];
+    _vfw_cast;
+};
+#alias {_vfw_cast} {
+    #if {"$vfw_pm" != ""} {
+        _vfw_pct;
+        #if {$vfw_pct < $vfw_floor} {
+            #delay {vfw_cast} {#if {"$vfw_pm" != ""} {_vfw_cast}} {5};
+        } {
+            #if {$vfw_pt >= $vfw_cap} {
+                _vfw_done {failed};
+            } {
+                #send {[su $vfw_pm};
+                #math vfw_pt {$vfw_pt + 1};
+                #delay {vfw_cast} {#if {"$vfw_pm" != ""} {_vfw_cast}} {$vfw_gap};
+            };
+        };
+    };
+};
+#alias {_vfw_done} {
+    #undelay {vfw_cast};
+    #line log {chars/cable/private/vfw.log} {room $vfw_here mob $vfw_pm casts $vfw_pt result %1 dir $vfw_dir st $vfw_st0 to $my[gp2][current]};
+    #if {"%1" == "moved"} {_vfw_tally};
+    #var vfw_pm {};
+    #delay {vfw_go} {#if {"$bot[active]" == "1"} {..}} {1};
+};
+#NOP -- The mob named in a leaves line (its target keyword) is the success, players leaving are ignored.;
+#action {%* leaves %w.} {
+    #if {"$vfw_pm" != ""} {
+        #regexp {%1} {%i$vfw_pm} {#var vfw_dir {%2};_vfw_done {moved}};
+    };
+} {5};
+#action {%* is immune to your suggestion!} {
+    #if {"$vfw_pm" != ""} {_vfw_done {immune}};
+} {5};
+#NOP -- End of the path: decide from the tally whether another sweep is worth it. Each lone mob (a room with 1) has a chance that one random push lands next to a room that already holds a mob: neighbours with 1 or more mobs divided by exits.;
+#NOP -- The chances add up to the expected number of lone mobs that join a stack. Loop again while that is at least vfw_minexp percent (100 = one mob) and fewer than vfw_maxloops sweeps ran. The sweep starts again at step 1, the arrival in 1900 takes it.;
+#var vfw_loops 1;
+#var vfw_maxloops 3;
+#var vfw_minexp 100;
+#alias {_vfw_decide} {
+    #var vfw_lone 0;
+    #var vfw_exp 0;
+    #foreach {*vfw_loc[]} {vfw_k} {
+        #if {$vfw_loc[$vfw_k] == 1} {
+            #math vfw_lone {$vfw_lone + 1};
+            #var vfw_d 0;
+            #var vfw_j 0;
+            #foreach {*vfw_ex[$vfw_k][]} {vfw_w} {
+                #math vfw_d {$vfw_d + 1};
+                #var vfw_nb {$vfw_ex[$vfw_k][$vfw_w]};
+                #if {&vfw_loc[$vfw_nb] > 0} {#if {$vfw_loc[$vfw_nb] >= 1} {#math vfw_j {$vfw_j + 1}}};
+            };
+            #if {$vfw_d > 0} {#math vfw_exp {$vfw_exp + 100 * $vfw_j / $vfw_d}};
+        };
+    };
+};
+#alias {.botComplete} {
+    _vfw_decide;
+    #if {$vfw_loops < $vfw_maxloops && $vfw_lone > 0 && $vfw_exp >= $vfw_minexp} {
+        #math vfw_loops {$vfw_loops + 1};
+        #var bot[step] 1;
+        #echo {<dfa>V FARM: $vfw_lone lone mobs, expected joins $vfw_exp percent of one mob, sweep $vfw_loops<088>};
+    } {
+        #echo {<dfa>V FARM: done after $vfw_loops sweeps, $vfw_lone lone mobs left, expected joins $vfw_exp percent. Start v-ww to fight<088>};
+        .stop;
+    };
+};
+#NOP -- generic .stop does not know the vfw timers, they only run guarded code so a late one does nothing.;
+#class {bot} {close};

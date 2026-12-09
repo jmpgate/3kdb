@@ -1,0 +1,21 @@
+#NOP -- v-ww: Hotel Transylvania (vamps) fight pass after v-farm. Same path and mobs as vamps, whirlwind stack on 2+ mobs plus the szx focus swap, like mj-ww and cz-ww. Customize the hitting here.;
+#read common/bot/bots/vamps.tin;
+#class {bot} {open};
+#var bot[stack] 1;
+#NOP -- No looks at the mobs in this bot (cable react.tin honors bot[nolook]), the swap kills every round would spam them and adapt body would flip between mob types.;
+#var bot[nolook] 1;
+#NOP -- Adapt body: no looks, the damage type of each mob comes from the chart that dmgtype learns from the color of the mob hit verbs. The first stack check in a room sets _adapt_body once to the type most mobs there do. No types are seeded yet for vampires and the hotel zombies, they are learned in the first fights (dt prints the chart, dtcolor teaches a color).;
+#read common/dmgtype.tin;
+dmgtype on;
+#var vww_abvn 0;
+#alias {vww_gate} {
+    #map get roomvnum vww_gv;
+    #if {"$vww_abvn" != "$vww_gv"} {#var vww_abvn $vww_gv;dtroom};
+};
+#var bot[stack_gate] vww_gate;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
+#class {bot} {close};

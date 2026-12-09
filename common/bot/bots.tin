@@ -352,7 +352,9 @@
 .add_bot {treehouse-purple} {treehouse-purple} {Treehouse - Make Purple Ring (HP & SP regen)} {25462} {0} {0} {chaos, dungeon};
 .add_bot {chessboard} {chessboard} {Chessboard} {1209} {1} {0} {chaos, dungeon};
 .add_bot {hoteltrans} {hoteltrans} {Hotel Transylvania} {1850} {0} {0} {chaos, dungeon};
-.add_bot {hoteltrans2} {hoteltrans2} {Hotel Transylvania - Basement} {26417} {0} {0} {chaos, dungeon};
+.add_bot {vamps} {vamps} {Hotel Transylvania - Basement (vampires and zombie staff)} {26417} {0} {0} {chaos, dungeon};
+.add_bot {v-farm} {v-farm} {Hotel Transylvania farm: herd lone mobs into stacks with [su, no fighting (cable)} {26417} {0} {0};
+.add_bot {v-ww} {v-ww} {Hotel Transylvania fight: whirlwind stack on 2+ mobs, run after v-farm (cable)} {26417} {0} {0};
 .add_bot {hoteltrans3} {hoteltrans3} {Hotel Transylvania - Vamps + Zombies} {1850} {0} {0} {chaos, dungeon};
 .add_bot {angels} {angels} {Tree of Life} {24584} {0} {0} {chaos};
 .add_bot {angels} {angels2} {Tree of Life v2.0} {24606} {0} {0} {chaos};
