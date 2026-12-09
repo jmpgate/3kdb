@@ -122,9 +122,13 @@
                 };
             };
             #var szx_gtot 0;
+            #NOP -- the hp line name can carry the article too (A chubby vampire, 2026-12-09), the room name side drops it below, after the same name count is made;
+            #replace {szx_gname} {^A } {};
+            #replace {szx_gname} {^An } {};
             #foreach {$szx_keyl} szx_gk {
                 #var szx_nm {$szx_name[$szx_gk]};
                 #replace {szx_nm} {^A } {};
+                #replace {szx_nm} {^An } {};
                 #NOP -- zodiac mobs carry tags like (adamant) in the room name, the hp line name stops before them (live 2026-12-08, Deva of Ganesha stuck at 100);
                 #replace {szx_nm} { (%*} {};
                 #NOP -- the mob line may carry a count suffix the room list drops, so a name followed by a space matches too;

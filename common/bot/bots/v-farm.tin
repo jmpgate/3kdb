@@ -3,6 +3,13 @@
 #NOP -- Knobs: vfw_gap seconds between casts (1), vfw_cap casts per mob, vfw_floor stamina percent below which the push waits and re-checks every 5 seconds.;
 #read common/bot/bots/vamps.tin;
 #class {bot} {open};
+#NOP -- vampires only: the hotel zombie staff (bell hop, waiter, cook) are not targets here, not herded and not fought.;
+#list botmobs clear;
+#list botmobs add {{{long} {An ugly vampire} {target} {vampire}}};
+#list botmobs add {{{long} {A buff vampire} {target} {vampire}}};
+#list botmobs add {{{long} {A chubby vampire} {target} {vampire}}};
+#NOP -- generic.tin copied botmobs to bot[mobs] when vamps.tin loaded it, copy again after the change;
+#var bot[mobs] $botmobs;
 #var vfw_cap 6;
 #var vfw_gap 1;
 #var vfw_floor 40;

@@ -1,6 +1,13 @@
 #NOP -- v-ww: Hotel Transylvania (vamps) fight pass after v-farm. Same path and mobs as vamps, whirlwind stack on 2+ mobs plus the szx focus swap, like mj-ww and cz-ww. Customize the hitting here.;
 #read common/bot/bots/vamps.tin;
 #class {bot} {open};
+#NOP -- vampires only: the hotel zombie staff (bell hop, waiter, cook) are not targets here, not herded and not fought.;
+#list botmobs clear;
+#list botmobs add {{{long} {An ugly vampire} {target} {vampire}}};
+#list botmobs add {{{long} {A buff vampire} {target} {vampire}}};
+#list botmobs add {{{long} {A chubby vampire} {target} {vampire}}};
+#NOP -- generic.tin copied botmobs to bot[mobs] when vamps.tin loaded it, copy again after the change;
+#var bot[mobs] $botmobs;
 #var bot[stack] 1;
 #NOP -- No looks at the mobs in this bot (cable react.tin honors bot[nolook]), the swap kills every round would spam them and adapt body would flip between mob types.;
 #var bot[nolook] 1;
