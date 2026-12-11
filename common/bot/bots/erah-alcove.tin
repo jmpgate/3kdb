@@ -9,7 +9,7 @@
 
 #var {bot[path]} {w;w;n;w;n;n;{ex fountain;n};n;n;n;s;s;s;s};
 #NOP -- generic.tin expanded bot[path] into bot[steps] when the graveyard file loaded it, expand the new path (not when resuming a bot);
-#if {!$botResume} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
+#if {"$botResume" != "1"} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
 
 #var al_state 0;
 #var al_j 0;

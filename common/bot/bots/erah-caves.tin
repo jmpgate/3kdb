@@ -10,7 +10,7 @@
 #var {bot[path]} {enter;e;se;e;e;ne;e;s;{.cvs;n};{.cvs;w};{.cvs;sw};{.cvs;w};{.cvs;w};{.cvs;nw};{.cvs;w};out};
 
 #NOP -- generic.tin expanded bot[path] into bot[steps] when the graveyard file loaded it, expand the new path (not when resuming a bot);
-#if {!$botResume} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
+#if {"$botResume" != "1"} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
 
 #list botmobs clear;
 #list botmobs add {{{long} {Dark Elf} {target} {elf}}};
