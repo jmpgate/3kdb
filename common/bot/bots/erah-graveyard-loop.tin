@@ -1,0 +1,3 @@
+#NOP -- erah-graveyard-loop: erah-graveyard with the way back to the gates 28838 added, for looping (registered with the loop on). Plain erah-graveyard ends at the cave entrance 28869.;
+#var nec_return 1;
+#read common/bot/bots/erah-graveyard.tin;

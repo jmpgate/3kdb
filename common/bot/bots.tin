@@ -441,7 +441,8 @@
 .add_bot {icyblue} {icyblue} {Icy Blue} {23844} {0} {0};
 .add_bot {icy} {icy} {Icy Blue, ice women only, burn and get ring (cable)} {23844} {0} {0};
 .add_bot {knights} {knights} {Knights of Erah Training} {28795} {0} {0};
-.add_bot {erah-graveyard} {erah-graveyard} {Erah Necropolis Graveyard: whirlwind stack farm, blind aware, loops back to 28838 (cable)} {28838} {1} {0};
+.add_bot {erah-graveyard} {erah-graveyard} {Erah Necropolis Graveyard: whirlwind stack farm, blind aware, ends at the cave entrance 28869 (cable)} {28838} {0} {0};
+.add_bot {erah-graveyard-loop} {erah-graveyard-loop} {Erah Necropolis Graveyard: same, loops back to the gates 28838 (cable)} {28838} {1} {0};
 .add_bot {erah-caves} {erah-caves} {Erah Necropolis caves: elves, torch key, ww stack, start in 28869 (cable)} {28869} {1} {0};
 .add_bot {erah-alcove} {erah-alcove} {Erah Necropolis alcove: fountain journal, knight, powder, start in 28869 (cable)} {28869} {0} {0};
 .add_bot {banshees} {banshees} {Banshee's Lair: Levels 1-4} {27705} {1} {0};
