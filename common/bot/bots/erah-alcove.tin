@@ -7,7 +7,11 @@
 
 #showme ---- ERAH ALCOVE (journal, knight, powder) ----;
 
-#var {bot[path]} {w;w;n;w;n;n;{ex fountain;n};n;n;n;s;s;s;s};
+#NOP -- The journal comes from search fountain IN the Center room 28858 (map note Step 4), so step n into it first, then search and go on. The old path examined the fountain one room early in 28857;
+#var {bot[path]} {w;w;n;w;n;n;n;{search fountain;n};n;n;s;s;s;s};
+#NOP -- Fight what the walk meets: nec_skmax 1 makes the graveyard kill alias stop and kill in every room with a listed mob (it skipped them 2 of 3 rooms), nec_gt is the gather wait after the kill, 5 or more mobs still go to the ww stack;
+#var nec_skmax 1;
+#var nec_gt 3;
 #NOP -- generic.tin expanded bot[path] into bot[steps] when the graveyard file loaded it, expand the new path (not when resuming a bot);
 #if {"$botResume" != "1"} {#var bot[step] 1;#list bot[steps] create {$bot[path]}};
 
