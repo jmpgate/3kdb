@@ -22,4 +22,7 @@
 #alias {.cvs} {#if {$cv_key == 0} {search torch}};
 #action {^You grab the key and decide to hang onto it.} {#var cv_key 1} {3};
 
+#NOP -- A trip on the bricks fails the move (the elves also make it likelier). The step counter already moved on when the move was sent, so take one back, the room redisplay then sends the same step again. Works going east and coming back west;
+#action {^You trip on one of the bricks as you traverse the cave.} {#if {$bot[step] > 1} {#math bot[step] {$bot[step] - 1}}} {3};
+
 #class {bot} {close};
