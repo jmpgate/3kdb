@@ -292,7 +292,8 @@ touch angel rune;
     #if {$afww_last} {
         #var afww_x 999;
         #if {&afww_exp[+$afww_lvl] > 0} {#var afww_x $afww_exp[+$afww_lvl]};
-        #if {$afww_lk >= $afww_x || $afww_lw == 2} {
+        #NOP -- lw==2 alone used to drop the level mid-pile: the blob arrives during the hold and the drop walked out over it (arww.log 2026-12-12 18:05, levels 1-4 each "leaving with 0", the blob marched downstairs to level 5);
+        #if {$afww_lk >= $afww_x || ($afww_lw == 2 && $botstack_vn == 0)} {
             #if {$afww_lk < $afww_x && $afww_x != 999} {#showme {<179>$afww_name: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
             #NOP -- robot mode: the shared kill counter holds zombies and robots together;
             #if {$afww_robotson == 1} {#showme {<178>$afww_name: level $afww_lvl done, combined kills this run: $bot[stats][mobs]<088>};};
