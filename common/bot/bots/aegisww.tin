@@ -143,7 +143,7 @@ touch angel rune;
     #delay {afww_arr} {#if {"$bot[active]" == "1"} {#var afww_lw 2;..}} {$afww_hold};
 };
 
-#NOP -- Zombie kill counter once a second: a change of bot[stats][mobs] is kills, deathReport[mob_killed] says what died, robots are never killed here;
+#NOP -- Zombie kill counter once a second: a change of bot[stats][mobs] is kills, deathReport[mob_killed] says what died, robot kills (robot mode only) count in the shared bot[stats][mobs] total, never in afww_lk;
 #alias {_afww_tick} {
     #if {"$bot[active]" == "1"} {
         #if {"$bot[stats][mobs]" != "$afww_mk"} {
@@ -288,6 +288,8 @@ touch angel rune;
         #if {&afww_exp[+$afww_lvl] > 0} {#var afww_x $afww_exp[+$afww_lvl]};
         #if {$afww_lk >= $afww_x || $afww_lw == 2} {
             #if {$afww_lk < $afww_x && $afww_x != 999} {#showme {<179>$afww_name: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
+            #NOP -- robot mode: the shared kill counter holds zombies and robots together;
+            #if {$afww_robotson == 1} {#showme {<178>$afww_name: level $afww_lvl done, combined kills this run: $bot[stats][mobs]<088>};};
             #undelay {afww_arr};
             #var afww_lw 0;
             #if {$afww_lvl >= 5 && $afww_robotson != 1} {

@@ -3,6 +3,7 @@
 #NOP -- kill rotation hits them, nothing is ec'd and the run goes through level 6 to the end of the path.;
 #NOP -- afww_n applies to robots too: a room with fewer targets than afww_n is not fought outside a level end.;
 #NOP -- Robots leave no corpses and do not count in afww_exp, the level-end quiet wait handles them.;
+#NOP -- Each level-end line prints the combined run kill counter (zombies and robots together, bot[stats][mobs]).;
 #read common/bot/bots/aegisww.tin;
 #class {bot} {open};
 #var afww_robotson 1;
