@@ -92,6 +92,8 @@
         #var mobc_src est;
         _mobc_count;
         _mobc_glance arrive;
+        #NOP -- one action per line (checker rule 18): the afww bot gather hook rides here, afww_arrhook is only set while an afww bot is loaded;
+        #if {&{afww_arrhook} > 0 && "$afww_arrhook" != ""} {$afww_arrhook {$mobc_an}};
     };
 };
 

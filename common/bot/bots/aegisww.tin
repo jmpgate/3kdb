@@ -91,6 +91,7 @@ touch angel rune;
 #var afww_mk 0;
 #var afww_gw 0;
 #var afww_gx 0;
+#var afww_gk {};
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
@@ -352,10 +353,15 @@ touch angel rune;
         };
     };
 };
-#NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
-#action {^%*zombie%*attacking you!%*} {_afww_gather zombie} {3};
-#NOP -- arrivals (the line mobcount.tin also uses, a different pattern so both stay);
-#action {^%*zombie%* arrives hunting%*} {_afww_gather zombie} {3};
-#action {%i^%*zombie%* you[.!]%*} {_afww_gather zombie} {3};
+#NOP -- Arrivals hook: the arrives-hunting line belongs to mobcount.tin (one action per line, checker rule 18, priority 9), so mobcount._mobc_arrive calls _afww_arr through afww_arrhook with the mob name. _afww_gather's own #action attempts can never fire on those lines and were removed 2026-12-12;
+#alias {_afww_arr} {
+    #var afww_gk {};
+    #if {"%0" == "%*ombie%*"} {#var afww_gk {zombie}};
+    #if {"%0" == "%*entry%*"} {#var afww_gk {sentry}};
+    #if {"%0" == "%*oldier%*"} {#var afww_gk {soldier}};
+    #if {"%0" == "%*ssembler%*"} {#var afww_gk {assembler}};
+    #if {"$afww_gk" != "" && ("$afww_gk" == "zombie" || $afww_robotson == 1)} {_afww_gather $afww_gk};
+};
+#var afww_arrhook {_afww_arr};
 
 #class {bot} {close};
