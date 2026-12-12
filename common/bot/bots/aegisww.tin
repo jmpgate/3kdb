@@ -190,9 +190,10 @@ touch angel rune;
     };
     #if {"$botstack_fight" == "1"} {#var afww_sk 0;#var afww_zs 0;#format afww_t0 {%T}};
     #NOP -- under afww_n zombies the fight ends too (not only does not start): the bot goes searching for more, the last room of a level excepted;
+    #NOP -- robot mode excepted too: the zombies in a pile die first and the shrinking count is the robots left behind, they do not respawn, finishing the room is the point (arww.log 2026-12-12 17:57 s411: fight ended at vn5 and five wounded robots stayed alive);
     #if {$botstack_vn < $afww_n} {
         .afww_now;
-        #if {!$afww_last} {#var botstack_ok 0};
+        #if {!$afww_last && $afww_robotson != 1} {#var botstack_ok 0};
     };
 };
 
