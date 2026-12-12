@@ -147,7 +147,7 @@
     #undelay {bot_restart};
     #undelay {bot_resume};
     #undelay {bot_loop};
-    #NOP -- afarmww arrival-hold timers would fire their text into the game once the bot class is gone;
+    #NOP -- aegisww/arobotww arrival-hold timers would fire their text into the game once the bot class is gone;
     #undelay {afww_arr};
     #undelay {afww_dec};
     #NOP -- A +name typed just before would still load its bot 4 seconds after it was typed;

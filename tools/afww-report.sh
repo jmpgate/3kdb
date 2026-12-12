@@ -1,5 +1,5 @@
 #!/bin/bash
-# afww-report.sh [since HH:MM:SS]  summary of the afarmww event log on the box, run it when a run is done.
+# afww-report.sh [since HH:MM:SS]  summary of the aegisww/arobotww event log on the box, run it when a run is done.
 since="${1:-00:00:00}"
 ssh 3k 'cat ~/mud/chars/cable/private/afww.log' | python3 -c '
 import sys,re,collections

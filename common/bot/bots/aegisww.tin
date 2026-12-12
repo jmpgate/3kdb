@@ -1,4 +1,5 @@
-#NOP -- afarmww: Aegis Global zombie farm with the whirlwind stack. Same path as the regular aegis bot.;
+#NOP -- aegisww: Aegis Global zombie farm with the whirlwind stack. Same path as the regular aegis bot.;
+#NOP -- arobotww.tin reads this file and fights the robots with the stack instead of cocooning them.;
 #NOP -- Robots (Aegis Sentry, Soldier, Assembler) are not in the mob list, so the stack never counts or hits them. On every arrival the bot cocoons;
 #NOP -- each robot in the room once (ec robot, ec robot 2 and so on, the cocooned robot stays in the room list) and walks on.;
 #NOP -- Zombies hunt, so the bot walks the path and they follow. With afww_n (6) or more zombies in the room the stack engine fights them:;
@@ -24,8 +25,9 @@
 #var afww_gvn 0;
 #var afww_gvr 0;
 #var botstack_fight 0;
-#NOP -- afww_robotson 0 (default): the bot ends after level 5, level 6 is all robots. 1: it goes on into level 6, hits the robots (no cocoon there) and the stack counts them too. Set before starting the bot.;
-#if {&{afww_robotson} == 0} {#var afww_robotson 0};
+#NOP -- robot mode, reset on every load so a value from a previous bot cannot leak. arobotww.tin sets it to 1 after the read: nothing is cocooned, robots join the target list and the run goes through level 6.;
+#var afww_robotson 0;
+#var afww_name {aegisww};
 #var afww_logf {chars/cable/private/afww.log};
 #NOP -- event log for troubleshooting, one line per decision: time|lvl|step|event|detail;
 #alias {_afww_log} {
@@ -44,7 +46,7 @@
 #class {bot} {kill}
 #class {bot} {open}
 
-#showme ---- AEGIS WW (zombie stack farm) ----;
+#showme ---- $afww_name (zombie stack farm) ----;
 #showme ----  robots ec'd, fight at afww_n (6) or more zombies, walk on at 2 or fewer  ----;
 
 #var {bot[path]} {e;e;s;e;e;s;w;s;w;w;n;e;s;s;e;s;e;n;e;s;e;e;n;w;s;w;n;n;e;e;n;w;n;w;n;e;e;d;w;n;e;w;w;s;w;w;n;w;w;w;e;s;e;e;e;e;s;e;e;e;s;w;w;w;s;w;e;n;w;n;w;w;w;w;s;e;e;e;e;e;s;e;e;s;w;s;w;n;w;w;s;w;n;w;n;e;e;s;e;d;w;s;e;w;n;w;s;n;n;n;w;s;s;n;w;w;e;e;n;w;w;e;e;n;w;w;e;e;e;n;w;w;e;e;e;e;w;w;n;w;w;e;e;e;e;w;w;s;s;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;e;s;s;n;n;n;w;n;s;e;n;e;w;s;e;e;e;w;w;w;s;e;e;e;w;w;s;e;e;w;w;s;e;e;w;w;s;w;w;e;e;e;e;w;w;s;w;e;n;n;n;n;w;n;e;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;d;e;e;n;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;s;w;w;w;w;w;w;w;w;w;s;e;e;e;e;e;e;e;e;e;n;n;n;n;n;n;n;n;w;w;u;u;u;w;s;w;w;w;w;s;s;s;e;e;u;e;e;e;n;n;n;n;u;w;s;s;s;w;s;w;w;n;n;n;w;w;n;w}
@@ -72,11 +74,7 @@ touch angel rune;
 #list botmobs add {{{long} {Ravaged zombie} {target} {zombie}}};
 #list botmobs add {{{long} {Shuffling zombie} {target} {zombie}}};
 
-#if {$afww_robotson == 1} {
-    #list botmobs add {{{long} {Aegis Sentry} {target} {sentry}}};
-    #list botmobs add {{{long} {Aegis Soldier} {target} {soldier}}};
-    #list botmobs add {{{long} {Aegis Assembler} {target} {assembler}}};
-};
+#NOP -- (arobotww.tin adds the Aegis robot entries to this list after the read);
 
 #NOP -- runtime state, resets with the class on every load and on .stop;
 #var afww_lvl 1;
@@ -123,7 +121,7 @@ touch angel rune;
     #if {$afww_lvl != $afww_lvlseen} {
         #var afww_lvlseen $afww_lvl;
         #var afww_lk 0;
-        #showme {<178>afarmww: level $afww_lvl<088>};
+        #showme {<178>$afww_name: level $afww_lvl<088>};
         _afww_log level-change;
         #format afww_t0 {%T};
         #var afww_sk 0;
@@ -201,9 +199,9 @@ touch angel rune;
         #var afww_lw 0;
     };
     #var afww_rn 0;
-    #NOP -- robotson: the robots of level 6 and below are fought, not cocooned;
+    #NOP -- robot mode (arobotww): robots are fought with the stack, nothing is cocooned;
     .afww_now;
-    #if {$afww_robotson == 1 && $afww_lvl >= 6} {#return};
+    #if {$afww_robotson == 1} {#return};
     #if {&room[mobs][] > 0} {
         #loop 1 &room[mobs][] afww_ri {
             #regexp {$room[mobs][$afww_ri][name]} {%*Aegis%*} {#math afww_rn {$afww_rn + 1}};
@@ -261,7 +259,7 @@ touch angel rune;
             #format afww_t0 {%T};
             _afww_log stall-pause el=$afww_el;
             .pause;
-            #showme {<118>afarmww: $afww_stall seconds on the path without a stack fight, paused. Look, then .. to go on<088>};
+            #showme {<118>$afww_name: $afww_stall seconds on the path without a stack fight, paused. Look, then .. to go on<088>};
         } {
             #math afww_skm {$afww_sk % $afww_skmax};
             #if {$afww_skm == 0 && "$afww_gw" != "1"} {
@@ -289,7 +287,7 @@ touch angel rune;
         #var afww_x 999;
         #if {&afww_exp[+$afww_lvl] > 0} {#var afww_x $afww_exp[+$afww_lvl]};
         #if {$afww_lk >= $afww_x || $afww_lw == 2} {
-            #if {$afww_lk < $afww_x} {#showme {<179>afarmww: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
+            #if {$afww_lk < $afww_x && $afww_x != 999} {#showme {<179>$afww_name: level $afww_lvl leaving with $afww_lk of $afww_x zombies killed<088>}};
             #undelay {afww_arr};
             #var afww_lw 0;
             #if {$afww_lvl >= 5 && $afww_robotson != 1} {

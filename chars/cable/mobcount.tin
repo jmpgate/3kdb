@@ -20,7 +20,7 @@
 #NOP timer, stops by itself under the stamina floor, and nothing is sent per round from here, so there is no double send.;
 #NOP ENGINE client (fallback, or when reflexmgr is not loaded): tt off (the [sc game alias does nothing, like stack.tin) and;
 #NOP one ww per game round from the ticker (mip round changed and 1.9 s since the last), tt again at the end.;
-#NOP Stands down while a stack bot fight (common/bot/stack.tin) or afarmww runs, they do their own ww.;
+#NOP Stands down while a stack bot fight (common/bot/stack.tin) or aegisww runs, they do their own ww.;
 #NOP scx (scx.tin) sends no extra [sc while wwmode is in ww (mobc_ww 1). ksc and the bot kill aliases are left as they are.;
 #NOP;
 #NOP COMMANDS: mobc (count and list), wwmode on|off|status|help, wwmode engine reflex|client, wwmode hi|lo|min|resume|dwell <n>,;
@@ -143,7 +143,7 @@
     };
 };
 
-#NOP -- Something else runs its own whirlwind: a stack bot fight or afarmww;
+#NOP -- Something else runs its own whirlwind: a stack bot fight or aegisww;
 #alias {_mobc_busy} {
     #var mobc_busy 0;
     #if {"$botstack_fight" == "1"} {#var mobc_busy 1};

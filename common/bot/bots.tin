@@ -521,7 +521,8 @@
 .add_bot {troopers} {troopers} {Aegis Global: Lvl 7} {2951} {0} {0};
 .add_bot {aegis_all} {aegis-all} {Aegis Global: All Levels 1-7} {2476} {0} {0};
 .add_bot {afarm} {afarm} {Aegis Global farm, quick: scaler 20, fast level sweeps, no whirlwind, for lower scalers (cable)} {2476} {0} {0};
-.add_bot {afarmww} {afarmww} {Aegis Global pile farm: collect 3+ zombies, ec the robots, clear and drop at each level end (cable)} {2476} {0} {0};
+.add_bot {aegisww} {aegisww} {Aegis Global pile farm: collect 3+ zombies, ec the robots, clear and drop at each level end (cable)} {2476} {0} {0};
+.add_bot {arobotww} {arobotww} {Aegis Global pile farm with the robots: same path, Sentry/Soldier/Assembler in the stack instead of ec'd, runs through level 6 (cable)} {2476} {0} {0};
 .add_bot {bombfreaks} {bombfreaks} {Bombfreaks' Abbey} {32427} {1} {0};
 .add_bot {chicken} {chicken} {Murdock Chicken Plant} {14125} {1} {1};
 .add_bot {carnegie} {carnegie2} {Carnegie Hall 2.0 (dungeon): No Celebrities} {2254} {0} {0};
