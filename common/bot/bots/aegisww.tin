@@ -92,6 +92,7 @@ touch angel rune;
 #var afww_gw 0;
 #var afww_gx 0;
 #var afww_gk {};
+#var afww_lkw {};
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
@@ -326,10 +327,17 @@ touch angel rune;
     #var afww_gw 0;
     #var afww_gx 0;
     _afww_log gather-resume;
-    #if {"$bot[active]" == "1"} {..};
+    #if {"$bot[active]" == "1"} {
+        #NOP -- robots arrive in one round instead of 2-3 (Joel): at window end the herd is here now, so pin with the last arrival keyword (the first-arrival pin often typed while the mob was still in transit: kill robot / There is no robot here) and re-read the room;
+        #if {"$afww_lkw" != ""} {#send {kill $afww_lkw}};
+        #send {look};
+        #NOP -- decision resumes 1 s later so the fresh room display is parsed into room[mobs] before the gate counts (s532 2026-12-12: gate read vn0 fifteen ms after resume, six seconds before its own room display);
+        #delay {afww_gsettle} {#if {"$bot[active]" == "1"} {..}} {1};
+    };
 };
 #alias {_afww_gather} {
     #var afww_zs 1;
+    #var afww_lkw {%0};
     _afww_log gather-trigger gw=$afww_gw;
     #if {"$afww_gw" == "1"} {
         #NOP -- still arrivals coming in mid window: not the count time yet, wait afww_gwait (2 rounds) of quiet first, at most afww_gmax pushes per window;

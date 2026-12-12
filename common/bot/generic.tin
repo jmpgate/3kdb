@@ -150,6 +150,7 @@
     #NOP -- aegisww/arobotww arrival-hold timers would fire their text into the game once the bot class is gone;
     #undelay {afww_arr};
     #undelay {afww_dec};
+    #undelay {afww_gsettle};
     #NOP -- A +name typed just before would still load its bot 4 seconds after it was typed;
     #undelay {bot_start};
     #NOP -- sz private timers (push cast loop, kill queue, auto-continue) would fire into aliases gone with the class;
