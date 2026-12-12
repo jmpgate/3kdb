@@ -248,7 +248,7 @@ touch angel rune;
             #var afww_gw 1;
             _afww_log gather-grow;
             .pause;
-            #send {kill zombie};
+            #send {kill %0};
             #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         } {
         #var afww_zs 1;
@@ -268,7 +268,7 @@ touch angel rune;
                 #var afww_gvr $bot[curVnum];
                 _afww_log gather-pause;
                 .pause;
-                #send {kill zombie};
+                #send {kill %0};
                 #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
             } {
                 .skip;
@@ -313,7 +313,7 @@ touch angel rune;
     };
 };
 
-#NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused.;
+#NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused. %0 is the kill keyword of the arriving mob;
 #alias {_afww_gather} {
     #var afww_zs 1;
     _afww_log gather-trigger gw=$afww_gw;
@@ -324,16 +324,16 @@ touch angel rune;
             #var afww_gw 1;
             _afww_log gather-pause;
             .pause;
-            #NOP -- fight the newcomer single target for the gather time, the glance after it sees how many arrived hunting;
-            #send {kill zombie};
+            #NOP -- fight the newcomer single target for the gather time (keyword of the arriving mob), the glance after it sees how many arrived hunting;
+            #send {kill %0};
             #delay {afww_gather} {#var afww_gw 0;_afww_log gather-resume;#if {"$bot[active]" == "1"} {..}} {$afww_gt};
         };
     };
 };
 #NOP -- the room list lines only show in combat, so also trigger on the first hit line of a zombie (bites you, verb you.) while we walk;
-#action {^%*zombie%*attacking you!%*} {_afww_gather} {3};
+#action {^%*zombie%*attacking you!%*} {_afww_gather zombie} {3};
 #NOP -- arrivals (the line mobcount.tin also uses, a different pattern so both stay);
-#action {^%*zombie%* arrives hunting%*} {_afww_gather} {3};
-#action {%i^%*zombie%* you[.!]%*} {_afww_gather} {3};
+#action {^%*zombie%* arrives hunting%*} {_afww_gather zombie} {3};
+#action {%i^%*zombie%* you[.!]%*} {_afww_gather zombie} {3};
 
 #class {bot} {close};

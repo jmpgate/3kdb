@@ -4,6 +4,8 @@
 #NOP -- afww_n applies to robots too: a room with fewer targets than afww_n is not fought outside a level end.;
 #NOP -- Robots leave no corpses and do not count in afww_exp, the level-end quiet wait handles them.;
 #NOP -- Each level-end line prints the combined run kill counter (zombies and robots together, bot[stats][mobs]).;
+#NOP -- Robots hunt and follow faster than the zombies, and their arrival and combat-room lines carry no;
+#NOP -- "zombie", so without these the pile catches up unseen and the bot walks on with them on its heels.;
 #read common/bot/bots/aegisww.tin;
 #class {bot} {open};
 #var afww_robotson 1;
@@ -12,5 +14,11 @@
 #list botmobs add {{{long} {Aegis Sentry} {target} {sentry}}};
 #list botmobs add {{{long} {Aegis Soldier} {target} {soldier}}};
 #list botmobs add {{{long} {Aegis Assembler} {target} {assembler}}};
+#action {^%*sentry%*attacking you!%*} {_afww_gather sentry} {3};
+#action {^%*soldier%*attacking you!%*} {_afww_gather soldier} {3};
+#action {^%*assembler%*attacking you!%*} {_afww_gather assembler} {3};
+#action {^%*sentry%* arrives hunting%*} {_afww_gather sentry} {3};
+#action {^%*soldier%* arrives hunting%*} {_afww_gather soldier} {3};
+#action {^%*assembler%* arrives hunting%*} {_afww_gather assembler} {3};
 #showme ---- arobotww (robots in the stack, nothing ec'd, runs through level 6) ----;
 #class {bot} {close};
