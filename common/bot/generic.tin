@@ -164,6 +164,8 @@
     #var pump_stage 0;
     #var pump_paused 0;
     #unvar bot;
+    #NOP -- ghost var would leave mobcount firing a dead _afww_arr on every arrival line (class kill keeps vars);
+    #unvar afww_arrhook;
     #unalias {..};
     #class {bot} {kill};
     #echo {Bot killed.};
