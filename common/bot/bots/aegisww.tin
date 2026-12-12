@@ -43,6 +43,8 @@
 #var afww_gt 6;
 #NOP -- gather window quiet time: an arrival or hit line while the window is open pushes its end back this many seconds (2 rounds), so the fast robots arriving first do not end it before the slow zombies show up;
 #var afww_gwait 4;
+#NOP -- at most this many extensions per gather window: a mob pile that lands hits every round re-arms the deadline, the cap bounds the whole window to afww_gt + afww_gmax * afww_gwait seconds;
+#var afww_gmax 6;
 #if {&{afww_exp} == 0} {#list afww_exp create {8;17;22;21;22}};
 
 #class {bot} {kill}
@@ -88,6 +90,7 @@ touch angel rune;
 #var afww_lk 0;
 #var afww_mk 0;
 #var afww_gw 0;
+#var afww_gx 0;
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
@@ -318,6 +321,7 @@ touch angel rune;
 #NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused. %0 is the kill keyword of the arriving mob. While the window is open every further arrival or hit line pushes its end back $afww_gwait seconds, so the robots that run fast do not spend the window before the slow zombies show up;
 #alias {_afww_gend} {
     #var afww_gw 0;
+    #var afww_gx 0;
     _afww_log gather-resume;
     #if {"$bot[active]" == "1"} {..};
 };
@@ -325,9 +329,12 @@ touch angel rune;
     #var afww_zs 1;
     _afww_log gather-trigger gw=$afww_gw;
     #if {"$afww_gw" == "1"} {
-        #NOP -- still arrivals coming in mid window: not the count time yet, wait afww_gwait (2 rounds) of quiet first;
-        #undelay {afww_gather};
-        #delay {afww_gather} {_afww_gend} {$afww_gwait};
+        #NOP -- still arrivals coming in mid window: not the count time yet, wait afww_gwait (2 rounds) of quiet first, at most afww_gmax pushes per window;
+        #if {$afww_gx < $afww_gmax} {
+            #math afww_gx {$afww_gx + 1};
+            #undelay {afww_gather};
+            #delay {afww_gather} {_afww_gend} {$afww_gwait};
+        };
         #return;
     };
     #if {"$bot[active]" == "1" && "$bot[paused]" != "1" && "$botstack_fight" != "1" && "$bot[stack]" == "1"} {
