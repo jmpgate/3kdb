@@ -172,7 +172,7 @@
 #NOP -- End of the path: decide from the tally whether another sweep is worth it. Each lone mob (a room with 1) has a chance that one random push lands next to a room that already holds a mob: neighbours with 1 or more mobs divided by exits.;
 #NOP -- The chances add up to the expected number of lone mobs that join a stack. Loop again while that is at least mjw_minexp percent (100 = one mob) and fewer than mjw_maxloops sweeps ran. The sweep starts again at step 1, the arrival in 1900 takes it.;
 #var mjw_loops 1;
-#var mjw_maxloops 3;
+#var mjw_maxloops 5;
 #var mjw_minexp 100;
 #alias {_mjw_decide} {
     #var mjw_lone 0;
