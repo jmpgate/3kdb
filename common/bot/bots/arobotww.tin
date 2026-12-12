@@ -15,7 +15,7 @@
 #list botmobs add {{{long} {Aegis Soldier} {target} {soldier}}};
 #list botmobs add {{{long} {Aegis Assembler} {target} {assembler}}};
 #NOP -- generic.tin snapshotted bot[mobs] from botmobs while aegisww.tin was being read, before these three lines ran, and szx builds its kill rotation from bot[mobs] (szx_lines.log 2026-12-12 shows only zombie# keys with Aegis Soldier lines on the wire). Take the snapshot again so the robots are in the rotation, same assignment as generic.tin.;
-#var bot[mobs] $botmobs;
+#if {!$botResume} {#var bot[mobs] $botmobs};
 #action {^%*sentry%*attacking you!%*} {_afww_gather sentry} {3};
 #action {^%*soldier%*attacking you!%*} {_afww_gather soldier} {3};
 #action {^%*assembler%*attacking you!%*} {_afww_gather assembler} {3};
