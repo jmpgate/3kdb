@@ -71,11 +71,13 @@
 #NOP ======================================================================;
 #NOP -- Load-time sweep of retired scan state so a reload cable cannot leave it behind: the old eq scan's two;
 #NOP -- lists and gag class (the class would outlive the code that dropped it if a reload lands mid scan), and;
-#NOP -- the standing wielded) watcher the first i-based scan used, now replaced by the invscan module.;
+#NOP -- the standing wielded) watcher the first i-based scan used, now replaced by the invscan module, and;
+#NOP -- the envelopes watcher of an mw fox window a reload caught mid flight.;
 #unvar cable_psiw_new;
 #unvar cable_psiwield;
 #unvar cable_metaph_watch;
 #unaction {%*wielded)%*};
+#unaction {^Your psionic energy envelopes the weapon%*};
 #class {cable_metaph_gags} {kill};
 #if {&{cable_metaph_name} == 0} {
     #list cable_metaph_name clear;
@@ -88,6 +90,7 @@
 #var cable_metaph_armed 0;
 #var cable_metaph_skip 0;
 #var cable_metaph_aa 0;
+#var cable_metaph_aa_left 0;
 
 #NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
 #NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
@@ -95,9 +98,9 @@
 
 #NOP -- mw alone runs a scan, mw <word> is the power on one weapon.;
 #NOP -- The casts want the fox AA int bonus: unless the client already knows the form is fox ($my[aa] is the only;
-#NOP -- form memory the prompt leaves us) mw sends animal affinity off and fox first, and _cable_metaph_scan;
-#NOP -- turns the fox back off once the casts are out, but only when this mw put it up (cable_metaph_aa). While a;
-#NOP -- scan is busy the toggle is skipped, so a second mw cannot clobber the run that is still draining.;
+#NOP -- form memory the prompt leaves us) mw sends animal affinity off and fox first, and the fox comes down;
+#NOP -- only after the casts have actually gone off, see _cable_metaph_aa_arm. While a scan is busy the toggle;
+#NOP -- is skipped, so a second mw cannot clobber the run that is still draining.;
 #alias {mw} {
     #if {"%0" == ""} {
         #if {!$cable_metaph_busy && "$my[aa]" != "fox"} {
@@ -138,12 +141,13 @@
     #if {&cable_metaph_q[] > 0} {
         #showme {<179>mw <129>casting now: $cable_metaph_msg};
         #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>$cable_metaph_skip<088> already enhanced, skipped}};
+        #if {$cable_metaph_aa} {_cable_metaph_aa_arm};
         _cable_metaph_drain;
     } {
         #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>nothing to cast, $cable_metaph_skip<088> already enhanced}};
         #var cable_metaph_busy 0;
+        #if {$cable_metaph_aa} {_cable_metaph_aa_off};
     };
-    #if {$cable_metaph_aa} {#var cable_metaph_aa 0; animal affinity off};
 };
 
 #NOP -- _cable_metaph_item <text before wielded)> <text after it>: one inventory weapon line from the i dump.;
@@ -193,6 +197,28 @@
         };
         #var cable_metaph_busy 0;
         #var action_round $mip[round];
+    };
+};
+
+#NOP -- The fox comes down once the game has run the casts, not once they were sent: the mud holds power commands;
+#NOP -- to the next round, so an off sent with them lands first and the casts go up with no fox on at all;
+#NOP -- (log 2026-12-13: off at 21:45:01, the five words landed at 21:45:03). One envelopes line per word sent,;
+#NOP -- the counter runs down on those lines and the last one closes the window. A word the game refuses prints;
+#NOP -- nothing, so the delay covers the same job, and both go through _cable_metaph_aa_off, which only acts;
+#NOP -- while cable_metaph_aa is still 1, so the off goes out once. A hand mw inside the window prints extra;
+#NOP -- envelopes lines and only brings the off forward.;
+#alias {_cable_metaph_aa_arm} {
+    #var cable_metaph_aa_left {&cable_metaph_q[]};
+    #action {^Your psionic energy envelopes the weapon%*} {#math cable_metaph_aa_left {$cable_metaph_aa_left - 1};#if {$cable_metaph_aa_left <= 0} {_cable_metaph_aa_off}} {2};
+    #delay cable_metaph_aa {_cable_metaph_aa_off} {30};
+};
+
+#alias {_cable_metaph_aa_off} {
+    #if {$cable_metaph_aa} {
+        #var cable_metaph_aa 0;
+        #unaction {^Your psionic energy envelopes the weapon%*};
+        #undelay cable_metaph_aa;
+        animal affinity off;
     };
 };
 
