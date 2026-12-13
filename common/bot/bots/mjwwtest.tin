@@ -1,0 +1,454 @@
+#NOP -- mjwwtest: test copy of the working mj-ww (mj-ww itself is untouched). Sweep and fight are the proven mj-ww passes. New: instead of walking the path again, when the tally says more stacking is possible the bot walks the map graph (BFS over the shipped mjw_ex table) straight to a lone mob with a stackable exit, pushes it, and replans from wherever that left the bot, so following a pushed mob one room is just the same plan again.;
+#NOP -- New state: mjw_phase (1 sweep stepper, 2 chase walker, 3 fight stepper) plus the walker scratch vars below. Tally files, push flow, fight pass and their files are the shipped mj-ww ones unchanged. Worst case it behaves like mj-ww with the fight pass arriving later.;
+#NOP -- The sweep walk drops the final two path entries (the portal out of the dungeon and the step past it), so the sweep ends inside the dungeon at the portal room 1902 and every chase walk starts on the map. The chase gives up when no lone mob has a stackable exit or after mjw_maxloops rounds, walks back through portal room 1902 (portal, then one step past), and hands the bot to the plain fight pass.;
+#NOP -- Knobs: mjw_gap seconds between casts (1), mjw_cap casts per mob, mjw_floor stamina percent floor for pushes, mjw_maxloops now caps chase rounds, szx_swap and friends (fight). mjw_minexp only feeds the status echo now.;
+#read common/bot/bots/mahjong.tin;
+#class {bot} {open};
+#NOP -- Trim the sweep list: the mahjong path minus portal-out and the step past it. The shipped mj-ww fights on the FULL path from the entrance side, the trim applies to the farm sweep only.;
+#var mjw_sw {$bot[path]};
+#replace {mjw_sw} {;portal;s} {};
+#list bot[steps] create {$mjw_sw};
+#var mjw_mode 1;
+#var mjw_phase 1;
+#var mjw_ctarget 0;
+#var mjw_gv 0;
+#var mjw_cur 0;
+#var mjw_r {};
+#var mjw_rn 0;
+#var mjw_ri 1;
+#var mjw_egress 0;
+#var mjw_seen {};
+#var mjw_prevd {};
+#var mjw_prevp {};
+#var mjw_q {};
+#var mjw_qh 1;
+#var mjw_qt 1;
+#var mjw_ok 0;
+#var mjw_v 0;
+#var mjw_best 0;
+#var mjw_bfs_start 0;
+#var mjw_jp 0;
+#var mjw_jd 0;
+#var bot[stack] 0;
+#var mjw_cap 6;
+#var mjw_gap 1;
+#var mjw_floor 40;
+#var mjw_pm {};
+#var mjw_pt 0;
+#var mjw_here 0;
+#var mjw_dir {};
+#var mjw_st0 0;
+#NOP -- Mob tally per room, mjw_loc[vnum] = mobs believed there (mjw_ex is the exits by direction word, generated from the map). A room is set to the real count each time the bot arrives in it.;
+#NOP -- A push takes 1 from the room and gives 1 to the room at the end of the exit, a room never seen counts as 1 (1 mob per room at spawn). Changes are appended to chars/cable/private/mjw_loc.tin, last line wins, read back at load. mjloc shows the tally.;
+#var mjw_ex[1902] {{east}{1903}{north}{1913}{west}{1944}};
+#var mjw_ex[1903] {{west}{1902}{east}{1904}{north}{1912}};
+#var mjw_ex[1904] {{west}{1903}{east}{1905}{north}{1911}};
+#var mjw_ex[1905] {{west}{1904}{east}{1906}{north}{1910}};
+#var mjw_ex[1906] {{west}{1905}{east}{1907}{north}{1909}};
+#var mjw_ex[1907] {{west}{1906}{north}{1908}};
+#var mjw_ex[1908] {{south}{1907}{west}{1909}{north}{1919}{northeast}{1921}};
+#var mjw_ex[1909] {{east}{1908}{west}{1910}{north}{1918}{south}{1906}};
+#var mjw_ex[1910] {{east}{1909}{west}{1911}{south}{1905}{north}{1917}};
+#var mjw_ex[1911] {{east}{1910}{west}{1912}{north}{1916}{south}{1904}};
+#var mjw_ex[1912] {{east}{1911}{west}{1913}{south}{1903}{north}{1915}};
+#var mjw_ex[1913] {{east}{1912}{north}{1914}{south}{1902}{west}{1951}};
+#var mjw_ex[1914] {{south}{1913}{east}{1915}{north}{1927}{west}{1952}};
+#var mjw_ex[1915] {{west}{1914}{east}{1916}{south}{1912}{north}{1926}};
+#var mjw_ex[1916] {{west}{1915}{east}{1917}{north}{1925}{south}{1911}};
+#var mjw_ex[1917] {{west}{1916}{east}{1918}{south}{1910}{north}{1924}};
+#var mjw_ex[1918] {{west}{1917}{east}{1919}{north}{1923}{south}{1909}};
+#var mjw_ex[1919] {{west}{1918}{north}{1920}{south}{1908}{east}{1921}};
+#var mjw_ex[1920] {{south}{1919}{east}{1922}{west}{1923}{north}{1942}};
+#var mjw_ex[1921] {{southwest}{1908}{north}{1922}{west}{1919}};
+#var mjw_ex[1922] {{south}{1921}{west}{1920}{north}{1943}};
+#var mjw_ex[1923] {{east}{1920}{west}{1924}{north}{1936}{south}{1918}};
+#var mjw_ex[1924] {{east}{1923}{west}{1925}{northeast}{1936}{south}{1917}};
+#var mjw_ex[1925] {{east}{1924}{west}{1926}{south}{1916}};
+#var mjw_ex[1926] {{east}{1925}{west}{1927}{north}{1934}{south}{1915}};
+#var mjw_ex[1927] {{east}{1926}{north}{1928}{northeast}{1934}{northwest}{1935}{south}{1914}{west}{1968}};
+#var mjw_ex[1928] {{south}{1927}{north}{1929}};
+#var mjw_ex[1929] {{south}{1928}{north}{1930}{southeast}{1934}{southwest}{1935}};
+#var mjw_ex[1930] {{south}{1929}{north}{1931}{east}{1932}{west}{1933}};
+#var mjw_ex[1931] {{south}{1930}{southeast}{1932}{southwest}{1933}};
+#var mjw_ex[1932] {{northwest}{1931}{west}{1930}};
+#var mjw_ex[1933] {{east}{1930}{northeast}{1931}};
+#var mjw_ex[1934] {{northwest}{1929}{southwest}{1927}{south}{1926}};
+#var mjw_ex[1935] {{southeast}{1927}{northeast}{1929}{south}{1968}};
+#var mjw_ex[1936] {{southwest}{1924}{northeast}{1937}{east}{1942}{south}{1923}};
+#var mjw_ex[1937] {{southwest}{1936}{northeast}{1938}{east}{1941}{south}{1942}};
+#var mjw_ex[1938] {{southwest}{1937}{north}{1939}{southeast}{1940}{south}{1941}};
+#var mjw_ex[1939] {{south}{1938}};
+#var mjw_ex[1940] {{northwest}{1938}{west}{1941}{southwest}{1943}};
+#var mjw_ex[1941] {{east}{1940}{west}{1937}{south}{1943}{north}{1938}};
+#var mjw_ex[1942] {{north}{1937}{east}{1943}{south}{1920}{west}{1936}};
+#var mjw_ex[1943] {{west}{1942}{north}{1941}{northeast}{1940}{south}{1922}};
+#var mjw_ex[1944] {{east}{1902}{west}{1945}{north}{1951}};
+#var mjw_ex[1945] {{east}{1944}{west}{1946}{north}{1950}};
+#var mjw_ex[1946] {{east}{1945}{west}{1947}{north}{1949}};
+#var mjw_ex[1947] {{east}{1946}{north}{1948}};
+#var mjw_ex[1948] {{south}{1947}{east}{1949}{northwest}{1957}{north}{1955}};
+#var mjw_ex[1949] {{west}{1948}{east}{1950}{south}{1946}{north}{1954}};
+#var mjw_ex[1950] {{west}{1949}{east}{1951}{north}{1953}{south}{1945}};
+#var mjw_ex[1951] {{west}{1950}{north}{1952}{east}{1913}{south}{1944}};
+#var mjw_ex[1952] {{south}{1951}{west}{1953}{east}{1914}{north}{1968}};
+#var mjw_ex[1953] {{east}{1952}{west}{1954}{north}{1967}{south}{1950}};
+#var mjw_ex[1954] {{east}{1953}{west}{1955}{south}{1949}{north}{1969}};
+#var mjw_ex[1955] {{east}{1954}{north}{1956}{west}{1957}{south}{1948}};
+#var mjw_ex[1956] {{south}{1955}{north}{1965}{west}{1958}{east}{1969}};
+#var mjw_ex[1957] {{east}{1955}{southeast}{1948}{north}{1958}};
+#var mjw_ex[1958] {{south}{1957}{north}{1959}{east}{1956}};
+#var mjw_ex[1959] {{south}{1958}{northwest}{1960}{north}{1964}{east}{1965}};
+#var mjw_ex[1960] {{southeast}{1959}{northeast}{1961}{east}{1964}};
+#var mjw_ex[1961] {{southwest}{1960}{north}{1962}{southeast}{1963}{south}{1964}};
+#var mjw_ex[1962] {{south}{1961}};
+#var mjw_ex[1963] {{northwest}{1961}{west}{1964}{south}{1965}{southeast}{1966}};
+#var mjw_ex[1964] {{east}{1963}{north}{1961}{west}{1960}{south}{1959}};
+#var mjw_ex[1965] {{west}{1959}{north}{1963}{east}{1966}{south}{1956}};
+#var mjw_ex[1966] {{northwest}{1963}{southeast}{1967}{south}{1969}{west}{1965}};
+#var mjw_ex[1967] {{northwest}{1966}{east}{1968}{south}{1953}{west}{1969}};
+#var mjw_ex[1968] {{west}{1967}{north}{1935}{east}{1927}{south}{1952}};
+#var mjw_ex[1969] {{south}{1954}{north}{1966}{west}{1956}{east}{1967}};
+#script {mjw_chk} {test -f chars/cable/private/mjw_loc.tin && echo yes || echo no};
+#if {"$mjw_chk[1]" == "yes"} {#read chars/cable/private/mjw_loc.tin};
+#alias {_mjw_set} {
+    #var mjw_loc[%1] {%2};
+    #line log {chars/cable/private/mjw_loc.tin} {#var mjw_loc[%1] {%2}};
+};
+#NOP -- .botStopWalking of generic.tin plus the tally of the room just entered.;
+#alias {.botStopWalking} {
+    #map get roomvnum bot[curVnum];
+    #var bot[walk] 0;
+    #var mjw_gv $bot[curVnum];
+    #if {"$draw[status][active]" == "on"} {_caption_data_bot};
+    #if {$mjw_mode == 1 && $bot[curVnum] >= 1902 && $bot[curVnum] <= 1969} {_mjw_set {$bot[curVnum]} {&room[mobs][]}};
+};
+#alias {_mjw_tally} {
+    #var mjw_to {$mjw_ex[$mjw_here][$mjw_dir]};
+    #if {"$mjw_to" != ""} {
+        #if {&mjw_loc[$mjw_here] == 0} {#var mjw_loc[$mjw_here] 1};
+        #if {&mjw_loc[$mjw_to] == 0} {#var mjw_loc[$mjw_to] 1};
+        #math mjw_a {$mjw_loc[$mjw_here] - 1};
+        #math mjw_b {$mjw_loc[$mjw_to] + 1};
+        _mjw_set {$mjw_here} {$mjw_a};
+        _mjw_set {$mjw_to} {$mjw_b};
+    };
+};
+#alias {mjloc} {
+    #var mjw_tot 0;
+    #var mjw_st {};
+    #foreach {*mjw_loc[]} {mjw_k} {
+        #math mjw_tot {$mjw_tot + $mjw_loc[$mjw_k]};
+        #if {$mjw_loc[$mjw_k] >= 2} {#var mjw_st {$mjw_st $mjw_k:$mjw_loc[$mjw_k]}};
+    };
+    #showme mjloc: &mjw_loc[] rooms known, $mjw_tot mobs, stacks of 2 or more:$mjw_st;
+};
+#alias {_mjw_pct} {
+    #var mjw_pct 100;
+    #if {&{my[gp2][max]} > 0} {#if {$my[gp2][max] > 0} {#math mjw_pct {$my[gp2][current] * 100 / $my[gp2][max]}}};
+};
+#NOP -- kill is the bot flow's attack. The fight pass sends it as is. The sweep pushes any lone mob, the chase only pushes a mob whose room has a stackable exit, everything else waits for the fight pass.;
+#alias {kill} {
+    #if {"$mjw_pm" == ""} {
+        #if {&room[mobs][] == 1} {
+            #if {$mjw_phase == 2} {
+                #map get roomvnum mjw_here;
+                _mjw_jp {$mjw_here};
+                #if {$mjw_jp > 0} {_mjw_push {%0}} {.skip};
+            } {
+                _mjw_push {%0};
+            };
+        } {.skip};
+    };
+};
+#alias {_mjw_push} {
+    .pause;
+    #map get roomvnum mjw_here;
+    #var mjw_pm {%1};
+    #var mjw_pt 0;
+    #var mjw_dir {};
+    _mjw_pct;
+    #var mjw_st0 $my[gp2][current];
+    _mjw_cast;
+};
+#alias {_mjw_cast} {
+    #if {"$mjw_pm" != ""} {
+        _mjw_pct;
+        #if {$mjw_pct < $mjw_floor} {
+            #delay {mjw_cast} {#if {"$mjw_pm" != ""} {_mjw_cast}} {5};
+        } {
+            #if {$mjw_pt >= $mjw_cap} {
+                _mjw_done {failed};
+            } {
+                #send {[su $mjw_pm};
+                #math mjw_pt {$mjw_pt + 1};
+                #delay {mjw_cast} {#if {"$mjw_pm" != ""} {_mjw_cast}} {$mjw_gap};
+            };
+        };
+    };
+};
+#alias {_mjw_done} {
+    #undelay {mjw_cast};
+    #line log {chars/cable/private/mjw.log} {room $mjw_here mob $mjw_pm casts $mjw_pt result %1 dir $mjw_dir st $mjw_st0 to $my[gp2][current]};
+    #if {"%1" == "moved"} {_mjw_tally};
+    #var mjw_pm {};
+    #delay {mjw_go} {#if {"$bot[active]" == "1"} {..}} {1};
+};
+#NOP -- The mob named in a leaves line (its target keyword) is the success, players leaving are ignored.;
+#action {%* leaves %w.} {
+    #if {"$mjw_pm" != ""} {
+        #regexp {%1} {%i$mjw_pm} {#var mjw_dir {%2};_mjw_done {moved}};
+    };
+} {5};
+#action {%* is immune to your suggestion!} {
+    #if {"$mjw_pm" != ""} {_mjw_done {immune}};
+} {5};
+#NOP -- decide (unchanged mj-ww math) only feeds the sweep-end echo here: each lone mob has the chance that one random push lands next to a room that holds a mob, neighbours with 1 or more mobs over exits, added up to an expected join count.;
+#NOP -- mjw_loops now counts chase rounds: _mjw_plan stops picking targets once mjw_maxloops is reached and the egress walk starts. The cap only bounds runaway wandering, the chase normally ends on its own when no lone mob has a stackable exit.;
+#var mjw_loops 1;
+#var mjw_maxloops 40;
+#var mjw_minexp 100;
+#alias {_mjw_decide} {
+    #var mjw_lone 0;
+    #var mjw_exp 0;
+    #foreach {*mjw_loc[]} {mjw_k} {
+        #if {$mjw_loc[$mjw_k] == 1} {
+            #math mjw_lone {$mjw_lone + 1};
+            #var mjw_d 0;
+            #var mjw_j 0;
+            #foreach {*mjw_ex[$mjw_k][]} {mjw_w} {
+                #math mjw_d {$mjw_d + 1};
+                #var mjw_nb {$mjw_ex[$mjw_k][$mjw_w]};
+                #if {&mjw_loc[$mjw_nb] > 0} {#if {$mjw_loc[$mjw_nb] >= 1} {#math mjw_j {$mjw_j + 1}}};
+            };
+            #if {$mjw_d > 0} {#math mjw_exp {$mjw_exp + 100 * $mjw_j / $mjw_d}};
+            #if {$mjw_ctarget == 0 && $mjw_j > 0 && "$mjw_k" != "$mjw_gv"} {#var mjw_ctarget $mjw_k};
+        };
+    };
+};
+#NOP -- Chase helpers. _mjw_jp of a room: how many exits lead into a room holding at least one mob, so a push there lands on a stack (same math as decide). _mjw_bfs walks the mjw_ex graph from %1 to %2 and records where each room was reached from, in two tables for the direction and the previous room. mjw_ok says the target was reached.;
+#alias {_mjw_jp} {
+    #var mjw_jd 0;
+    #var mjw_jp 0;
+    #foreach {*mjw_ex[%1][]} {mjw_w} {
+        #math mjw_jd {$mjw_jd + 1};
+        #var mjw_nb {$mjw_ex[%1][$mjw_w]};
+        #if {&mjw_loc[$mjw_nb] > 0} {#if {$mjw_loc[$mjw_nb] >= 1} {#math mjw_jp {$mjw_jp + 1}}};
+    };
+};
+#alias {_mjw_bfs} {
+    #var mjw_bfs_start {%1};
+    #var mjw_seen {};
+    #var mjw_prevd {};
+    #var mjw_prevp {};
+    #var mjw_q {};
+    #var mjw_qh 1;
+    #var mjw_qt 1;
+    #var mjw_q[1] {%1};
+    #var mjw_seen[%1] 1;
+    #var mjw_ok 0;
+    #while {$mjw_qh <= $mjw_qt && $mjw_ok == 0} {
+        #var mjw_v $mjw_q[$mjw_qh];
+        #math mjw_qh {$mjw_qh + 1};
+        #if {"$mjw_v" == "%2"} {
+            #var mjw_ok 1;
+        } {
+            #foreach {*mjw_ex[$mjw_v][]} {mjw_w} {
+                #var mjw_nb {$mjw_ex[$mjw_v][$mjw_w]};
+                #if {&mjw_seen[$mjw_nb] == 0} {
+                    #var mjw_seen[$mjw_nb] 1;
+                    #math mjw_qt {$mjw_qt + 1};
+                    #var mjw_q[$mjw_qt] {$mjw_nb};
+                    #var mjw_prevd[$mjw_nb] {$mjw_w};
+                    #var mjw_prevp[$mjw_nb] {$mjw_v};
+                };
+            };
+        };
+    };
+};
+#NOP -- Walk the came-from chain backwards from %1 to the search start and fill mjw_r[1..rn] with the directions, start first.;
+#alias {_mjw_revwalk} {
+    #if {"%1" != "$mjw_bfs_start"} {
+        _mjw_revwalk {$mjw_prevp[%1]};
+        #math mjw_rn {$mjw_rn + 1};
+        #var mjw_r[$mjw_rn] {$mjw_prevd[%1]};
+    };
+};
+#NOP -- The plan, run whenever a walk is spent and the bot stands still with no mob here: chase the lone mob with the most stackable exits. None left, or mjw_maxloops rounds spent: store the egress walk to portal room 1902 plus portal and one step past, which hands the bot to the fight pass. Off the map (should not happen) the fight pass simply starts here.;
+#alias {_mjw_plan} {
+    #math mjw_loops {$mjw_loops + 1};
+    #map get roomvnum mjw_cur;
+    #var mjw_ctarget 0;
+    #var mjw_best 0;
+    #var mjw_egress 0;
+    #var mjw_r {};
+    #var mjw_rn 0;
+    #var mjw_ri 1;
+    #if {&mjw_ex[$mjw_cur] == 0} {
+        #var mjw_egress 1;
+        #echo {<dfa>MJ TEST: off the map at $mjw_cur, starting the fight pass from here<088>};
+    } {
+        #if {$mjw_loops > $mjw_maxloops} {} {
+            #foreach {*mjw_loc[]} {mjw_k} {
+                #if {$mjw_loc[$mjw_k] == 1 && "$mjw_k" != "$mjw_cur"} {
+                    _mjw_jp {$mjw_k};
+                    #if {$mjw_jp > $mjw_best} {#var mjw_best $mjw_jp; #var mjw_ctarget $mjw_k};
+                };
+            };
+        };
+        #if {$mjw_ctarget > 0} {
+            _mjw_bfs {$mjw_cur} {$mjw_ctarget};
+            #if {$mjw_ok == 1} {
+                _mjw_revwalk {$mjw_ctarget};
+                #echo {<dfa>MJ TEST round $mjw_loops: chase the mob in $mjw_ctarget, $mjw_best stackable exits, $mjw_rn steps from $mjw_cur<088>};
+            } {
+                #var mjw_ctarget 0;
+                #var mjw_rn 0;
+            };
+        };
+        #if {$mjw_ctarget == 0} {
+            #var mjw_egress 1;
+            _mjw_bfs {$mjw_cur} {1902};
+            #if {$mjw_ok == 1} {
+                _mjw_revwalk {1902};
+                #math mjw_rn {$mjw_rn + 1};
+                #var mjw_r[$mjw_rn] {portal};
+                #math mjw_rn {$mjw_rn + 1};
+                #var mjw_r[$mjw_rn] {s};
+                #echo {<dfa>MJ TEST: nothing left to chase after $mjw_loops rounds, egress $mjw_rn steps via portal<088>};
+            } {
+                #var bot[paused] 1;
+                #echo {<ffe>MJ TEST: no route out of $mjw_cur, bot paused in place<088>};
+            };
+        };
+    };
+};
+#alias {_mjw_walkstep} {
+    #var mjw_wd $mjw_r[$mjw_ri];
+    #math mjw_ri {$mjw_ri + 1};
+    #send {$mjw_wd};
+};
+#NOP -- End of the sweep (its last step into portal room 1902 is already sent): go to the chase phase. The walk to 1902 arrives, the room logic finds no mob there, and the walker takes over.;
+#alias {.botComplete} {
+    #if {$mjw_mode == 1} {
+        _mjw_decide;
+        #var mjw_phase 2;
+        #var mjw_egress 0;
+        #var mjw_r {};
+        #var mjw_rn 0;
+        #var mjw_ri 1;
+        #echo {<dfa>MJ TEST: sweep done, $mjw_lone lone mobs, expected joins $mjw_exp percent, chasing from $mjw_gv<088>};
+    } {
+        _mjw_end;
+    };
+};
+#NOP -- .botStep of generic.tin with one new branch: in the chase phase the walker sends one stored route step per arrived room instead of the path. When a route is spent: mid-chase the plan picks the next walk, on an egress walk the fight pass takes over right here (the bot stands one room past the portal, exactly where the shipped restart starts). The bloodarc and reverse parts of the generic stepper are not used by this bot and left out.;
+#alias {.botStep} {
+    #if !$bot[paused] {
+        #var bot[skip] 0;
+        #var bot[bb_done] 0;
+        #var bot_first_in_room_check 1;
+        #if {$mjw_mode == 1 && $mjw_phase == 2} {
+            #if {$mjw_ri <= $mjw_rn} {
+                _mjw_walkstep;
+            } {
+                #if {$mjw_egress == 1} {
+                    _mjw_ww;
+                    .botStep;
+                } {
+                    _mjw_plan;
+                    #if {$mjw_ri <= $mjw_rn} {_mjw_walkstep};
+                    #if {$mjw_egress == 1 && $mjw_rn == 0 && $bot[paused] == 0} {_mjw_ww; .botStep};
+                };
+            };
+            #return;
+        };
+        #if {$bot[step] >= &bot[steps][]} {
+            ${bot[steps][${bot[step]}]};
+            .botComplete;
+        } {
+            ${bot[steps][${bot[step]}]};
+            #math bot[step] {$bot[step] + 1};
+        };
+    };
+};
+#NOP -- Chase to fight: the farm kill alias goes away (plain game kill again), stack mode on, no looks, and the FULL mahjong path is rebuilt so the fight pass runs the shipped route from where the egress walk dropped the bot.;
+#alias {_mjw_ww} {
+    #var mjw_mode 2;
+    #var mjw_phase 3;
+    #unalias {kill};
+    #var bot[stack] 1;
+    #var bot[nolook] 1;
+    #list bot[steps] create {$bot[path]};
+    #var bot[step] 1;
+};
+#NOP -- End of the fight pass: copy of the generic .botComplete (common/bot/generic.tin) minus the comments. A loop restarts the fight pass only.;
+#alias {_mjw_end} {
+    #showme {------- BOT COMPLETE -----};
+    #echo {<dfa>BOT HAS COMPLETED LOOP ENTERED<088>};
+    #list botlist_alias find {$bot[alias]} {tmpIndex};
+    #format tmpName {%n} {${botlist_desc[$tmpIndex]}};
+    #if {"$bot[loop]" == "1"} {
+        _tickler_armed;
+        #if {$_tickler_armed_result} {
+            #var bot[loop] 0;
+            #echo {<dfa>Bot loop is off while the tickler strategy is on.<088>};
+        };
+    };
+    #if !$bot[paused] {
+        #if {$bot[loop] && $bot[stats][loop][mobs]} {
+            #var bot[stats][loop][mobs] 0;
+            #var bot[stats][loop][xp] 0;
+            #var bot[stats][loop][coins] 0;
+            #echo {\nLooping bot.};
+            #var bot[step] 1;
+            .bot;
+        } {
+            #echo {<dfa>\nBot finished.<088>};
+            .xp_rate {$bot[stats][xp]} {$bot[start-time]};
+            #var xp_rate_str $xp_rate_str/hr ($xp_time_str);
+            #var temp_xp $bot[stats][xp];
+            #send {ptell $tmpName Bot Complete. Mobs Killed: $bot[stats][mobs] XP Gained: @thousandsFormatNumber{$temp_xp} ($xp_rate_str) Coins: @thousandsFormatNumber{$bot[stats][coins]}};
+            #if {&{botcycle[]} > 0} {
+                .stop;
+                nextarea;
+            } {
+                .stop;
+            };
+        };
+    };
+};
+#NOP -- generic .stop does not know the mjw timers, they only run guarded code so a late one does nothing.;
+#NOP -- Adapt body: no looks, so the damage type of each mob comes from the chart that dmgtype learns from the color of the mob hit verbs. The first stack check in a room sets _adapt_body once to the type most mobs there have.;
+#read common/dmgtype.tin;
+dmgtype on;
+#NOP -- Mob damage types told by the player (2026-12-08), only set when the chart has no type for the mob yet. Unlisted mobs are learned from the hit verb color.;
+#alias {_mjw_seed} {#if {&dt_mob[%1] == 0} {#var dt_mob[%1] {%2}}};
+_mjw_seed winged_horse blunt;
+_mjw_seed blue_dolphin blunt;
+_mjw_seed charging_ram blunt;
+_mjw_seed purple_butterfly blunt;
+_mjw_seed red_butterfly blunt;
+_mjw_seed golden_phoenix edged;
+_mjw_seed jade_phoenix edged;
+_mjw_seed black_chinese_dragon edged;
+_mjw_seed black_tiger edged;
+_mjw_seed white_tiger edged;
+_mjw_seed gold_chinese_dragon edged;
+_mjw_seed green_chinese_dragon edged;
+_mjw_seed red_chinese_dragon edged;
+_mjw_seed lumbering_ox blunt;
+_mjw_seed red_rabbit blunt;
+_mjw_seed leaping_rat edged;
+_mjw_seed sea_serpent edged;
+#var mjw_abvn 0;
+#alias {mjw_gate} {
+    #map get roomvnum mjw_gv;
+    #if {"$mjw_abvn" != "$mjw_gv"} {#var mjw_abvn $mjw_gv;dtroom};
+};
+#var bot[stack_gate] mjw_gate;
+#var szx_active 1;
+#var szx_swap 50;
+#var szx_v2 1;
+#var szx_glance 1;
+#read common/bot/bots/szx.tin;
+#class {bot} {close};

@@ -341,6 +341,7 @@
 .add_bot {mahjong} {mahjong} {Mahjong} {1900} {0} {0} {chaos, dungeon};
 .add_bot {mahjong-easy} {mahjong-easy} {Mahjong: Just E/B Mobs} {1900} {0} {0} {chaos, dungeon};
 .add_bot {mj-ww} {mj-ww} {Mahjong: farm lone mobs into stacks with [su, then whirlwind stack fight (cable)} {1900} {0} {0};
+.add_bot {mjwwtest} {mjwwtest} {Mahjong test: farm sweep then chase stackable mobs by map, then whirlwind loop (cable)} {1900} {0} {0};
 .add_bot {treehouse} {treehouse} {Treehouse - All Mobs} {25462} {0} {0} {chaos, dungeon};
 .add_bot {treehouse-easy} {treehouse-easy} {Treehouse - Only Smaller Mobs} {25462} {0} {0} {chaos, dungeon};
 .add_bot {treehouse-blue} {treehouse-blue} {Treehouse - Make Blue Ring (SP regen)} {25462} {0} {0} {chaos, dungeon};
