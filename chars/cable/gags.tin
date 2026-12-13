@@ -6,7 +6,7 @@
 #NOP -- switches the 3kdb groups combat_generic, combat_guild and combat_items on, and gags the soul crush proc line.;
 #NOP -- cg alone shows the status, cg.all is the master toggle. combat.tin sends the on pair once per login, so it is on by default.;
 #var cable_cg 1;
-#NOP -- cg.dam cycles the psi damage lines, the soul crush damage emotes and the astral construct damage lines.;
+#NOP -- cg.dam cycles the psi damage lines, the soul crush damage emotes, the astral construct damage lines and the recall torment line.;
 #NOP -- 1 shows only 0 damage lines, 0 shows every damage line. A 0 damage line always shows, 0 means the hit landed on;
 #NOP -- nothing or on a mind immune mob, which is worth seeing. The damage gag only applies while cg is on, cg drives this;
 #NOP -- value, on sets it to 1, off sets it to 0. cg.dam toggles it by hand and can cut the damage lines out mid cg.;
@@ -23,6 +23,8 @@
 #NOP -- is not 0 there, it fails even a compare against itself), and reload keeps live values through its snapshot, so;
 #NOP -- these lines only set what a fresh boot sees. A mid session #var survives reloads but not a relogin.;
 #var astral_dmg_show 1;
+#NOP -- torment_dmg_show does the same job for the recall torment line (the crimson energy wraps ... agonizing torment.);
+#var torment_dmg_show 1;
 #var gag_profession_show 0;
 #NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
 #NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
@@ -66,7 +68,7 @@
         _cable_cg_gags;
         _cable_cg_groups;
         _cable_save;
-        #showme {<179>cg <119>off<088> (brief mode off, bar shown, groups off, soul crush and astral lines all shown)};
+        #showme {<179>cg <119>off<088> (brief mode off, bar shown, groups off, soul crush, astral and torment lines all shown)};
     } {
         #var cable_cg 1;
         #var cable_cg_dam 1;
@@ -75,7 +77,7 @@
         _cable_cg_gags;
         _cable_cg_groups;
         _cable_save;
-        #showme {<179>cg <129>on<088> (brief mode on, bar hidden, groups on, soul crush and astral damage show at 0 only)};
+        #showme {<179>cg <129>on<088> (brief mode on, bar hidden, groups on, soul crush, astral and torment damage show at 0 only)};
     };
 };
 #alias {cg.dam} {
@@ -84,9 +86,9 @@
     #local cd_note {};
     #if {$cable_cg == 0} {#cat cd_note {  (takes effect when cg is on)}};
     #if {$cable_cg_dam == 1} {
-        #showme {<179>cg.dam <129>0 only<088> (soul crush and astral damage lines show only when the damage is 0)$cd_note};
+        #showme {<179>cg.dam <129>0 only<088> (soul crush, astral and torment damage lines show only when the damage is 0)$cd_note};
     } {
-        #showme {<179>cg.dam <129>all<088> (all soul crush and astral damage lines shown)$cd_note};
+        #showme {<179>cg.dam <129>all<088> (all soul crush, astral and torment damage lines shown)$cd_note};
     };
 };
 #alias {cg.heal} {
@@ -160,6 +162,14 @@ _cable_cg_gags;
 #action {^Your Astral Construct %*\(%*\)!} {
     #format cable_ac_n {%d} {%2};
     #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
+} {1};
+#NOP -- Recall torment (tp.rtorm). The shared combat_guild gag skips this line because torment_dmg_show is 1, so this;
+#NOP -- action owns it: hidden when cg is on and cg.dam is 0 only, and a (0) tail (landed on nothing or a mind immune;
+#NOP -- mob) always shows. The line is unnumbered unless the game appends the damage, then the tail check covers it.;
+#action {^The crimson energy wraps %* in a painful, agonizing torment.%*} {
+    #var cable_rt_0 0;
+    #regexp {%0} {{\(0\)$}} {#var cable_rt_0 1};
+    #if {$cable_cg && $cable_cg_dam && !$cable_rt_0} {#line gag};
 } {1};
 #class {gags_cable_dmg} {close};
 
