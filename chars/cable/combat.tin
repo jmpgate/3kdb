@@ -72,12 +72,13 @@
 #NOP -- Load-time sweep of retired scan state so a reload cable cannot leave it behind: the old eq scan's two;
 #NOP -- lists and gag class (the class would outlive the code that dropped it if a reload lands mid scan), and;
 #NOP -- the standing wielded) watcher the first i-based scan used, now replaced by the invscan module, and;
-#NOP -- the envelopes watcher of an mw fox window a reload caught mid flight.;
+#NOP -- the envelopes watcher and its backstop delay of an mw fox window a reload caught mid flight.;
 #unvar cable_psiw_new;
 #unvar cable_psiwield;
 #unvar cable_metaph_watch;
 #unaction {%*wielded)%*};
 #unaction {^Your psionic energy envelopes the weapon%*};
+#undelay cable_metaph_aa;
 #class {cable_metaph_gags} {kill};
 #if {&{cable_metaph_name} == 0} {
     #list cable_metaph_name clear;
