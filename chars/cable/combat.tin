@@ -87,14 +87,27 @@
 #var cable_metaph_busy 0;
 #var cable_metaph_armed 0;
 #var cable_metaph_skip 0;
+#var cable_metaph_aa 0;
 
 #NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
 #NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
 #action {^The psionic energy enveloping your weapon has expired%*} {#if {$cable_strat_on && !$cable_metaph_busy} {_cable_metaph_run}} {2};
 
 #NOP -- mw alone runs a scan, mw <word> is the power on one weapon.;
+#NOP -- The casts want the fox AA int bonus: unless the client already knows the form is fox ($my[aa] is the only;
+#NOP -- form memory the prompt leaves us) mw sends animal affinity off and fox first, and _cable_metaph_scan;
+#NOP -- turns the fox back off once the casts are out, but only when this mw put it up (cable_metaph_aa). While a;
+#NOP -- scan is busy the toggle is skipped, so a second mw cannot clobber the run that is still draining.;
 #alias {mw} {
-    #if {"%0" == ""} {_cable_metaph_run} {#send {[mw %*}};
+    #if {"%0" == ""} {
+        #if {!$cable_metaph_busy && "$my[aa]" != "fox"} {
+            #var cable_metaph_aa 1;
+            #var my[aa] {fox};
+            animal affinity off;
+            animal affinity fox;
+        };
+        _cable_metaph_run;
+    } {#send {[mw %*}};
 };
 
 #alias {_cable_metaph_run} {
@@ -123,13 +136,14 @@
 #NOP -- What invscan calls when the dump closes: report, start sending.;
 #alias {_cable_metaph_scan} {
     #if {&cable_metaph_q[] > 0} {
-        #showme {<179>mw <129>queued, one a round: $cable_metaph_msg};
+        #showme {<179>mw <129>casting now: $cable_metaph_msg};
         #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>$cable_metaph_skip<088> already enhanced, skipped}};
         _cable_metaph_drain;
     } {
         #if {$cable_metaph_skip > 0} {#showme {<179>mw <129>nothing to cast, $cable_metaph_skip<088> already enhanced}};
         #var cable_metaph_busy 0;
     };
+    #if {$cable_metaph_aa} {#var cable_metaph_aa 0; animal affinity off};
 };
 
 #NOP -- _cable_metaph_item <text before wielded)> <text after it>: one inventory weapon line from the i dump.;
@@ -169,13 +183,15 @@
     };
 };
 
-#NOP -- One queued cast per call: the first goes out with the scan, the rest one per beat. Blank or none names never get here.;
+#NOP -- The whole queue goes out at once when the scan closes. Blank or none names never get here.;
 #alias {_cable_metaph_drain} {
     #if {&cable_metaph_q[] > 0} {
-        #var cable_metaph_t {$cable_metaph_q[1]};
-        #list cable_metaph_q delete 1;
-        #if {&cable_metaph_q[] == 0} {#var cable_metaph_busy 0};
-        #send {[mw $cable_metaph_t};
+        #while {&cable_metaph_q[] > 0} {
+            #var cable_metaph_t {$cable_metaph_q[1]};
+            #list cable_metaph_q delete 1;
+            #send {[mw $cable_metaph_t};
+        };
+        #var cable_metaph_busy 0;
         #var action_round $mip[round];
     };
 };
