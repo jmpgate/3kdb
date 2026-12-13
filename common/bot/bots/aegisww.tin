@@ -96,6 +96,8 @@ touch angel rune;
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
+#NOP -- 1 from the end of level 5 until the bot has walked back to the start room (generic bot[reverse]), frozen level bookkeeping meanwhile;
+#var afww_home 0;
 #var afww_zs 0;
 
 #class {bot} {close}
@@ -113,6 +115,8 @@ touch angel rune;
 
 #NOP -- recompute level and last room from the path, announce level changes;
 #alias {.afww_now} {
+    #NOP -- return trip: freeze the level bookkeeping so walking back over already cleared levels prints no level banners and resets no counters;
+    #if {"$afww_home" == "1"} {#return};
     #var afww_lvl 1;
     #var afww_last 0;
     #loop 1 &bot[steps][] afww_i {
@@ -288,6 +292,20 @@ touch angel rune;
 
 #NOP -- empty-looking room. Mid level just step on. Last room of a level: wait afww_hold seconds for hunters, then take the d if there was no sign;
 #alias {.check_room} {
+    #NOP -- return trip (started by the end-after-level-5 branch below): generic .botStep honours bot[reverse] and walks bot[step] back down, every empty room on the way just steps. At the start room bot[step] is 0, the run really ended outside the path: clear the flags and fire .botComplete there so a bcy cycle portals to the next area from the entrance, not from inside Aegis;
+    #if {"$afww_home" == "1"} {
+        #if {$bot[step] < 1} {
+            #var afww_home 0;
+            #var bot[reverse] 0;
+            #showme {<178>$afww_name: back at the start<088>};
+            _afww_log home-arrived;
+            .botComplete;
+            #return;
+        };
+        #var bot[walk] 1;
+        .botStep;
+        #return;
+    };
     .afww_now;
     _afww_log check_room last=$afww_last lw=$afww_lw;
     #if {"$afww_fp" == "1"} {#return};
@@ -302,9 +320,17 @@ touch angel rune;
             #undelay {afww_arr};
             #var afww_lw 0;
             #if {$afww_lvl >= 5 && $afww_robotson != 1} {
-                #NOP -- level 6 is robots only, the d of level 5 is the end of the run;
-                _afww_log end-after-level-5;
-                .botComplete;
+                #NOP -- level 6 is robots only, the d of level 5 is the end of the run. Do not stop deep in the area: reverse (generic bot[reverse]) and walk the run back to the start room, where the home branch of this alias fires .botComplete;
+                _afww_log end-return-home step=$bot[step];
+                #undelay {afww_gather};
+                #undelay {afww_gsettle};
+                #var afww_gw 0;
+                #var afww_home 1;
+                #NOP -- forward semantics: standing after k steps bot[step] is k+1, reverse sends opposite(steps[k]) and steps down, so aim it at k;
+                #math bot[step] {$bot[step] - 1};
+                #var bot[reverse] 1;
+                #var bot[walk] 1;
+                .botStep;
             } {
                 #var bot[walk] 1;
                 .botStep;
