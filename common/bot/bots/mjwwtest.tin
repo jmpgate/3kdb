@@ -123,7 +123,8 @@
     #if {$mjw_mode == 1 && $bot[curVnum] >= 1902 && $bot[curVnum] <= 1969} {_mjw_set {$bot[curVnum]} {&room[mobs][]}};
 };
 #alias {_mjw_tally} {
-    #var mjw_to {$mjw_ex[$mjw_here][$mjw_dir]};
+    #var mjw_to {};
+    #if {&mjw_ex[$mjw_here] > 0} {#var mjw_to {$mjw_ex[$mjw_here][$mjw_dir]}};
     #if {"$mjw_to" != ""} {
         #if {&mjw_loc[$mjw_here] == 0} {#var mjw_loc[$mjw_here] 1};
         #if {&mjw_loc[$mjw_to] == 0} {#var mjw_loc[$mjw_to] 1};
