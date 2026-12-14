@@ -294,7 +294,7 @@
 };
 
 #NOP -- tp.ww: whirlwind stack mode on or off (common/bot/stack.tin, same as stackmode on|off, saved in botstack_pref).;
-#NOP -- Off: bots run their normal one target flow, sz-xp keeps its parser but no ww and no focus swaps.;
+#NOP -- Off: bots run their normal one target flow, sz-ww keeps its parser but no ww and no focus swaps.;
 #alias {_cable_tp_ww} {
     #if {"$bot[stack]" == "1"} {stackmode off} {stackmode on};
     #showme {<178>tp.ww is $bot[stack] (1 = whirlwind stack on). stackmode ww <percent> sets the stamina floor, now $bot[stack_ww]};

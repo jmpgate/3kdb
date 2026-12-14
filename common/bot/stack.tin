@@ -42,7 +42,7 @@
     #var botstack_cmdround -1;
 };
 
-#NOP -- End of the stack fight: give tt back once, forget the fight, release szx (sz-xp) if it was loaded;
+#NOP -- End of the stack fight: give tt back once, forget the fight, release szx (sz-ww) if it was loaded;
 #alias {.stack_end} {
     #if {"$botstack_ttoff" == "1"} {
         #var botstack_ttoff 0;
@@ -120,7 +120,7 @@
                 .pre_fight_actions;
             };
             #NOP -- same command as the normal flow (mka re-runs the queued kill actions);
-            #NOP -- szx mode (sz-xp, common/bot/bots/szx.tin): szx picks the focus and sends the first kill;
+            #NOP -- szx mode (sz-ww, common/bot/bots/szx.tin): szx picks the focus and sends the first kill;
             #if {"$szx_active" == "1"} {
                 .szx_start;
             } {
@@ -133,7 +133,7 @@
                 };
             };
             #var botstack_cmdround $botstack_rd;
-            #NOP -- sz-xp: kill is not a psicorps power, so ww goes right behind the focus kill instead of waiting two round ticks;
+            #NOP -- sz-ww: kill is not a psicorps power, so ww goes right behind the focus kill instead of waiting two round ticks;
             #NOP -- (the first N round tick arrives about 3 s late). botstack_wwround stops .stack_round repeating it this round.;
             #if {"$szx_active" == "1" && $botstack_n >= 2} {
                 #var botstack_pct 0;
@@ -181,7 +181,7 @@
         #NOP -- stack mode switched off or the bot was stopped: give tt back;
         .stack_end;
     } {
-        #NOP -- szx (sz-xp focus swap) runs its per round work in this slot, once per game round;
+        #NOP -- szx (sz-ww focus swap) runs its per round work in this slot, once per game round;
         #if {"$szx_active" == "1" && "$bot[paused]" != "1"} {.szx_round};
         #if {$botstack_n >= 2 && "$bot[paused]" != "1" && $mip[round] != $botstack_wwround && $mip[round] != $botstack_cmdround} {
             #var botstack_pct 0;

@@ -3,7 +3,7 @@
 #read common/bot/bots/czodiacs.tin;
 #class {bot} {open};
 #var bot[stack] 1;
-#NOP -- szx focus swap on top of the stack (same settings as sz-xp): hp from the attacking-mob lines, swap by the crossing rules, log in chars/cable/private/szx_fight.log.;
+#NOP -- szx focus swap on top of the stack (same settings as sz-ww): hp from the attacking-mob lines, swap by the crossing rules, log in chars/cable/private/szx_fight.log.;
 #var szx_active 1;
 #var szx_swap 50;
 #var szx_v2 1;

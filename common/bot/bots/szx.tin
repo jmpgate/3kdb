@@ -1,6 +1,6 @@
 #NOP ======================================================================;
-#NOP szx: focus swap and fight logging on top of stack mode, for sz-xp (Section Z).;
-#NOP Read by common/bot/bots/sz-xp.tin inside class bot, needs common/bot/stack.tin and bot[stack] 1.;
+#NOP szx: focus swap and fight logging on top of stack mode, for sz-ww (Section Z).;
+#NOP Read by common/bot/bots/sz-ww.tin inside class bot, needs common/bot/stack.tin and bot[stack] 1.;
 #NOP stack.tin calls .szx_start at the first pick of a stack fight, calls .szx_round once per game;
 #NOP round from _strategy_heartbeat, and clears szx_fight in .stack_end, all only when szx_active is 1.;
 #NOP;
