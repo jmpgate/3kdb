@@ -96,7 +96,7 @@ touch angel rune;
 #var afww_rn 0;
 #var afww_post 0;
 #var afww_fp 0;
-#NOP -- 1 from the end of level 5 until the bot has walked back to the start room (generic bot[reverse]), frozen level bookkeeping meanwhile;
+#NOP -- 1 from the end of level 5 until the #map run back to the start room has arrived (_afww_homewait), frozen level bookkeeping meanwhile;
 #var afww_home 0;
 #var afww_zs 0;
 
@@ -292,20 +292,6 @@ touch angel rune;
 
 #NOP -- empty-looking room. Mid level just step on. Last room of a level: wait afww_hold seconds for hunters, then take the d if there was no sign;
 #alias {.check_room} {
-    #NOP -- return trip (started by the end-after-level-5 branch below): generic .botStep honours bot[reverse] and walks bot[step] back down, every empty room on the way just steps. At the start room bot[step] is 0, the run really ended outside the path: clear the flags and fire .botComplete there so a bcy cycle portals to the next area from the entrance, not from inside Aegis;
-    #if {"$afww_home" == "1"} {
-        #if {$bot[step] < 1} {
-            #var afww_home 0;
-            #var bot[reverse] 0;
-            #showme {<178>$afww_name: back at the start<088>};
-            _afww_log home-arrived;
-            .botComplete;
-            #return;
-        };
-        #var bot[walk] 1;
-        .botStep;
-        #return;
-    };
     .afww_now;
     _afww_log check_room last=$afww_last lw=$afww_lw;
     #if {"$afww_fp" == "1"} {#return};
@@ -320,17 +306,16 @@ touch angel rune;
             #undelay {afww_arr};
             #var afww_lw 0;
             #if {$afww_lvl >= 5 && $afww_robotson != 1} {
-                #NOP -- level 6 is robots only, the d of level 5 is the end of the run. Do not stop deep in the area: reverse (generic bot[reverse]) and walk the run back to the start room, where the home branch of this alias fires .botComplete;
+                #NOP -- level 6 is robots only, the d of level 5 is the end of the run. Do not stop deep in the area and do not walk the path back room by room with the bot active: pause it, #map run straight back to the start room (the same run + uses on the way in), _afww_homewait watches the map pointer and fires .botComplete on arrival so the ptell and a bcy cycle portal happen at the entrance. If the run gets blocked (a mob, a slip in an unmapped room) the bot waits paused, go_back still leads home;
                 _afww_log end-return-home step=$bot[step];
                 #undelay {afww_gather};
                 #undelay {afww_gsettle};
                 #var afww_gw 0;
                 #var afww_home 1;
-                #NOP -- forward semantics: standing after k steps bot[step] is k+1, reverse sends opposite(steps[k]) and steps down, so aim it at k;
-                #math bot[step] {$bot[step] - 1};
-                #var bot[reverse] 1;
-                #var bot[walk] 1;
-                .botStep;
+                .pause;
+                #showme {<178>$afww_name: run done, map running back to the start<088>};
+                #map run $bot[start_vnum];
+                #delay {afww_homewait} {#if {"$bot[active]" == "1"} {_afww_homewait}} {2};
             } {
                 #var bot[walk] 1;
                 .botStep;
@@ -346,6 +331,21 @@ touch angel rune;
         #var bot[walk] 1;
         .botStep;
     };
+};
+
+#NOP -- return trip poll (started by the end-after-level-5 branch of .check_room): #map run moves the mapper pointer as it goes, so when it reaches bot[start_vnum] the run is home. Unpause and fire .botComplete there: the ptell stats and a bcy cycle portal happen at the entrance, not deep in Aegis. The delay bodies guard on bot[active], so the poll dies with the bot class;
+#alias {_afww_homewait} {
+    #map get roomvnum afww_hv;
+    #if {"$afww_hv" == "$bot[start_vnum]"} {
+        #undelay {afww_homewait};
+        #var afww_home 0;
+        #showme {<178>$afww_name: back at the start<088>};
+        _afww_log home-arrived;
+        .unpause;
+        .botComplete;
+        #return;
+    };
+    #delay {afww_homewait} {#if {"$bot[active]" == "1"} {_afww_homewait}} {2};
 };
 
 #NOP -- Gather: zombies hunt and follow, but the room list only holds what stood in the room at arrival, so a pile that catches up was never counted and the stack never started. A zombie hit line while we walk on pauses the bot, a glance re-reads the room and the bot decides again (stack at 3 or more, else it walks on after afww_gt seconds). Never in a fight, in the last room (check_room handles it) or when already paused. %0 is the kill keyword of the arriving mob. While the window is open every further arrival or hit line pushes its end back $afww_gwait seconds, so the robots that run fast do not spend the window before the slow zombies show up;
