@@ -8,6 +8,8 @@
 #echo {$bot_message_2};
 
 #NOP -- Clear old kayos variables and check inventory to see if there are any keys/cells;
+#NOP -- bare #unvar clears the bunker subkeys (#var subkey {} is not trusted to drop [1..3], so an event reset could inherit the old vnums);
+#unvar kayos[bunker];
 #var kayos[bunker] {};
 #var kayos[current_bunker] 1;
 #var kayos[ship] 0;
