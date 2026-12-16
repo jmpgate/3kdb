@@ -465,8 +465,8 @@
 .add_bot {murus2} {murus2} {Murus Faralain 2.0} {30808} {1} {1};
 .add_bot {crystals_all} {crystals-all} {Ant Hole: Crystals} {10812} {1} {1};
 .add_bot {pol_easy} {pol-easy} {Portal of Life v1.0: No Guards} {6746} {1} {1};
-.add_bot {pol2_easy} {pol2-easy} {Portal of Life v2.0: No Guards} {6747} {1} {1};
-.add_bot {pol3_easy} {pol3-easy} {Portal of Life v3.0: No Guards} {6748} {1} {1};
+.add_bot {pol2_easy} {pol2_easy} {Portal of Life v2.0: No Guards} {6747} {1} {1};
+.add_bot {pol3_easy} {pol3_easy} {Portal of Life v3.0: No Guards} {6748} {1} {1};
 .add_bot {anthole} {ants} {Ant Hole} {12441} {1} {1};
 .add_bot {cubes} {cubes} {Westersea: Cubes & Jellies} {6176} {1} {1};
 .add_bot {jellies} {jellies} {Westersea: Jellies} {6176} {1} {1};
