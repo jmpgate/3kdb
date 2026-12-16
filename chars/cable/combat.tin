@@ -95,7 +95,7 @@
 
 #NOP -- The expire line, one per weapon, so several can land back to back: the busy check lets the first start;
 #NOP -- a refresh scan and keeps the rest quiet. Strategy off means leave the line on screen, nothing else.;
-#action {^The psionic energy enveloping your weapon has expired%*} {#if {$cable_strat_on && !$cable_metaph_busy} {_cable_metaph_run}} {2};
+#action {^The psionic energy enveloping your weapon has expired%*} {#if {$cable_strat_on && !$cable_metaph_busy} {mw}} {2};
 
 #NOP -- mw alone runs a scan, mw <word> is the power on one weapon.;
 #NOP -- The casts want the fox AA int bonus: unless the client already knows the form is fox ($my[aa] is the only;
@@ -230,7 +230,7 @@
     #if {$cable_strat_on} {
         #if {!$cable_metaph_armed} {
             #var cable_metaph_armed 1;
-            _cable_metaph_run;
+            mw;
         };
     } {
         #var cable_metaph_armed 0;
