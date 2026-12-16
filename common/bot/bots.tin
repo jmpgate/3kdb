@@ -431,8 +431,8 @@
 .add_bot {catacombs} {catacombs2} {Catacombs v2.0} {20967} {1} {1};
 .add_bot {catacombs-easy} {catacombs2-easy} {Catacombs v2.0 - No Duke/Runner} {20967} {1} {1};
 .add_bot {pol} {pol} {Portal of Life} {6746} {1} {1};
-.add_bot {pol} {pol2} {Portal of Life v2.0} {6747} {1} {1};
-.add_bot {pol} {pol3} {Portal of Life v3.0} {6748} {1} {1};
+.add_bot {pol2} {pol2} {Portal of Life v2.0} {6747} {1} {1};
+.add_bot {pol3} {pol3} {Portal of Life v3.0} {6748} {1} {1};
 .add_bot {rimalkins} {rimalkins} {Rimalkins} {1601} {0} {0};
 .add_bot {cae} {cae} {Rabbit Fields: Cae (rabbits, King, Ganderei Cae)} {6251} {1} {1};
 .add_bot {kayos} {kayos} {Kayos Wars} {10279} {1} {0};
@@ -465,8 +465,8 @@
 .add_bot {murus2} {murus2} {Murus Faralain 2.0} {30808} {1} {1};
 .add_bot {crystals_all} {crystals-all} {Ant Hole: Crystals} {10812} {1} {1};
 .add_bot {pol_easy} {pol-easy} {Portal of Life v1.0: No Guards} {6746} {1} {1};
-.add_bot {pol_easy} {pol2-easy} {Portal of Life v2.0: No Guards} {6747} {1} {1};
-.add_bot {pol_easy} {pol3-easy} {Portal of Life v3.0: No Guards} {6748} {1} {1};
+.add_bot {pol2_easy} {pol2-easy} {Portal of Life v2.0: No Guards} {6747} {1} {1};
+.add_bot {pol3_easy} {pol3-easy} {Portal of Life v3.0: No Guards} {6748} {1} {1};
 .add_bot {anthole} {ants} {Ant Hole} {12441} {1} {1};
 .add_bot {cubes} {cubes} {Westersea: Cubes & Jellies} {6176} {1} {1};
 .add_bot {jellies} {jellies} {Westersea: Jellies} {6176} {1} {1};
