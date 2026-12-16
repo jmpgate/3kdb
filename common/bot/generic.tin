@@ -476,9 +476,10 @@
 
 /* Bot end actions... */
 #alias {.botComplete} {
-    #NOP -- We do a BOT COMPLETE here to give a pattern for kayos stepper to match and start loading;
-    #NOP -- the bunker botpaths;
+    #NOP -- BOT COMPLETE still prints for the log. Kayos used to hook it with an #action, but two actions;
+    #NOP -- on one line replace each other, so the handoff could silently lose. The call below cannot;
     #showme {------- BOT COMPLETE -----};
+    #if {"$bot[alias]" == "kayos"} { .kayos_field_complete; };
     #echo {<dfa>BOT HAS COMPLETED LOOP ENTERED<088>};
 
 

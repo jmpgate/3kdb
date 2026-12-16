@@ -8,8 +8,6 @@
 #echo {$bot_message_2};
 
 #NOP -- Clear old kayos variables and check inventory to see if there are any keys/cells;
-#var kayos[key] 0;
-#var kayos[cell] 0;
 #var kayos[bunker] {};
 #var kayos[current_bunker] 1;
 #var kayos[ship] 0;
@@ -85,7 +83,9 @@
 };
 
 #NOP -- When the bot completes the main field, loop the 3 bunkers and then the spaceship;
-#act {^------- BOT COMPLETE -----} {
+#NOP -- .botComplete (common/bot/generic.tin) calls this directly. It used to be an #action on the printed;
+#NOP -- BOT COMPLETE line, which could silently lose the line to any other action with the same pattern;
+#alias {.kayos_field_complete} {
     #var checkBunker 0;
     #var bot[step] 1;
     .pause;
@@ -107,7 +107,7 @@
             .bunkerActions;
         };
     } {5};
-} {1};
+};
 
 #NOP -- These two are for necromancer inventory, which is of course different than standard;
 #var checkKey 1;
