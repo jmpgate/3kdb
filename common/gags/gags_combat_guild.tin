@@ -179,10 +179,7 @@
         #gag {%* flesh is corroded away by the curse!$};
         #gag {The glowing field engulfing %* dissolves away.$};
         #gag {The radiant sickle flies around!$};
-        #nop recall torment. skipped when torment_dmg_show is 1 (cable manages this line with its own action so the cg.dam 0 damage exception can work);
-        #if {"$torment_dmg_show" != "1"} {
-            #gag {The crimson energy wraps %* in a painful, agonizing torment.$};
-        };
+        #gag {The crimson energy wraps %* in a painful, agonizing torment.$};
         #gag {%* cries out in agony from the corroding decay!$};
         #gag {%* is hacked to bits by the %*!$};
         #gag {The %* slashes downward, hungry for blood!$};

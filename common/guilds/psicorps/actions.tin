@@ -270,9 +270,12 @@
 #action {^You extend your arms out to the sides and create a psychic field} {#var my[powers][CP] 1} {2};
 #action {^You cause %* to retransmit pain} {
 	#var mob[recall_pain] 1;
-#NOP -- cable gates this emote with cg/cg.dam like the soul crush and astral construct lines (torment_dmg_show;
-#NOP -- is set only in chars/cable/gags.tin). Other chars keep the plain group gag, quoted vars keep unset cable vars inert.;
-	#if $gags[combat_guild] && ("$torment_dmg_show" != "1" || ("$cable_cg" == "1" && "$cable_cg_dam" == "1")) {#line gag};
+	#var cable_rt_n {};
+	#regexp {%0} {{\(([0-9]+)\)[.]*$}} {#var cable_rt_n {&2}};
+	#NOP -- cable gates this emote like the soul crush lines: quiet while cg is on with cg.dam at 0 only,;
+	#NOP -- and a (0) tail (mind immune or landed on nothing) always shows. retransmit_dmg_show is set only;
+	#NOP -- in chars/cable/gags.tin, other chars keep the plain group gag and the quoted vars stay inert.;
+	#if $gags[combat_guild] && ("$retransmit_dmg_show" != "1" || ("$cable_cg" == "1" && "$cable_cg_dam" == "1" && "$cable_rt_n" != "0")) {#line gag};
 	checkStrategy {rpain} {#delay 3 {#var mob[recall_pain] 0}};
 	checkStrategy {ragony} {#delay 11 {#var mob[recall_pain] 0}};
 	checkStrategy {rtorment} {#delay 11 {#var mob[recall_pain] 0}};

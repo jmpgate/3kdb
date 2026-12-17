@@ -23,8 +23,9 @@
 #NOP -- is not 0 there, it fails even a compare against itself), and reload keeps live values through its snapshot, so;
 #NOP -- these lines only set what a fresh boot sees. A mid session #var survives reloads but not a relogin.;
 #var astral_dmg_show 1;
-#NOP -- torment_dmg_show does the same job for the recall torment line (the crimson energy wraps ... agonizing torment.);
-#var torment_dmg_show 1;
+#NOP -- retransmit_dmg_show does the same job for the recall powers' cast line (You cause X's nervous system;
+#NOP -- to retransmit pain, shared psicorps action gates its gag on this var, see common/guilds/psicorps/actions.tin).;
+#var retransmit_dmg_show 1;
 #var gag_profession_show 0;
 #NOP -- The exact game commands cg sends. cgon <command> and cgoff <command> change them for this session. To keep a change edit the;
 #NOP -- two #var lines below. cbrief on mo hides misses only, cbrief on full hides more.;
@@ -162,14 +163,6 @@ _cable_cg_gags;
 #action {^Your Astral Construct %*\(%*\)!} {
     #format cable_ac_n {%d} {%2};
     #if {$cable_cg && $cable_cg_dam && $cable_ac_n != 0} {#line gag};
-} {1};
-#NOP -- Recall torment (tp.rtorm). The shared combat_guild gag skips this line because torment_dmg_show is 1, so this;
-#NOP -- action owns it: hidden when cg is on and cg.dam is 0 only, and a (0) tail (landed on nothing or a mind immune;
-#NOP -- mob) always shows. The line is unnumbered unless the game appends the damage, then the tail check covers it.;
-#action {^The crimson energy wraps %* in a painful, agonizing torment.%*} {
-    #var cable_rt_0 0;
-    #regexp {%0} {{\(0\)$}} {#var cable_rt_0 1};
-    #if {$cable_cg && $cable_cg_dam && !$cable_rt_0} {#line gag};
 } {1};
 #class {gags_cable_dmg} {close};
 
