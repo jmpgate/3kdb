@@ -171,10 +171,6 @@ _cable_cg_gags;
     #regexp {%0} {{\(0\)$}} {#var cable_rt_0 1};
     #if {$cable_cg && $cable_cg_dam && !$cable_rt_0} {#line gag};
 } {1};
-#NOP -- Recall powers' second line (recall pain / agony / torment all end with it). It was a plain gag in the;
-#NOP -- always list below. As an action here cg.dam can let it through: quiet while cg is on with cg.dam at;
-#NOP -- 0 only, shown with cg.dam all or cg off, the same contract as the cast line in psicorps actions.tin.;
-#action {^%* screams in agony!$} {#if {$cable_cg && $cable_cg_dam} {#line gag}} {1};
 #class {gags_cable_dmg} {close};
 
 #NOP -- Blank lines: 3kdb's blanks group does it. A trigger of mine on blank lines would never run, 3kdb's own ^$ trigger comes first.;
@@ -191,6 +187,7 @@ _cable_cg_gags;
 #gag {^You tickled %*};
 #gag {YOU FRENZY!!!};
 #gag {Your feral rage allows you to shrug off some of the blow.};
+#gag { screams in agony!$};
 #gag { soul to a foray of crippling mind subversion!$};
 #gag { recites ancient verses of his deity.$};
 #gag {The armour infuses you with chemicals, augmenting your abilities.};
