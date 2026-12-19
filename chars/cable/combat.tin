@@ -110,6 +110,10 @@
         #if {!$cable_metaph_busy && "$my[aa]" != "fox"} {
             #var cable_metaph_aa 1;
             #var my[aa] {fox};
+            #NOP -- The psicorps heartbeat arms a 4s delayed actuate-off whenever the bar;
+            #NOP -- reads AA empty, which happens right before this window opens. The gated;
+            #NOP -- heartbeat cannot cancel it mid window, so disarm it here at the opening.;
+            #undelay aa_toggle;
             animal affinity off;
             animal affinity fox;
         };
