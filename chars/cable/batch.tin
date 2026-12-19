@@ -158,11 +158,14 @@
 
 #NOP -- Animal affinity: aa_swap casts through usep and clears aa_used, so it is not collected. Sent after the queue when a slot is left, one counted as one action;
 #alias {_cable_batch_aa} {
-    #foreach {bear;cat;owl;fox;bull;eagle} batch_af {
-        checkStrategy {$batch_af} {
-            #if {"$my[aa]" != "$batch_af" && $aa_used && $batch_sent < $batch_max} {
-                aa_swap $batch_af;
-                #if {!$aa_used} {#math batch_sent {$batch_sent + 1}};
+    #NOP -- Skip while the mw fox window is up (cable_metaph_aa, combat.tin), same guard as _guild_heartbeat.;
+    #if {"$cable_metaph_aa" != "1"} {
+        #foreach {bear;cat;owl;fox;bull;eagle} batch_af {
+            checkStrategy {$batch_af} {
+                #if {"$my[aa]" != "$batch_af" && $aa_used && $batch_sent < $batch_max} {
+                    aa_swap $batch_af;
+                    #if {!$aa_used} {#math batch_sent {$batch_sent + 1}};
+                };
             };
         };
     };

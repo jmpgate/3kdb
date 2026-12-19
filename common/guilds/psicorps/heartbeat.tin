@@ -93,28 +93,37 @@
 	};
 	
 	#NOP -- Check which Animal Affinity to be running;
-	#NOP -- Psicorps have a bug with animal affinity sticking to the hpbar even if it's off;
-	#NOP -- We'll clear animal affinity if it's on the hpbar but not actually up;
-	#if {"$my[aa]" != "(none)" && $my[implants][AA][active]} {
-		#if {"$my[powers][AA]" == ""} {
-			#delay aa_toggle {actuate animal affinity off} {4};
-		} {
-			#undelay aa_toggle;
+	#NOP -- A char can hold animal affinity for a window of its own (cable's mw refresh;
+	#NOP -- fox for its casts, chars/cable/combat.tin sets cable_metaph_aa). While such a;
+	#NOP -- window is up touch nothing AA: the board lags the fox cast a round, the bar;
+	#NOP -- reset below would erase the form and a strategy swap would knock the fox down;
+	#NOP -- before the casts land (log 2026-12-14: actuate off landing mid scan window).;
+	#var aa_hold 0;
+	#if {"$cable_metaph_aa" == "1"} {#var aa_hold 1};
+	#if {!$aa_hold} {
+		#NOP -- Psicorps have a bug with animal affinity sticking to the hpbar even if it's off;
+		#NOP -- We'll clear animal affinity if it's on the hpbar but not actually up;
+		#if {"$my[aa]" != "(none)" && $my[implants][AA][active]} {
+			#if {"$my[powers][AA]" == ""} {
+				#delay aa_toggle {actuate animal affinity off} {4};
+			} {
+				#undelay aa_toggle;
+			};
 		};
-	};
-	#NOP -- AA is not on the bar, so forget the remembered form and let the strategy cast it again;
-	#if {"$my[powers][AA]" == "" && $aa_used} {#var my[aa] {(none)}};
-	#var aa_active 0;
-	checkStrategy {bear} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "bear"} {#NOP} {aa_swap bear}};
-	checkStrategy {cat} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "cat"} {#NOP} {aa_swap cat}};
-	checkStrategy {owl} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "owl"} {#NOP} {aa_swap owl}};
-	checkStrategy {fox} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "fox"} {#NOP} {aa_swap fox}};
-	checkStrategy {bull} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "bull"} {#NOP} {aa_swap bull}};
-	checkStrategy {eagle} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "eagle"} {#NOP} {aa_swap eagle}};
+		#NOP -- AA is not on the bar, so forget the remembered form and let the strategy cast it again;
+		#if {"$my[powers][AA]" == "" && $aa_used} {#var my[aa] {(none)}};
+		#var aa_active 0;
+		checkStrategy {bear} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "bear"} {#NOP} {aa_swap bear}};
+		checkStrategy {cat} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "cat"} {#NOP} {aa_swap cat}};
+		checkStrategy {owl} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "owl"} {#NOP} {aa_swap owl}};
+		checkStrategy {fox} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "fox"} {#NOP} {aa_swap fox}};
+		checkStrategy {bull} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "bull"} {#NOP} {aa_swap bull}};
+		checkStrategy {eagle} {#math aa_active {$aa_active + 1};#if {"$my[aa]" == "eagle"} {#NOP} {aa_swap eagle}};
 
-	#if {$aa_active > 1} {
-		#echo {<efb> !!! CALL THE <faa>ZOOKEEPER<efb> - THE ANIMALS ARE FIGHTING !!! <088>};
-		#echo {<dfd>   (multiple animal affinity strategies are running) <088>};
+		#if {$aa_active > 1} {
+			#echo {<efb> !!! CALL THE <faa>ZOOKEEPER<efb> - THE ANIMALS ARE FIGHTING !!! <088>};
+			#echo {<dfd>   (multiple animal affinity strategies are running) <088>};
+		};
 	};
 
 
