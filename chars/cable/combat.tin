@@ -88,7 +88,10 @@
 #list cable_metaph_q clear;
 #list cable_metaph_w clear;
 #var cable_metaph_busy 0;
-#var cable_metaph_armed 0;
+#NOP -- Starts armed on purpose: a login with the strategy saved on must NOT run a scan;
+#NOP -- the first one per session is manual (mw) or the first weapon-expire line. Only a;
+#NOP -- mid-session switching off and on fires one (the beat below clears armed on off).;
+#var cable_metaph_armed 1;
 #var cable_metaph_skip 0;
 #var cable_metaph_aa 0;
 #var cable_metaph_aa_left 0;
@@ -223,8 +226,8 @@
     };
 };
 
-#NOP -- From _cable_beat: the strategy switching on runs one scan (so a login with tp.mw saved on primes too), switching it;
-#NOP -- off only disarms, a scan already running finishes its queue.;
+#NOP -- From _cable_beat: mid-session switching the strategy on runs one scan (a login never does, see the;
+#NOP -- armed init above), switching it off only disarms, a scan already running finishes its queue.;
 #alias {_cable_metaph_beat} {
     _cable_strategy_on {metaphysical};
     #if {$cable_strat_on} {
