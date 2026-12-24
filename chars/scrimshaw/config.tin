@@ -17,6 +17,9 @@
 };
 
 
+#NOP -- Save variables on every disconnect, not just on the 10 minute status ticker (an unplanned linkdead used to lose up to 10 minutes of state);
+#event {SESSION DISCONNECTED} {_variable_export};
+
 #class {player_config} {close}
 
 #NOP -- Same layout as cable (2026-12-23): split row defaults and the mobile layout toggle (files shared from chars/cable, both guild neutral);
@@ -25,6 +28,3 @@
 
 #NOP -- Gags and the cg quiet mode, ported from cable (chars/scrimshaw/gags.tin);
 #read chars/scrimshaw/gags.tin;
-
-#NOP -- Save variables on every disconnect, not just on the 10 minute status ticker (an unplanned linkdead used to lose up to 10 minutes of state);
-#event {SESSION DISCONNECTED} {_variable_export};
