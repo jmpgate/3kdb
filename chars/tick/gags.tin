@@ -73,6 +73,8 @@
     #if {"$tick_login_done" != "1"} {
         #var tick_login_done 1;
         #var gags[blanks] 1;
+        #NOP -- jedi hpbar.tin gags the game bar at every login (its init var is not saved), tick wants the bar in the main scroll;
+        gag- hpbar;
         #if {"$gags[tick_cg]" == ""} {#var gags[tick_cg] 1};
         #if {$gags[tick_cg] == 1} {$tick_cg_on};
         _tick_cg_groups;
