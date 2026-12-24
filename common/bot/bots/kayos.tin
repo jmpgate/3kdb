@@ -1,7 +1,7 @@
 #class {bot} {open}
 
 #NOP -- stat to empower at the end of the run;
-#var kstat {cha};
+#var kstat {int};
 #var bot_message_1 '---- KAYOS WARS STEPPER ----';
 #var bot_message_2 '---- ALL TARGETS ----';
 #echo {$bot_message_1};
