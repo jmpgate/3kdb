@@ -11,6 +11,7 @@
 #alias {_player_heartbeat} {
     #if !$idle_flag {
         #NOP -- Actions that timing does not matter;
+        #if {"$tick_login_done" != "1"} {_tick_login};
 
 
         #NOP -- Actions to only attempt once/round go in this section;

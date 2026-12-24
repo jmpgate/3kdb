@@ -1,0 +1,132 @@
+#class {player_gags} {kill}
+#class {player_gags} {open}
+
+#NOP -- tick gags and cg quiet mode, ported from chars/cable/gags.tin (2026-12-23) without the psi parts.;
+#NOP -- cg is the master quiet mode: on sends the game brief command (tick_cg_on) and switches the 3kdb groups combat_generic,;
+#NOP -- combat_guild and combat_items on, off sends tick_cg_off and switches them off. cg alone shows the status, cg.all toggles.;
+#NOP -- Saved in gags[tick_cg] (the gags table rides in vars.tin), 1 when never set. The on pair goes out once per login from _tick_login.;
+#NOP -- No forcehp here: jedi hpbar.tin already gags the raw game bar (gag hpbar).;
+#var tick_cg_on {cbrief on full};
+#var tick_cg_off {cbrief off};
+#alias {cgon} {
+    #var tick_cg_on {%0};
+    #showme {<179>cg sends<088> on: $tick_cg_on   off: $tick_cg_off};
+};
+#alias {cgoff} {
+    #var tick_cg_off {%0};
+    #showme {<179>cg sends<088> on: $tick_cg_on   off: $tick_cg_off};
+};
+#alias {_tick_cg_group} {
+    #local cg_name {%1};
+    #local cg_val {%2};
+    #var gags[$cg_name] $cg_val;
+    #loop 1 &gagList[] cg_i {
+        #if {"$gagList[$cg_i][name]" == "$cg_name"} {
+            #var gagList[$cg_i][active] $cg_val;
+            $gagList[$cg_i][action]
+        }
+    }
+};
+#alias {_tick_cg_groups} {
+    #if {"$gags[tick_cg]" == ""} {#var gags[tick_cg] 1};
+    _tick_cg_group combat_generic $gags[tick_cg];
+    _tick_cg_group combat_guild $gags[tick_cg];
+    _tick_cg_group combat_items $gags[tick_cg]
+};
+#alias {cg} {
+    #if {"$gags[tick_cg]" == ""} {#var gags[tick_cg] 1};
+    #local cg_line {};
+    #foreach {combat_generic;combat_guild;combat_items} {cg_g} {
+        #if {"$gags[$cg_g]" == "1"} {#cat cg_line { $cg_g=on}} {#cat cg_line { $cg_g=off}};
+    };
+    #if {$gags[tick_cg] == 1} {#showme {<179>cg<088> master <129>on<088>}} {#showme {<179>cg<088> master <119>off<088>}};
+    #showme {<179>groups:<088>$cg_line};
+    #showme {<179>sends<088> on: $tick_cg_on   off: $tick_cg_off};
+};
+#alias {cg.all} {
+    #if {"$gags[tick_cg]" == ""} {#var gags[tick_cg] 1};
+    #if {$gags[tick_cg] == 1} {
+        #var gags[tick_cg] 0;
+        $tick_cg_off;
+        _tick_cg_groups;
+        _tick_cg_gags;
+        #showme {<179>cg <119>off<088> (brief mode off, groups off)};
+    } {
+        #var gags[tick_cg] 1;
+        $tick_cg_on;
+        _tick_cg_groups;
+        _tick_cg_gags;
+        #showme {<179>cg <129>on<088> (brief mode on, groups on)};
+    };
+};
+#NOP -- Lines brief mode does not hide, they follow cg alone. Plain gags so the defense tracker action on the shield line still fires.;
+#alias {_tick_cg_gags} {
+    #class {gags_tick_cg} {kill};
+    #if {"$gags[tick_cg]" != "0"} {
+        #class {gags_tick_cg} {open};
+        #gag {^Your shield flashes brightly, absorbing the assault.$};
+        #class {gags_tick_cg} {close};
+    };
+};
+#NOP -- Once per login, called from the heartbeat: blank lines gagged, brief mode and groups back to the saved cg state.;
+#alias {_tick_login} {
+    #if {"$tick_login_done" != "1"} {
+        #var tick_login_done 1;
+        #var gags[blanks] 1;
+        #if {"$gags[tick_cg]" == ""} {#var gags[tick_cg] 1};
+        #if {$gags[tick_cg] == 1} {$tick_cg_on};
+        _tick_cg_groups;
+        _tick_cg_gags;
+    };
+};
+
+#NOP -- Always-on gags from the old gag.tin, chat_monitors.tin and friends that 3kdb does not cover.;
+#NOP -- Spam from specific mobs and items (cube, Rimalkin, Impediment, Shadow, Bulwark and others) plus a few general lines.;
+#NOP -- Psi, CMC and cable gear lines were left out, tick is a jedi.;
+#class {gags_tick_always} {kill};
+#class {gags_tick_always} {open};
+#gag {^An {A|a}stral {S|s}teed gallops%*};
+#NOP -- Melee tickle lines (You tickled X in the stomach.), always gagged;
+#gag {^You tickled %*};
+#gag { screams in agony!$};
+#gag {results in a plasma leak within your suit, causing you great pain.};
+#gag {^The assault glances harmlessly off your aura.};
+#gag {^Angered, the small cube sprays you with poison.};
+#gag {^The small cube tries to roll over you. Failing, it settles with};
+#gag {^infecting part of your leg instead.};
+#gag {^Strange and alien energies race around the edges of the cube.};
+#gag {^The small Rimalkin lunges at you with its needle-like fangs!};
+#gag {^The small Rimalkin scratches about the room.};
+#gag {^The small Rimalkin slashes at you with tis razor sharp claws!};
+#gag {^Impediment shakes, fire burning.};
+#gag {^Impediment feels, but thinks not.};
+#gag {^Impediment crashes its boughs together.};
+#gag {^Thorns shine darkly in the moonlight, Impediment rakes};
+#gag {^soft flesh!};
+#gag {^Hostile hisses with pain, padding the wrong way.};
+#gag {^Hostile slides past, the blow slipping off its pelt.};
+#gag {^Fast and fearless, Hostile takes the blow.};
+#gag {^Such speed, Hostile pads to the left.};
+#gag {^Shadow sees the light, frenzied screeching!};
+#gag {^Shadow seeps into the ground, reappearing momentarily.};
+#gag {^Shadow slows, light sinking in, time flowing out.};
+#gag {^Shadow scrapes you with its icy claws!};
+#gag {^Shadow pierces you with the cold of death!};
+#gag {^Shadow slides up your leg.};
+#gag {^Caught in the light, Shadow withers.};
+#gag {^Shield askew, Bulwark screams, black blood flows.};
+#gag {^Glancing blow, Shield shudders.};
+#gag {^Serrated sword sweeping in front, Bulwark rolls.};
+#gag {^Bulwark pulls his shield up, struck low.  Oopse};
+#gag {^Stuck in his own trap, Furtive squeals.};
+#gag {^Furtive darts behind his web, protected by the silk.};
+#gag {^Tough as steel, Resilient feels nothing.};
+#gag {screams, "Take that hoe!"};
+#gag {cries 'OW!!'};
+#gag {shoos you out the door.};
+#gag {shoos away a pesky fly.};
+#gag {rusty looking};
+#gag {You need a target};
+#class {gags_tick_always} {close};
+
+#class {player_gags} {close}

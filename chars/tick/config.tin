@@ -18,3 +18,6 @@
 
 
 #class {player_config} {close}
+
+#NOP -- Gags and the cg quiet mode, ported from cable (chars/tick/gags.tin);
+#read chars/tick/gags.tin;
