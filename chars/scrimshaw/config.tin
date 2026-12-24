@@ -18,3 +18,7 @@
 
 
 #class {player_config} {close}
+
+#NOP -- Same layout as cable (2026-12-23): split row defaults and the mobile layout toggle (files shared from chars/cable, both guild neutral);
+#read chars/cable/split.tin;
+#read chars/cable/mobile.tin;
