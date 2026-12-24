@@ -79,6 +79,8 @@
         #if {$gags[tick_cg] == 1} {$tick_cg_on};
         _tick_cg_groups;
         _tick_cg_gags;
+        #NOP -- Mobile mode comes back from its toggle (chars/cable/mobile.tin), after the split switches were restored;
+        #if {&{cable_mobile_loaded}} {_cable_mobile_apply};
     };
 };
 
