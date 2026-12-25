@@ -142,6 +142,9 @@
 	
 	#NOP -- Health;
 	_check_power {Vg} {$vigor_power};
+	#NOP -- Psychofeedback: cable's pp_from/pp_to name the drain. Only cable defines them, so other;
+	#NOP -- psicorps chars skip this and keep whatever manual cast they have.;
+	#if {&{pp_from}} {_check_power {Pf} {psychofeedback $pp_from for $pp_to}};
 	_check_power {Gv} {greater verve};
 	#if {$my[powers][IB][active]} {#NOP} {_check_power {Bf} {biofeedback}};
 	_check_power {Iv} {improved verve};
@@ -431,6 +434,9 @@
 		#regex {%0} {body fuel %*} {#var tmp_last_power_used body fuel};
 		#regex {%0} {adapt body %*} {#var tmp_last_power_used adapt body};
 		#regex {%0} {animal affinity %*} {#var tmp_last_power_used animal affinity};
+		#NOP -- Psychofeedback carries its drain stats in the command (psychofeedback wis for con), so the;
+		#NOP -- psi_powers row is matched on the power name alone, like body fuel and adapt body above.;
+		#regex {%0} {psychofeedback %*} {#var tmp_last_power_used psychofeedback};
 
 		#foreach $psi_powers[%*] power {
 			#if {"$tmp_last_power_used" == "$power[power]"} {

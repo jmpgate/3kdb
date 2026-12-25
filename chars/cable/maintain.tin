@@ -74,6 +74,9 @@
     #read chars/cable/private/maintain.tin;
     #var cable_maintain $xcable_maintain;
     #if {"$cable_maintain" == "$xcable_maintain"} {#var cable_maintain {}};
+    #NOP -- Psychofeedback moved from the lowercase pf key (the tp.pp era) to Pf, the game bar code that;
+    #NOP -- my[powers], psi_powers and the heartbeat use. Carry a saved pick over so tp.pf keeps its state.;
+    #if {"$cable_maintain[pf]" != "" && "$cable_maintain[Pf]" == ""} {#var cable_maintain[Pf] $cable_maintain[pf]; #unvar cable_maintain[pf];};
     #var cable_opener $xcable_opener;
     #if {"$cable_opener" == "$xcable_opener"} {#list cable_opener clear};
     #var cable_rosemode $xcable_rosemode;
@@ -103,6 +106,9 @@
 
 #NOP -- Every known psicorps power key starts off, then the list switches its keys on (or off).;
 #alias {_cable_sync} {
+    #NOP -- Lazy repair of the lowercase pf key (pre-2026-12-25 saves): _cable_load migrates on every load, but this;
+    #NOP -- keeps the beat from ever reading a stale key if the list is re-imported by some other path.;
+    #if {"$cable_maintain[pf]" != "" && "$cable_maintain[Pf]" == ""} {#var cable_maintain[Pf] $cable_maintain[pf]; #unvar cable_maintain[pf];};
     #foreach $psi_powers[%*] spw {
         #if {"$spw[key]" != ""} {#var my[implants][$spw[key]][active] 0};
     };
@@ -227,7 +233,7 @@
 #list cable_tp_map add {{{name} {ecto} {kind} {strategy} {key} {} {strategy} {ecto} {desc} {ecto: answer a whitelisted player's tell ecto armor with a made, checked and sent ectoplasmic piece (ecto help, ecto whitelist name)}}};
 #list cable_tp_map add {{{name} {scx} {kind} {strategy} {key} {} {strategy} {scx} {desc} {scx: extra soul crush up to the action cap (same as scx on|off, settings with the scx command), saved across ld}}};
 #list cable_tp_map add {{{name} {mw} {kind} {strategy} {key} {} {strategy} {metaphysical} {desc} {metaphysical weapon: switching it on scans the inventory and recasts metaphysical weapon on every wielded and psi wielded weapon that lacks it, all at once (mw runs a scan by hand, fox affinity around the casts, combat.tin)}}};
-#list cable_tp_map add {{{name} {pp} {kind} {power} {key} {pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
+#list cable_tp_map add {{{name} {pf} {kind} {power} {key} {Pf} {strategy} {} {desc} {psychofeedback, from stat for to stat (pp shows them, pp int str changes them)}}};
 #list cable_tp_map indexate name;
 
 #NOP -- _cable_tp_lookup <name> finds the row for a tp name. Sets cable_tp_found and the table cable_tp_e (name kind key strategy desc).;
@@ -270,7 +276,7 @@
         };
     } {
         #if {"%1" == "offense"} {
-            #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
+            #foreach {Bo;Tl;CP;Cg;E;Ij;Sj;Pf;bc;BC;Bl} okey {#unvar cable_maintain[$okey]};
         } {
             #unvar cable_maintain[%1];
         };
@@ -304,7 +310,7 @@
     _cable_tp_lookup {%1};
     #if {$cable_tp_found} {
         #switch {"$cable_tp_e[kind]"} {
-            #case {"power"} {_cable_tp_flip {$cable_tp_e[key]};#if {"$cable_tp_e[key]" == "pf" && $cable_tp_state} {_cable_pp_show}};
+            #case {"power"} {_cable_tp_flip {$cable_tp_e[key]};#if {"$cable_tp_e[key]" == "Pf" && $cable_tp_state} {_cable_pp_show}};
             #case {"pair"} {_cable_tp_pair {$cable_tp_e[key]} {$cable_tp_e[strategy]}};
             #case {"strategy"} {_cable_tp_strategy {$cable_tp_e[strategy]}};
         };
@@ -369,7 +375,7 @@
 #list cable_pcat add {{{name} {ectoplasmic cocoon} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {psycholuminescence} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {concussion} {key} {} {cat} {X}}};
-#list cable_pcat add {{{name} {invisibility} {key} {} {cat} {U}}};
+#list cable_pcat add {{{name} {invisibility} {key} {I} {cat} {U}}};
 #list cable_pcat add {{{name} {sever the tie} {key} {sever} {cat} {R}}};
 #list cable_pcat add {{{name} {animal affinity} {key} {AA} {cat} {M}}};
 #list cable_pcat add {{{name} {bear claw} {key} {} {cat} {X}}};
@@ -392,7 +398,7 @@
 #list cable_pcat add {{{name} {conductive grasp} {key} {Cg} {cat} {M}}};
 #list cable_pcat add {{{name} {displacement} {key} {Di} {cat} {M}}};
 #list cable_pcat add {{{name} {improved biofeedback} {key} {IB} {cat} {M}}};
-#list cable_pcat add {{{name} {psychofeedback} {key} {pf} {cat} {X}}};
+#list cable_pcat add {{{name} {psychofeedback} {key} {Pf} {cat} {X}}};
 #list cable_pcat add {{{name} {astral steed} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {fly} {key} {} {cat} {U}}};
 #list cable_pcat add {{{name} {hustle} {key} {hustle} {cat} {U}}};
@@ -721,7 +727,8 @@
 #NOP -- Master powers order: the fixed order the game uses on its powers bar (mined from the g-lines in the;
 #NOP -- ~/3k/logs, fully consistent across 2.8M samples). Unknown codes go last: bar order first, then the;
 #NOP -- maintain list.;
-#var cable_pw_order {D E Ap GV Ab Gv AA Vg Bs PR SP Fl MM Ac6 IB ml Sp Sj Cg CP I L Ib Eb Di ab BC TD};
+#NOP -- Pf sits between Vg and PR on cable's live bar (2026-12-25). Cable has no Bs, so it renders Vg Pf PR.;
+#var cable_pw_order {D E Ap GV Ab Gv AA Vg Pf Bs PR SP Fl MM Ac6 IB ml Sp Sj Cg CP I L Ib Eb Di ab BC TD};
 #var cable_pw_order_bl $cable_pw_order;
 #list cable_pw_order_bl explode { };
 #unvar cable_pw_pos;
@@ -910,7 +917,7 @@
         #case {"Bl"} {#NOP};
         #case {"ab"} {#var cable_boost_cmd {adapt body $_adapt_body}};
         #case {"Vg"} {#var cable_boost_cmd {$vigor_power}};
-        #case {"pf"} {#var cable_boost_cmd {psychofeedback $pp_from for $pp_to}};
+        #case {"Pf"} {#var cable_boost_cmd {psychofeedback $pp_from for $pp_to}};
         #default {
             #list psi_powers indexate key;
             #list psi_powers find {%1} cable_bi;
@@ -977,26 +984,18 @@
     _cable_save;
 };
 
-#NOP -- Psychofeedback (old tinix pp): the maintained list key pf. tp.pp turns it on, the beat casts psychofeedback <from> for <to> whenever;
-#NOP -- the bar does not show pf (at most once every 10 seconds). pp_from is int, cha or wis (default wis), pp_to is str, con or dex (default con).;
+#NOP -- Psychofeedback (old tinix pp): the maintained list key Pf, the game bar code. tp.pf turns it on and the;
+#NOP -- psicorps heartbeat keeps it up the regular way: Pf on the game bar is up, and when it leaves the bar with;
+#NOP -- the implant on the beat casts psychofeedback <from> for <to>, one cast per round like every other power.;
+#NOP -- pp_from is int, cha or wis (default wis), pp_to is str, con or dex (default con).;
 #NOP -- pp shows both, pp int str changes them (and recasts if it is up). The values are saved with the maintained list.;
-#var cable_pp_wait 0;
-#NOP -- Psychofeedback never shows on the game bar, even while it runs (checked in old logs), so the bar test always said down and the beat recast it every 10 seconds.;
-#NOP -- cable_pp_up is kept from the game's own lines in react.tin instead (the old tinix did the same): You psycho. and Already psycho. set it, expiry (You feel less sacrificy.) and You deactivate your psychofeedback. clear it.;
-#NOP -- Unknown after login (0), so the first cast answers Already psycho. or You psycho. and the flag is right from then on. A cast that gets no answer is retried after 10 seconds.;
+#NOP -- cable_pp_up is kept from the game's own lines in react.tin (the old tinix did the same): You psycho. and;
+#NOP -- Already psycho. set it, expiry (You feel less sacrificy.) and You deactivate your psychofeedback. clear it.;
+#NOP -- The pp alias uses it to decide whether a stat change needs an off and a recast.;
 #var cable_pp_up 0;
 #alias {_cable_pp_show} {
     #showme {<179>pp<088> psychofeedback $pp_from for $pp_to  (takes from $pp_from, gives to $pp_to. From: int cha wis. To: str con dex. Change: pp <from> <to>)};
-    #if {"$cable_maintain[pf]" == "1"} {#showme {<179>pp<088> is <129>ON<088> (kept up by the beat)}} {#showme {<179>pp<088> is <138>off<088> (tp.pp turns it on)}};
-};
-#alias {_cable_pp_beat} {
-    #if {"$cable_maintain[pf]" == "1" && !$cable_pp_wait} {
-        #if {!$cable_pp_up && $action_round < $mip[round]} {
-            #var cable_pp_wait 1;
-            #delay {cable_pp_wait} {#var cable_pp_wait 0} {10};
-            #send {psychofeedback $pp_from for $pp_to};
-        };
-    };
+    #if {"$cable_maintain[Pf]" == "1"} {#showme {<179>pp<088> is <129>ON<088> (kept up by the heartbeat)}} {#showme {<179>pp<088> is <138>off<088> (tp.pf turns it on)}};
 };
 #alias {pp} {
     #NOP -- pp off is the game's own pp alias form (boostold sends it), so it goes on to the game.;

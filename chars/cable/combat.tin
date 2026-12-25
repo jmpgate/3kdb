@@ -489,7 +489,6 @@
     #if {&{scx_prev}} {_scx_mode};
     _caption_data_powers;
     _cable_ap_watch;
-    _cable_pp_beat;
     _cable_metaph_beat;
     #NOP -- Blank lines are gagged by default. Once per login, so gag- blanks still turns it off for the rest of the session.;
     #if {!$cable_blanks_done} {
