@@ -116,16 +116,23 @@
     #if {"$prys_move" == ""} {light} {$prys_move};
 };
 
+#NOP -- Prysmyia exit cycle: glance refreshes room exits then moves, every 2s until stop;
+#alias prys_cycle {
+    #if {"$prys_active" == "1"} {
+        glance;
+        prys_retry;
+        #delay {prys_c} {prys_cycle} {2};
+    };
+};
+
 #NOP -- Prysmyia Exit;
 #alias prys_exit {
     #class exit_prys kill;
     #class exit_prys open;
-    #action {There is no reason to 'light,%*' here.} {%%1} {1};
-    #action {Prysmyia forces you back from that path.} {look;#delay 2 prys_retry} {1};
-    #action {The colors turn to darkness and resist you.} {look;#delay 2 prys_retry} {1};
-    #action {The colors shimmer slightly.} {look;#delay 2 prys_retry} {1};
-    #action {You pass through the shimmering colors.} {#class exit_prys kill} {1};
-    prys_retry;
+    #var prys_active 1;
+    #action {You pass through the shimmering colors.} {#var prys_active 0;#class exit_prys kill} {1};
+    #action {There is no reason to '%*' here.} {#var prys_active 0;#class exit_prys kill} {1};
+    prys_cycle;
     #class exit_prys close;
 };
 
