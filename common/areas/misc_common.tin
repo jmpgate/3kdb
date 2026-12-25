@@ -118,7 +118,9 @@
     #action {The colors turn to darkness and resist you.} {look;#delay 2 $exitStr} {1};
     #action {The colors shimmer slightly.} {look;#delay 2 $exitStr} {1};
     #action {You pass through the shimmering colors.} {#class exit_prys kill} {1};
-    light;
+    #if {&{exitStr} == 0} {#var prys_move {}} {#var prys_move $exitStr};
+    #replace prys_move {light,} {};
+    #if {"$prys_move" == ""} {light} {$prys_move};
     #class exit_prys close;
 };
 
